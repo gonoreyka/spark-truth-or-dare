@@ -19,6 +19,7 @@ from aiogram.types import (
     Message,
     PreCheckoutQuery,
     ReplyKeyboardMarkup,
+    WebAppInfo,
 )
 from dotenv import load_dotenv
 
@@ -160,6 +161,13 @@ def age_gate_keyboard(lang: str) -> InlineKeyboardMarkup:
     )
 
 
+def get_webapp_url() -> str | None:
+    url = os.getenv("WEBAPP_URL", "").strip() or os.getenv("WEBHOOK_URL", "").strip()
+    if not url and os.getenv("RAILWAY_PUBLIC_DOMAIN"):
+        url = f"https://{os.getenv('RAILWAY_PUBLIC_DOMAIN').strip()}"
+    return url.rstrip("/") if url else None
+
+
 def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyboardMarkup:
     if is_group:
         if lang == "en":
@@ -176,17 +184,24 @@ def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyb
             [InlineKeyboardButton(text="🏆 Лидеры чата", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Цель игры", callback_data="game:menu")],
         ])
 
+    webapp_url = get_webapp_url()
     if lang == "en":
-        return InlineKeyboardMarkup(inline_keyboard=[
+        rows = [
             [InlineKeyboardButton(text="📱 Offline Game (In Person)", callback_data="offline:start")],
             [InlineKeyboardButton(text="🌐 Online Mode", callback_data="menu:online")],
             [InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"), InlineKeyboardButton(text="🎁 Daily Bonus", callback_data="menu:bonus")],
-        ])
-    return InlineKeyboardMarkup(inline_keyboard=[
+        ]
+        if webapp_url:
+            rows.insert(0, [InlineKeyboardButton(text="🔥 Open Mini App", web_app=WebAppInfo(url=webapp_url))])
+        return InlineKeyboardMarkup(inline_keyboard=rows)
+    rows = [
         [InlineKeyboardButton(text="📱 Оффлайн-игра (вживую)", callback_data="offline:start")],
         [InlineKeyboardButton(text="🌐 Онлайн-режим", callback_data="menu:online")],
         [InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"), InlineKeyboardButton(text="🎁 Бонус дня", callback_data="menu:bonus")],
-    ])
+    ]
+    if webapp_url:
+        rows.insert(0, [InlineKeyboardButton(text="🔥 Открыть Mini App", web_app=WebAppInfo(url=webapp_url))])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def categories_keyboard(user_id: int, chat_id: int, lang: str = "ru", offline: bool = False) -> InlineKeyboardMarkup:
@@ -2358,28 +2373,52 @@ async def main() -> None:
     dp.include_router(router)
     cleanup_task = asyncio.create_task(cleanup_stale_sessions_loop())
 
-    webhook_base = os.getenv("WEBHOOK_URL", "").strip()
-    if not webhook_base and os.getenv("RAILWAY_PUBLIC_DOMAIN"):
-        webhook_base = f"https://{os.getenv('RAILWAY_PUBLIC_DOMAIN').strip()}"
+    webhook_base = get_webapp_url()
+
+    from aiohttp import web
+    from pathlib import Path
+
+    webapp_file = Path(__file__).resolve().parent / "webapp" / "index.html"
+
+    async def handle_index(request: web.Request) -> web.Response:
+        if webapp_file.exists():
+            return web.FileResponse(webapp_file)
+        return web.Response(text="Spark Mini App")
+
+    async def handle_api_task(request: web.Request) -> web.Response:
+        cat = request.query.get("cat", "classic")
+        kind = request.query.get("kind", "truth")
+        if cat not in CATEGORIES or CATEGORIES[cat]["vip"]:
+            cat = "classic"
+        if kind not in ("truth", "dare"):
+            kind = "truth"
+        item = random.choice(CATEGORIES[cat][kind])
+        return web.json_response({"category": cat, "kind": kind, "text": item["text"]})
+
+    app = web.Application()
+    app.router.add_get("/", handle_index)
+    app.router.add_get("/api/task", handle_api_task)
 
     try:
-        if webhook_base:
-            from aiohttp import web
+        if webhook_base and (os.getenv("WEBHOOK_URL") or os.getenv("RAILWAY_PUBLIC_DOMAIN")):
             from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
             webhook_path = "/webhook"
-            await bot.set_webhook(f"{webhook_base.rstrip('/')}{webhook_path}")
-            app = web.Application()
+            await bot.set_webhook(f"{webhook_base}{webhook_path}")
             SimpleRequestHandler(dispatcher=dp, bot=bot).register(app, path=webhook_path)
             setup_application(app, dp, bot=bot)
             runner = web.AppRunner(app)
             await runner.setup()
             port = int(os.getenv("PORT", "8080"))
-            site = web.TCPSite(runner, "0.0.0.0", port)
-            await site.start()
-            logging.info(f"Webhook server started on 0.0.0.0:{port}{webhook_path}")
+            await web.TCPSite(runner, "0.0.0.0", port).start()
+            logging.info(f"Webhook + Mini App server started on 0.0.0.0:{port}")
             await asyncio.Event().wait()
         else:
+            runner = web.AppRunner(app)
+            await runner.setup()
+            port = int(os.getenv("PORT", "8080"))
+            await web.TCPSite(runner, "0.0.0.0", port).start()
+            logging.info(f"Mini App server started on 0.0.0.0:{port} (polling mode)")
             await bot.delete_webhook(drop_pending_updates=False)
             await dp.start_polling(bot)
     finally:

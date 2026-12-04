@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Spark: Truth or Dare</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f0b1a;
+      --card: rgba(255, 255, 255, 0.07);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #ff6b2b;
+      --accent2: #ffb800;
+      --truth: #38bdf8;
+      --dare: #fb7185;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #241242 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 16px 84px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .brand { font-weight: 800; font-size: 18px; letter-spacing: 0.3px; }
+    .pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Animated Spark Mascot */
+    .mascot-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 8px 0 14px;
+    }
+    .spark-svg {
+      width: 112px;
+      height: 112px;
+      animation: floatSpark 2.8s ease-in-out infinite;
+      filter: drop-shadow(0 0 18px rgba(255, 107, 43, 0.55));
+      transition: transform 0.25s ease;
+      cursor: pointer;
+    }
+    .spark-svg.spin {
+      animation: spinSpark 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes floatSpark {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-7px) scale(1.04); }
+    }
+    @keyframes spinSpark {
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(180deg) scale(1.18); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    .mascot-mood {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 10px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #111;
+      border-color: transparent;
+    }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      backdrop-filter: blur(12px);
+      margin-bottom: 14px;
+    }
+    .task-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .task-badge.truth { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
+    .task-badge.dare { background: rgba(251, 113, 133, 0.22); color: #fda4af; }
+    .task-text {
+      font-size: 17px;
+      line-height: 1.45;
+      font-weight: 600;
+      min-height: 64px;
+    }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .btn {
+      border: none;
+      border-radius: 14px;
+      padding: 13px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.12s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-truth { background: linear-gradient(135deg, #0284c7, #38bdf8); }
+    .btn-dare { background: linear-gradient(135deg, #e11d48, #fb7185); }
+    .btn-wheel {
+      width: 100%;
+      margin-top: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #111;
+    }
+    .btn-done { background: rgba(34, 197, 94, 0.22); border: 1px solid #22c55e; color: #86efac; }
+    .btn-skip { background: rgba(239, 68, 68, 0.18); border: 1px solid #ef4444; color: #fca5a5; }
+
+    select, textarea {
+      width: 100%;
+      background: rgba(15, 11, 26, 0.8);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      font-family: inherit;
+    }
+    .shop-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .shop-item:last-child { border-bottom: none; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">🪙 Spark: Truth or Dare</div>
+    <div class="pill" id="coinsPill">🪙 <span id="coinsVal">0</span></div>
+  </div>
+
+  <div class="mascot-wrap">
+    <svg id="sparkMascot" class="spark-svg" viewBox="0 0 120 120" onclick="pokeSpark()">
+      <defs>
+        <linearGradient id="flameGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffe259"/>
+          <stop offset="55%" stop-color="#ff6b2b"/>
+          <stop offset="100%" stop-color="#d92662"/>
+        </linearGradient>
+      </defs>
+      <path d="M60 8 C75 30, 96 42, 92 70 C89 92, 74 108, 60 108 C46 108, 31 92, 28 70 C24 42, 45 30, 60 8 Z" fill="url(#flameGrad)"/>
+      <path d="M60 38 C69 52, 78 60, 76 76 C74 88, 66 96, 60 96 C54 96, 46 88, 44 76 C42 60, 51 52, 60 38 Z" fill="#fff3b0" opacity="0.85"/>
+      <circle cx="49" cy="68" r="4.5" fill="#1a1026"/>
+      <circle cx="71" cy="68" r="4.5" fill="#1a1026"/>
+      <path d="M51 80 Q60 88 69 80" stroke="#1a1026" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+    </svg>
+    <div class="mascot-mood" id="mascotMood">Нажми на Спарка или выбери режим!</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('play', this)">🎲 Игра</button>
+    <button class="tab" onclick="switchTab('store', this)">🛒 Store</button>
+    <button class="tab" onclick="switchTab('create', this)">✍️ Своё</button>
+  </div>
+
+  <div id="tab-play">
+    <select id="catSelect">
+      <option value="classic">🎲 Классика</option>
+      <option value="party">🎉 Вечеринка</option>
+      <option value="confessions">🤫 Признания</option>
+      <option value="romantic">💘 Романтика</option>
+      <option value="funny">😂 Ржака</option>
+      <option value="philosophical">🧠 Философия</option>
+    </select>
+
+    <div class="card">
+      <span class="task-badge" id="taskBadge">Готов к игре</span>
+      <div class="task-text" id="taskText">Выбери «Правда», «Действие» или крути рулетку Спарка!</div>
+      <div class="btn-row hidden" id="resultRow">
+        <button class="btn btn-done" onclick="finishTask(true)">✅ Выполнил (+10 🪙)</button>
+        <button class="btn btn-skip" onclick="finishTask(false)">⚡ Пас (-5 🪙)</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-truth" onclick="drawTask('truth')">🎯 Правда</button>
+      <button class="btn btn-dare" onclick="drawTask('dare')">🔥 Действие</button>
+    </div>
+    <button class="btn btn-wheel" onclick="spinWheel()">🎡 Крутить рулетку Спарка</button>
+  </div>
+
+  <div id="tab-store" class="hidden">
+    <div class="card">
+      <div class="shop-item">
+        <div><b>🔥 Титул «Огонёк»</b><br><small style="color:var(--muted)">Для профиля и рейтинга</small></div>
+        <button class="pill" onclick="buyTitle('🔥 Огонёк', 500)">500 🪙</button>
+      </div>
+      <div class="shop-item">
+        <div><b>👑 Титул «Легенда»</b><br><small style="color:var(--muted)">Редкий статус</small></div>
+        <button class="pill" onclick="buyTitle('👑 Легенда', 1500)">1500 🪙</button>
+      </div>
+      <div class="shop-item">
+        <div><b>🧊 Заморозка серии</b><br><small style="color:var(--muted)">Защита ежедневного бонуса</small></div>
+        <button class="pill" onclick="buyTitle('🧊 Заморозка', 250)">250 🪙</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-create" class="hidden">
+    <div class="card">
+      <select id="customKind">
+        <option value="truth">🎯 Правда</option>
+        <option value="dare">🔥 Действие</option>
+      </select>
+      <textarea id="customText" rows="4" placeholder="Напиши своё смелое задание..."></textarea>
+      <button class="btn btn-wheel" onclick="saveCustomTask()">➕ Добавить в локальную колоду</button>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : { id: 0, first_name: "Игрок" };
+    let coins = 50;
+    let customDeck = [];
+
+    function updateCoins() {
+      document.getElementById("coinsVal").textContent = coins;
+    }
+    updateCoins();
+
+    function haptic(type) {
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(type || "light");
+    }
+
+    function pokeSpark() {
+      const svg = document.getElementById("sparkMascot");
+      svg.classList.remove("spin");
+      void svg.offsetWidth;
+      svg.classList.add("spin");
+      haptic("medium");
+      document.getElementById("mascotMood").textContent = "Спарк заряжен! Жми Правда или Действие 🔥";
+    }
+
+    function switchTab(name, el) {
+      ["play", "store", "create"].forEach(t => document.getElementById("tab-" + t).classList.add("hidden"));
+      document.getElementById("tab-" + name).classList.remove("hidden");
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+      haptic("light");
+    }
+
+    async function drawTask(kind) {
+      pokeSpark();
+      const cat = document.getElementById("catSelect").value;
+      const badge = document.getElementById("taskBadge");
+      badge.className = "task-badge " + kind;
+      badge.textContent = kind === "truth" ? "🎯 ПРАВДА" : "🔥 ДЕЙСТВИЕ";
+      try {
+        const res = await fetch(`/api/task?cat=${encodeURIComponent(cat)}&kind=${encodeURIComponent(kind)}`);
+        const data = await res.json();
+        document.getElementById("taskText").textContent = data.text;
+      } catch (e) {
+        const local = customDeck.filter(x => x.kind === kind);
+        document.getElementById("taskText").textContent = local.length ? local[Math.floor(Math.random()*local.length)].text : "Расскажи самый смешной секрет этой недели!";
+      }
+      document.getElementById("resultRow").classList.remove("hidden");
+    }
+
+    function spinWheel() {
+      const kind = Math.random() < 0.5 ? "truth" : "dare";
+      drawTask(kind);
+    }
+
+    function finishTask(ok) {
+      coins = Math.max(0, coins + (ok ? 10 : -5));
+      updateCoins();
+      document.getElementById("resultRow").classList.add("hidden");
+      document.getElementById("mascotMood").textContent = ok ? "Красава! +10 SCoins 🪙" : "Штраф -5 SCoins ⚡";
+      haptic(ok ? "heavy" : "rigid");
+    }
+
+    function buyTitle(title, cost) {
+      if (coins < cost) {
+        document.getElementById("mascotMood").textContent = `Не хватает SCoins (нужно ${cost} 🪙)`;
+        return;
+      }
+      coins -= cost;
+      updateCoins();
+      document.getElementById("mascotMood").textContent = `Куплено: ${title}!`;
+      haptic("medium");
+    }
+
+    function saveCustomTask() {
+      const kind = document.getElementById("customKind").value;
+      const text = document.getElementById("customText").value.trim();
+      if (!text) return;
+      customDeck.push({ kind, text });
+      document.getElementById("customText").value = "";
+      document.getElementById("mascotMood").textContent = "Своё задание добавлено в колоду! ✅";
+      haptic("medium");
+    }
+  </script>
+</body>
+</html>
