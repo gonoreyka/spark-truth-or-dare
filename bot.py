@@ -1403,7 +1403,7 @@ async def cb_offline_pick(callback: CallbackQuery) -> None:
         inline_keyboard=[
             [
                 InlineKeyboardButton(text="🎲 Auto" if lang == "en" else "🎲 Автоматически", callback_data=f"offtask:auto:{kind}"),
-                InlineKeyboardButton(text="🗣 Own (say aloud)" if lang == "en" else "🗣 Своё (сказать вслух)", callback_data=f"offtask:own:{kind}"),
+                InlineKeyboardButton(text="🗣 Own" if lang == "en" else "🗣 Своё", callback_data=f"offtask:own:{kind}"),
             ]
         ]
     )
