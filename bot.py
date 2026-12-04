@@ -2491,6 +2491,8 @@ async def main() -> None:
     from pathlib import Path
 
     webapp_file = Path(__file__).resolve().parent / "webapp" / "index.html"
+    spark_css_file = Path(__file__).resolve().parent / "webapp" / "spark.css"
+    spark_js_file = Path(__file__).resolve().parent / "webapp" / "spark.js"
     mascot_file = Path(__file__).resolve().parent / "webapp" / "spark-mascot.jpg"
     mascot_png = Path(__file__).resolve().parent / "webapp" / "spark-mascot.png"
 
@@ -2498,6 +2500,16 @@ async def main() -> None:
         if webapp_file.exists():
             return web.FileResponse(webapp_file)
         return web.Response(text="Spark Mini App")
+
+    async def handle_spark_css(request: web.Request) -> web.Response:
+        if spark_css_file.exists():
+            return web.FileResponse(spark_css_file)
+        return web.Response(status=404)
+
+    async def handle_spark_js(request: web.Request) -> web.Response:
+        if spark_js_file.exists():
+            return web.FileResponse(spark_js_file)
+        return web.Response(status=404)
 
     async def handle_mascot(request: web.Request) -> web.Response:
         if mascot_file.exists():
@@ -2570,6 +2582,8 @@ async def main() -> None:
 
     app = web.Application()
     app.router.add_get("/", handle_index)
+    app.router.add_get("/spark.css", handle_spark_css)
+    app.router.add_get("/spark.js", handle_spark_js)
     app.router.add_get("/spark-mascot.jpg", handle_mascot)
     app.router.add_get("/spark-mascot.png", handle_mascot_png)
     app.router.add_get("/api/task", handle_api_task)

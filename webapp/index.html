@@ -2,403 +2,32 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Spark — Truth or Dare 18+</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d12" />
+  <title>Spark — игра, которая зажигает</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    :root {
-      --bg: #000000;
-      --surface: #141418;
-      --surface-2: #1c1c22;
-      --text: #ffffff;
-      --muted: #8e8e93;
-      --truth: #38bdf8;
-      --truth-grad: linear-gradient(135deg, #0284c7, #38bdf8);
-      --dare: #fb7185;
-      --dare-grad: linear-gradient(135deg, #e11d48, #fb7185);
-      --ok: #34d399;
-      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-
-    html, body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font);
-      font-size: 16px;
-      line-height: 1.4;
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
-    }
-
-    .app {
-      max-width: 430px;
-      min-height: var(--tg-viewport-stable-height, 100dvh);
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: calc(84px + env(safe-area-inset-bottom));
-      background:
-        radial-gradient(circle at 15% 8%, rgba(56, 189, 248, 0.14), transparent 40%),
-        radial-gradient(circle at 85% 15%, rgba(251, 113, 133, 0.14), transparent 42%);
-    }
-
-    .hidden { display: none !important; }
-
-    /* Topbar */
-    .topbar {
-      height: 58px;
-      padding: 0 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-    .brand img {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      object-fit: cover;
-      background: var(--surface-2);
-    }
-    .coins-pill {
-      background: var(--surface-2);
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    /* Horizontal Deck Strip */
-    .decks-scroll {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding: 8px 20px 16px;
-      scroll-snap-type: x mandatory;
-      scrollbar-width: none;
-    }
-    .decks-scroll::-webkit-scrollbar { display: none; }
-    .deck-chip {
-      flex: 0 0 auto;
-      scroll-snap-align: start;
-      background: var(--surface);
-      color: var(--muted);
-      border: none;
-      border-radius: 16px;
-      padding: 10px 16px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.15s ease, background 0.2s ease, color 0.2s ease;
-    }
-    .deck-chip.active {
-      background: #ffffff;
-      color: #000000;
-    }
-    .deck-chip:active { transform: scale(0.95); }
-
-    /* Stage */
-    .stage {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding: 8px 20px;
-    }
-
-    .choice-view {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: 20px;
-    }
-    .mascot-stage {
-      perspective: 800px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .mascot-hero {
-      width: 128px;
-      height: 128px;
-      border-radius: 50%;
-      object-fit: cover;
-      box-shadow: 0 14px 44px rgba(56, 189, 248, 0.32), 0 0 24px rgba(251, 113, 133, 0.2);
-      transform-style: preserve-3d;
-      animation: floatSpark 3.6s ease-in-out infinite;
-      transition: transform 0.18s ease-out, box-shadow 0.25s ease;
-      cursor: pointer;
-    }
-    .mascot-hero.jump {
-      animation: none;
-      transform: scale(1.12) rotateY(18deg) translateY(-10px);
-      box-shadow: 0 20px 54px rgba(251, 113, 133, 0.45);
-    }
-    @keyframes floatSpark {
-      0%, 100% { transform: translateY(0px) rotateX(0deg) rotateY(-4deg); }
-      50% { transform: translateY(-10px) rotateX(4deg) rotateY(4deg); }
-    }
-    .choice-title {
-      font-size: 28px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-    .choice-sub {
-      font-size: 15px;
-      color: var(--muted);
-      margin-top: -12px;
-    }
-    .choice-buttons {
-      width: 100%;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 8px;
-    }
-    .big-btn {
-      border: none;
-      border-radius: 22px;
-      padding: 22px 16px;
-      font-size: 18px;
-      font-weight: 700;
-      color: #ffffff;
-      cursor: pointer;
-      transition: transform 0.15s ease, opacity 0.15s ease;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
-    }
-    .big-btn:active { transform: scale(0.96); }
-    .big-btn.truth { background: var(--truth-grad); }
-    .big-btn.dare { background: var(--dare-grad); }
-
-    /* Active Task Card */
-    .task-card {
-      background: rgba(20, 20, 24, 0.82);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border-radius: 28px;
-      padding: 26px 24px;
-      min-height: 300px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      position: relative;
-      overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-      touch-action: pan-y;
-      transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
-    }
-    .timer-bar {
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 3px;
-      background: rgba(255, 255, 255, 0.08);
-    }
-    .timer-fill {
-      height: 100%;
-      width: 100%;
-      background: var(--truth);
-      transition: width 1s linear, background 0.2s ease;
-    }
-    .task-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .pill {
-      font-size: 13px;
-      font-weight: 700;
-      padding: 6px 12px;
-      border-radius: 999px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .pill.truth { background: rgba(56, 189, 248, 0.16); color: var(--truth); }
-    .pill.dare { background: rgba(251, 113, 133, 0.16); color: var(--dare); }
-    .timer-text {
-      font-size: 18px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: var(--muted);
-    }
-    .task-text {
-      font-size: 22px;
-      font-weight: 600;
-      line-height: 1.35;
-      letter-spacing: -0.02em;
-      margin: 24px 0;
-    }
-    .task-hint {
-      font-size: 12px;
-      color: var(--muted);
-      text-align: center;
-    }
-    .task-actions {
-      display: grid;
-      grid-template-columns: 1fr 1.6fr;
-      gap: 12px;
-      margin-top: 16px;
-    }
-    .act-btn {
-      border: none;
-      border-radius: 18px;
-      padding: 16px;
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.15s ease;
-    }
-    .act-btn:active { transform: scale(0.96); }
-    .act-skip { background: var(--surface-2); color: var(--muted); }
-    .act-done { background: #ffffff; color: #000000; }
-
-    /* Roulette & Shop Views */
-    .panel {
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .panel-title {
-      font-size: 26px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      margin-bottom: 4px;
-    }
-    .wheel-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 24px;
-      padding: 28px 0;
-    }
-    .wheel {
-      width: 200px;
-      height: 200px;
-      border-radius: 50%;
-      background: conic-gradient(var(--truth) 0deg 90deg, var(--dare) 90deg 180deg, var(--truth) 180deg 270deg, var(--dare) 270deg 360deg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 2.2s cubic-bezier(0.15, 0.85, 0.25, 1);
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
-    }
-    .wheel-core {
-      width: 84px;
-      height: 84px;
-      border-radius: 50%;
-      background: var(--bg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-    .wheel-core img { width: 100%; height: 100%; object-fit: cover; }
-
-    .shop-item {
-      background: var(--surface);
-      border-radius: 20px;
-      padding: 18px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .shop-info h4 { font-size: 16px; font-weight: 600; margin-bottom: 2px; }
-    .shop-info p { font-size: 13px; color: var(--muted); }
-    .buy-btn {
-      background: #ffffff;
-      color: #000000;
-      border: none;
-      border-radius: 14px;
-      padding: 10px 16px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    /* Native iOS Bottom Tab Bar */
-    .tabbar {
-      position: fixed;
-      bottom: 0; left: 50%;
-      transform: translateX(-50%);
-      width: 100%;
-      max-width: 430px;
-      height: calc(68px + env(safe-area-inset-bottom));
-      padding-bottom: env(safe-area-inset-bottom);
-      background: rgba(14, 14, 18, 0.85);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      align-items: center;
-      z-index: 30;
-    }
-    .tab-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      cursor: pointer;
-    }
-    .tab-btn.active { color: #ffffff; }
-    .tab-icon { font-size: 20px; }
-
-    .toast {
-      position: fixed;
-      top: calc(16px + env(safe-area-inset-top));
-      left: 50%;
-      transform: translateX(-50%) translateY(-20px);
-      background: var(--surface-2);
-      color: #ffffff;
-      padding: 10px 18px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 50;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.128.0/three.min.js"></script>
+  <link rel="stylesheet" href="/spark.css" />
 </head>
 <body>
-  <div class="toast" id="toast"></div>
-
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <img src="/spark-mascot.png" alt="Spark" />
-        <span>Spark</span>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M13.1 2.8 5.7 13h5.1l-.2 8.2L18.3 10h-5.2V2.8Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></svg>
+        </div>
+        <span>spark</span>
       </div>
-      <div class="coins-pill">⚡ <span id="coinsVal">0</span></div>
+      <div class="coins-pill"><span class="coin-icon">✦</span><span id="coinsVal">0</span></div>
     </header>
 
-    <!-- TAB: GAME -->
     <main id="tab-game" class="stage">
-      <div class="decks-scroll" id="decksBar">
+      <div class="decks-scroll" id="decksBar" aria-label="Категории игры">
         <button class="deck-chip active" data-cat="classic" data-title="Классика">Классика</button>
         <button class="deck-chip" data-cat="party" data-title="Вечеринка">Вечеринка</button>
         <button class="deck-chip" data-cat="couples" data-title="Для пар">Для пар</button>
-        <button class="deck-chip" data-cat="hot" data-title="Горячее 18+">Горячее 18+</button>
+        <button class="deck-chip" data-cat="hot" data-title="Горячее 18+">18+</button>
         <button class="deck-chip" data-cat="extreme" data-title="Экстрим">Экстрим</button>
         <button class="deck-chip" data-cat="deep" data-title="Откровенно">Откровенно</button>
         <button class="deck-chip" data-cat="friends" data-title="Друзья">Друзья</button>
@@ -407,269 +36,69 @@
         <button class="deck-chip" data-cat="vip" data-title="VIP">VIP</button>
       </div>
 
-      <div id="choiceView" class="choice-view">
+      <section id="choiceView" class="choice-view">
         <div class="mascot-stage" id="mascotStage">
-          <img src="/spark-mascot.png" alt="Spark" class="mascot-hero" id="mascotHero" onclick="pokeSpark()" />
+          <div class="mascot-glow"></div>
+          <canvas id="spark3d" aria-label="Анимированный 3D-персонаж Spark"></canvas>
         </div>
-        <div class="choice-title">Твой ход</div>
-        <div class="choice-sub" id="choiceDeckPill">Колода: Классика</div>
+        <div class="hero-eyebrow">ТВОЙ ВЕЧЕР · ТВОИ ПРАВИЛА</div>
+        <h1 class="choice-title">Пора зажечь?</h1>
+        <p class="choice-sub">Выбирай настроение — дальше Spark всё подхватит.</p>
+        <div class="choice-deck"><span class="dot"></span><span>Колода:</span><strong id="choiceDeckPill">Классика</strong></div>
         <div class="choice-buttons">
-          <button class="big-btn truth" onclick="drawTask('truth')">Правда</button>
-          <button class="big-btn dare" onclick="drawTask('dare')">Действие</button>
+          <button class="primary-btn" onclick="drawTask('truth')">Правда<span class="btn-sub">Узнай что-то новое</span></button>
+          <button class="secondary-btn" onclick="drawTask('dare')">Действие<span class="btn-sub">Добавь огня</span></button>
         </div>
-      </div>
+        <p class="stage-note">18+ · играйте бережно и по взаимному согласию</p>
+      </section>
 
-      <div id="taskView" class="hidden">
+      <section id="taskView" class="task-view hidden">
         <div class="task-card" id="taskCard">
           <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
-          <div class="task-top">
-            <span class="pill truth" id="taskPill">Правда</span>
-            <span class="timer-text" id="timerDisplay">01:00</span>
-          </div>
-          <div class="task-text" id="taskText">Загрузка...</div>
+          <div class="task-top"><span class="pill truth" id="taskPill">Правда</span><span class="timer-text" id="timerDisplay">00:60</span></div>
+          <div class="task-text" id="taskText">Подбираем задание…</div>
           <div class="task-hint">Свайп вправо — выполнено · влево — пропуск</div>
         </div>
         <div class="task-actions">
-          <button class="act-btn act-skip" onclick="finishTask(false)">Пропуск</button>
+          <button class="act-btn act-skip" onclick="finishTask(false)">Пропустить</button>
           <button class="act-btn act-done" onclick="finishTask(true)">Выполнено</button>
         </div>
-      </div>
+      </section>
     </main>
 
-    <!-- TAB: ROULETTE -->
     <section id="tab-roulette" class="panel hidden">
-      <div class="panel-title">Рулетка</div>
+      <div class="panel-kicker">Случай решит</div>
+      <h2 class="panel-title">Рулетка</h2>
+      <p class="panel-sub">Передай ход — пусть Spark выберет.</p>
       <div class="wheel-box">
-        <div class="wheel" id="wheelEl">
-          <div class="wheel-core"><img src="/spark-mascot.png" alt="Spark" /></div>
-        </div>
-        <button class="act-btn act-done" style="width: 100%;" onclick="spinRoulette()">Крутить</button>
+        <div class="wheel-pointer"></div>
+        <div class="wheel" id="wheelEl"><div class="wheel-core"><span>✦</span></div></div>
+        <button class="act-btn act-done" onclick="spinRoulette()">Крутить рулетку</button>
       </div>
     </section>
 
-    <!-- TAB: SHOP -->
     <section id="tab-shop" class="panel hidden">
-      <div class="panel-title">Магазин</div>
+      <div class="panel-kicker">Новые возможности</div>
+      <h2 class="panel-title">Магазин</h2>
+      <p class="panel-sub">Добавь немного искр в игру.</p>
       <div class="shop-item">
-        <div class="shop-info">
-          <h4>VIP Колода</h4>
-          <p>Доступ ко всем горячим заданиям</p>
-        </div>
-        <button class="buy-btn" onclick="buyShop('vip', 50, 'VIP Колода')">50 ⚡</button>
+        <div class="shop-symbol">✦</div>
+        <div class="shop-info"><h4>VIP на 24 часа</h4><p>Открывает VIP-категории на один день</p></div>
+        <button class="buy-btn" onclick="buyShop('vip_day',2500,'VIP на 24 часа')">2500 ✦</button>
       </div>
       <div class="shop-item">
-        <div class="shop-info">
-          <h4>Анти-штраф</h4>
-          <p>Пропуск любого задания без потери очков</p>
-        </div>
-        <button class="buy-btn" onclick="buyShop('skip', 20, 'Анти-штраф')">20 ⚡</button>
+        <div class="shop-symbol">↗</div>
+        <div class="shop-info"><h4>Снять штраф</h4><p>Убирает один ранее полученный штраф</p></div>
+        <button class="buy-btn" onclick="buyShop('unpenalty',20,'Снятие штрафа')">20 ✦</button>
       </div>
     </section>
 
-    <nav class="tabbar">
-      <button class="tab-btn active" onclick="switchTab('game', this)"><span class="tab-icon">🔥</span>Игра</button>
-      <button class="tab-btn" onclick="switchTab('roulette', this)"><span class="tab-icon">🎡</span>Рулетка</button>
-      <button class="tab-btn" onclick="switchTab('shop', this)"><span class="tab-icon">🛍️</span>Магазин</button>
+    <nav class="tabbar" aria-label="Основная навигация">
+      <button class="tab-btn active" onclick="switchTab('game',this)"><span class="tab-icon">◉</span>Игра</button>
+      <button class="tab-btn" onclick="switchTab('roulette',this)"><span class="tab-icon">◌</span>Рулетка</button>
+      <button class="tab-btn" onclick="switchTab('shop',this)"><span class="tab-icon">✧</span>Магазин</button>
     </nav>
   </div>
-
-  <script>
-    const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) { tg.ready(); tg.expand(); }
-
-    const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-    const userId = user ? user.id : 0;
-    const userName = user ? (user.first_name || "Player") : "Player";
-
-    let currentCat = "classic";
-    let currentCatTitle = "Классика";
-    let currentTaskId = null;
-    let timerInterval = null;
-    let wheelDeg = 0;
-
-    function haptic(style) {
-      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(style || "light");
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
-      setTimeout(() => t.classList.remove("show"), 2200);
-    }
-
-    async function loadProfile() {
-      if (!userId) return;
-      try {
-        const r = await fetch(`/api/profile?user_id=${userId}&name=${encodeURIComponent(userName)}`);
-        const d = await r.json();
-        if (d && typeof d.coins !== "undefined") {
-          document.getElementById("coinsVal").textContent = d.coins;
-        }
-      } catch (_) {}
-    }
-    loadProfile();
-
-    document.querySelectorAll(".deck-chip").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        haptic("light");
-        document.querySelectorAll(".deck-chip").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentCat = btn.dataset.cat;
-        currentCatTitle = btn.dataset.title;
-        document.getElementById("choiceDeckPill").textContent = `Колода: ${currentCatTitle}`;
-      });
-    });
-
-    function switchTab(name, btn) {
-      haptic("light");
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      ["game", "roulette", "shop"].forEach((t) => {
-        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
-      });
-    }
-
-    async function drawTask(kind) {
-      haptic("medium");
-      document.getElementById("choiceView").classList.add("hidden");
-      document.getElementById("taskView").classList.remove("hidden");
-
-      const pill = document.getElementById("taskPill");
-      pill.textContent = kind === "truth" ? "Правда" : "Действие";
-      pill.className = `pill ${kind}`;
-      document.getElementById("taskText").textContent = "Загрузка...";
-
-      try {
-        const r = await fetch(`/api/task?cat=${encodeURIComponent(currentCat)}&kind=${encodeURIComponent(kind)}&user_id=${userId}`);
-        const d = await r.json();
-        currentTaskId = d.id || null;
-        document.getElementById("taskText").textContent = d.text || "Задание не найдено";
-        startTimer(60);
-      } catch (_) {
-        document.getElementById("taskText").textContent = "Не удалось загрузить задание";
-      }
-    }
-
-    async function finishTask(ok) {
-      haptic(ok ? "medium" : "light");
-      clearInterval(timerInterval);
-      if (userId) {
-        try {
-          const r = await fetch("/api/complete", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user_id: userId, task_id: currentTaskId, ok }),
-          });
-          const d = await r.json();
-          if (d && typeof d.coins !== "undefined") {
-            document.getElementById("coinsVal").textContent = d.coins;
-          }
-        } catch (_) {}
-      }
-      showToast(ok ? "+10 ⚡ Выполнено!" : "Пропущено");
-      document.getElementById("taskView").classList.add("hidden");
-      document.getElementById("choiceView").classList.remove("hidden");
-    }
-
-    function startTimer(seconds) {
-      clearInterval(timerInterval);
-      let left = seconds;
-      const display = document.getElementById("timerDisplay");
-      const fill = document.getElementById("timerFill");
-      fill.style.background = "var(--truth)";
-      const render = () => {
-        const m = String(Math.floor(left / 60)).padStart(2, "0");
-        const s = String(left % 60).padStart(2, "0");
-        display.textContent = `${m}:${s}`;
-        fill.style.width = `${(left / seconds) * 100}%`;
-        if (left <= 10) fill.style.background = "var(--dare)";
-      };
-      render();
-      timerInterval = setInterval(() => {
-        if (left > 0) { left--; render(); }
-        else clearInterval(timerInterval);
-      }, 1000);
-    }
-
-    function spinRoulette() {
-      haptic("heavy");
-      wheelDeg += 1080 + Math.floor(Math.random() * 360);
-      document.getElementById("wheelEl").style.transform = `rotate(${wheelDeg}deg)`;
-    }
-
-    async function buyShop(itemKey, cost, label) {
-      haptic("medium");
-      if (!userId) return showToast("Откройте в Telegram");
-      try {
-        const r = await fetch("/api/shop", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user_id: userId, item: itemKey, cost }),
-        });
-        const d = await r.json();
-        if (d.ok) {
-          document.getElementById("coinsVal").textContent = d.coins;
-          showToast(`Куплено: ${label}`);
-        } else {
-          showToast(d.error || "Недостаточно ⚡");
-        }
-      } catch (_) {
-        showToast("Ошибка сети");
-      }
-    }
-
-    function pokeSpark() {
-      haptic("medium");
-      const m = document.getElementById("mascotHero");
-      if (!m) return;
-      m.classList.add("jump");
-      setTimeout(() => m.classList.remove("jump"), 260);
-    }
-
-    (function initMascot3D() {
-      const stage = document.getElementById("mascotStage");
-      const mascot = document.getElementById("mascotHero");
-      if (!stage || !mascot) return;
-      const tilt = (x, y) => {
-        const r = stage.getBoundingClientRect();
-        const rx = ((y - r.top) / r.height - 0.5) * -24;
-        const ry = ((x - r.left) / r.width - 0.5) * 24;
-        mascot.style.animation = "none";
-        mascot.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) scale(1.04)`;
-      };
-      const reset = () => {
-        mascot.style.transform = "";
-        mascot.style.animation = "";
-      };
-      stage.addEventListener("pointermove", (e) => tilt(e.clientX, e.clientY));
-      stage.addEventListener("pointerleave", reset);
-      stage.addEventListener("touchend", reset, { passive: true });
-    })();
-
-    (function initCardSwipe() {
-      const card = document.getElementById("taskCard");
-      if (!card) return;
-      let startX = 0, dx = 0;
-      card.addEventListener("touchstart", (e) => {
-        startX = e.touches[0].clientX;
-        dx = 0;
-        card.style.transition = "none";
-      }, { passive: true });
-      card.addEventListener("touchmove", (e) => {
-        dx = e.touches[0].clientX - startX;
-        if (Math.abs(dx) > 10) {
-          card.style.transform = `translateX(${dx * 0.45}px) rotate(${dx * 0.03}deg)`;
-        }
-      }, { passive: true });
-      card.addEventListener("touchend", () => {
-        card.style.transition = "transform 0.25s cubic-bezier(0.32, 0.72, 0, 1)";
-        card.style.transform = "";
-        if (dx > 85) finishTask(true);
-        else if (dx < -85) finishTask(false);
-        dx = 0;
-      });
-    })();
-  </script>
+  <script src="/spark.js"></script>
 </body>
 </html>
