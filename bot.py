@@ -16,6 +16,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     KeyboardButton,
     LabeledPrice,
+    MenuButtonWebApp,
     Message,
     PreCheckoutQuery,
     ReplyKeyboardMarkup,
@@ -119,12 +120,14 @@ def reply_menu(lang: str = "ru") -> ReplyKeyboardMarkup:
         kb = [
             [KeyboardButton(text="🎮 Start Game"), KeyboardButton(text="🌐 Find Match")],
             [KeyboardButton(text="🛒 Spark Store"), KeyboardButton(text="👤 Profile")],
+            [KeyboardButton(text="🔥 Mini App", web_app=WebAppInfo(url=get_webapp_url()))],
         ]
         ph = "Tap Start Game or Profile..."
     else:
         kb = [
             [KeyboardButton(text="🎮 Начать игру"), KeyboardButton(text="🌐 Найти пару")],
             [KeyboardButton(text="🛒 Spark Store"), KeyboardButton(text="👤 Профиль")],
+            [KeyboardButton(text="🔥 Mini App", web_app=WebAppInfo(url=get_webapp_url()))],
         ]
         ph = "Нажмите «Начать игру» или «Профиль»..."
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True, input_field_placeholder=ph)
@@ -161,11 +164,13 @@ def age_gate_keyboard(lang: str) -> InlineKeyboardMarkup:
     )
 
 
-def get_webapp_url() -> str | None:
+def get_webapp_url() -> str:
     url = os.getenv("WEBAPP_URL", "").strip() or os.getenv("WEBHOOK_URL", "").strip()
     if not url and os.getenv("RAILWAY_PUBLIC_DOMAIN"):
         url = f"https://{os.getenv('RAILWAY_PUBLIC_DOMAIN').strip()}"
-    return url.rstrip("/") if url else None
+    if not url:
+        url = "https://worker-production-60453201.up.railway.app"
+    return url.rstrip("/")
 
 
 def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyboardMarkup:
@@ -2344,6 +2349,12 @@ async def configure_bot_profile(bot: Bot) -> None:
                 BotCommand(command="start", description="Меню и кнопки / Menu"),
                 BotCommand(command="play", description="Начать игру в чате / Play"),
             ]
+        ),
+        bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="🔥 Mini App",
+                web_app=WebAppInfo(url=get_webapp_url()),
+            )
         ),
     ):
         try:
