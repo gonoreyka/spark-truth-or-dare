@@ -28,7 +28,7 @@
       const response = await fetch(`/api/profile?user_id=${userId}&name=${encodeURIComponent(userName)}`);
       if (!response.ok) throw new Error("profile");
       const data = await response.json();
-      if (data && typeof data.coins !== "undefined") $("coinsVal").textContent = data.coins;
+      if (data && typeof data.score !== "undefined") $("coinsVal").textContent = data.score;
     } catch (_) { /* Keep the local preview usable when the API is offline. */ }
   }
   loadProfile();
@@ -79,15 +79,15 @@
   window.finishTask = async function(completed) {
     haptic(completed ? "medium" : "light");
     clearInterval(timerInterval);
-    if (userId && currentTaskId) {
+    if (userId) {
       try {
         const response = await fetch("/api/complete", {
           method:"POST", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({user_id:userId,task_id:currentTaskId,ok:completed})
+          body:JSON.stringify({user_id:userId,name:userName,task_id:currentTaskId,ok:completed})
         });
         if (response.ok) {
           const data = await response.json();
-          if (typeof data.coins !== "undefined") $("coinsVal").textContent = data.coins;
+          if (typeof data.score !== "undefined") $("coinsVal").textContent = data.score;
         }
       } catch (_) { /* The bot remains the source of truth for rewards. */ }
     }
@@ -125,11 +125,11 @@
     try {
       const response = await fetch("/api/shop", {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({user_id:userId,item:itemKey,cost})
+        body:JSON.stringify({user_id:userId,name:userName,item_key:itemKey,cost})
       });
       const data = await response.json();
       if (data.ok) {
-        $("coinsVal").textContent = data.coins;
+        $("coinsVal").textContent = data.score;
         showToast(`Добавлено: ${label}`);
       } else showToast(data.error || "Не хватает искр");
     } catch (_) { showToast("Проверь подключение"); }
