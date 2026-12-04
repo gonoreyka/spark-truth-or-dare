@@ -158,6 +158,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE users ADD COLUMN game_mode TEXT NOT NULL DEFAULT 'both'")
         if "custom_title" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN custom_title TEXT")
+        if "banned" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0")
         if "last_bonus_date" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN last_bonus_date TEXT")
 
@@ -716,17 +718,35 @@ def reset_user_settings(user_id: int) -> None:
             conn.execute("INSERT OR IGNORE INTO user_categories (user_id, category) VALUES (?, ?)", (user_id, cat))
 
 
+def is_banned(user_id: int) -> bool:
+    if user_id in OWNER_VIP_IDS:
+        return False
+    with _connect() as conn:
+        row = conn.execute("SELECT banned FROM users WHERE user_id = ?", (user_id,)).fetchone()
+    return bool(row and row["banned"])
+
+
+def set_banned(user_id: int, banned: bool = True) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE users SET banned = ? WHERE user_id = ?", (1 if banned else 0, user_id))
+
+
 def get_admin_stats() -> dict:
     with _connect() as conn:
-        total_users = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
-        vip_users = conn.execute("SELECT COUNT(*) AS c FROM users WHERE vip_until IS NOT NULL").fetchone()["c"]
+        users = conn.execute("SELECT user_id, vip_until FROM users").fetchall()
+        vip_ids = set(OWNER_VIP_IDS)
+        for r in conn.execute("SELECT user_id FROM lifetime_vips").fetchall():
+            vip_ids.add(int(r["user_id"]))
+        for u in users:
+            if u["vip_until"] and datetime.fromisoformat(u["vip_until"]) > datetime.now():
+                vip_ids.add(int(u["user_id"]))
         total_subs = conn.execute("SELECT COUNT(*) AS c FROM submissions").fetchone()["c"]
         pending_tasks = conn.execute("SELECT COUNT(*) AS c FROM custom_tasks WHERE status = 'pending'").fetchone()["c"]
         approved_tasks = conn.execute("SELECT COUNT(*) AS c FROM custom_tasks WHERE status = 'approved'").fetchone()["c"]
         active_chats = conn.execute("SELECT COUNT(*) AS c FROM chat_games WHERE is_active = 1").fetchone()["c"]
     return {
-        "total_users": total_users,
-        "vip_users": vip_users + len(OWNER_VIP_IDS),
+        "total_users": len(users),
+        "vip_users": len(vip_ids),
         "total_subs": total_subs,
         "pending_tasks": pending_tasks,
         "approved_tasks": approved_tasks,

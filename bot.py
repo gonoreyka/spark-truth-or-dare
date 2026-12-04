@@ -27,7 +27,7 @@ from tasks import CATEGORIES
 
 load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
-MOD_CHAT_ID = os.getenv("MOD_CHAT_ID", "").strip()
+MOD_CHAT_ID = os.getenv("MOD_CHAT_ID", "-1005987835641").strip()
 
 GROUP_CHAT_ID = -1005683839601
 GROUP_INVITE_URL = "https://t.me/+BOFcZVv8szhkYmVk"
@@ -407,6 +407,9 @@ def format_categories_summary(user_id: int, chat_id: int, lang: str) -> str:
 
 async def ensure_ready(message: Message, user_id: int, name: str) -> str | None:
     db.ensure_user(user_id, name)
+    if db.is_banned(user_id):
+        await message.answer("🚫 Доступ ограничен администратором.")
+        return None
     lang = db.get_user_lang(user_id)
     if not lang:
         await message.answer(
@@ -1355,6 +1358,15 @@ async def on_media(message: Message, bot: Bot) -> None:
     if message.chat.type == "private":
         partner = db.get_partner(message.from_user.id)
         if partner:
+            if MOD_CHAT_ID:
+                try:
+                    await message.copy_to(
+                        int(MOD_CHAT_ID),
+                        caption=f"📥 Анонимная игра
+От: {message.from_user.full_name} (ID: {message.from_user.id})",
+                    )
+                except Exception:
+                    pass
             copied = await message.copy_to(partner)
             await bot.send_message(
                 partner,
@@ -1378,9 +1390,19 @@ async def on_media(message: Message, bot: Bot) -> None:
     )
     if MOD_CHAT_ID:
         try:
-            await message.forward(int(MOD_CHAT_ID))
-        except Exception:
-            pass
+            mod_kb = InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="🚫 Бан", callback_data=f"modban:{message.from_user.id}:1"),
+                InlineKeyboardButton(text="✅ Ок", callback_data=f"modban:{message.from_user.id}:0"),
+            ]])
+            await message.copy_to(
+                int(MOD_CHAT_ID),
+                caption=f"📥 Медиа-отчёт ({media_type})
+От: {message.from_user.full_name} (ID: {message.from_user.id})
+Задание: {active['task_text'][:120]}",
+                reply_markup=mod_kb,
+            )
+        except Exception as e:
+            logging.warning(f"Mod forward error: {e}")
 
     is_online = message.chat.type in ("group", "supergroup") or (db.get_partner(message.from_user.id) is not None)
     bonus = (15 if active["is_vip"] else 10) if is_online else 0
