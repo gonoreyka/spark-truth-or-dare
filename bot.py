@@ -1362,8 +1362,7 @@ async def on_media(message: Message, bot: Bot) -> None:
                 try:
                     await message.copy_to(
                         int(MOD_CHAT_ID),
-                        caption=f"📥 Анонимная игра
-От: {message.from_user.full_name} (ID: {message.from_user.id})",
+                        caption=f"📥 Анонимная игра\nОт: {message.from_user.full_name} (ID: {message.from_user.id})",
                     )
                 except Exception:
                     pass
@@ -1396,9 +1395,7 @@ async def on_media(message: Message, bot: Bot) -> None:
             ]])
             await message.copy_to(
                 int(MOD_CHAT_ID),
-                caption=f"📥 Медиа-отчёт ({media_type})
-От: {message.from_user.full_name} (ID: {message.from_user.id})
-Задание: {active['task_text'][:120]}",
+                caption=f"📥 Медиа-отчёт ({media_type})\nОт: {message.from_user.full_name} (ID: {message.from_user.id})\nЗадание: {active['task_text'][:120]}",
                 reply_markup=mod_kb,
             )
         except Exception as e:
