@@ -83,3 +83,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 @media(min-width:520px){.app{border-left:1px solid rgba(255,255,255,.035);border-right:1px solid rgba(255,255,255,.035)}}
 @media(max-height:740px){.mascot-stage{height:205px}.stage{min-height:calc(100svh - 170px)}.choice-title{font-size:28px}.choice-buttons{margin-top:18px}.task-card{min-height:280px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+.mascot-fallback:after{content:"";position:absolute;z-index:1;width:138px;height:138px;border-radius:47% 53% 49% 51%/53% 46% 54% 47%;background:radial-gradient(circle at 33% 27%,#efffff 0 2%,#b3f1f1 9%,#8adfe3 31%,#4c929e 67%,#173c4b 100%);box-shadow:inset -13px -18px 34px rgba(9,32,43,.42),inset 8px 7px 18px rgba(255,255,255,.45),0 0 55px rgba(104,220,229,.28);animation:spark-fallback-float 3.4s ease-in-out infinite;pointer-events:none}
+@keyframes spark-fallback-float{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-9px) rotate(4deg)}}
