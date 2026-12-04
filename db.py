@@ -164,6 +164,27 @@ def init_db() -> None:
                 voter_id INTEGER NOT NULL,
                 PRIMARY KEY (chat_id, voter_id)
             );
+
+            CREATE TABLE IF NOT EXISTS chat_ready_players (
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                PRIMARY KEY (chat_id, user_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS anon_lobbies (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                target_size INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'waiting',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS anon_lobby_members (
+                lobby_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                display_name TEXT NOT NULL,
+                PRIMARY KEY (lobby_id, user_id)
+            );
 """
         )
         # Безопасная миграция старой таблицы users, если база уже существовала
@@ -968,3 +989,124 @@ def find_user_by_username(username: str) -> int | None:
     with _connect() as conn:
         row = conn.execute("SELECT user_id FROM users WHERE LOWER(username) = ?", (clean,)).fetchone()
     return int(row["user_id"]) if row else None
+
+
+def set_chat_ready(chat_id: int, user_id: int, name: str, ready: bool) -> list[sqlite3.Row]:
+    with _connect() as conn:
+        if ready:
+            conn.execute(
+                """
+                INSERT INTO chat_ready_players (chat_id, user_id, name) VALUES (?, ?, ?)
+                ON CONFLICT(chat_id, user_id) DO UPDATE SET name = excluded.name
+                """,
+                (chat_id, user_id, name),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM chat_ready_players WHERE chat_id = ? AND user_id = ?",
+                (chat_id, user_id),
+            )
+        return conn.execute(
+            "SELECT user_id, name FROM chat_ready_players WHERE chat_id = ?",
+            (chat_id,),
+        ).fetchall()
+
+
+def get_chat_ready_players(chat_id: int) -> list[sqlite3.Row]:
+    with _connect() as conn:
+        return conn.execute(
+            "SELECT user_id, name FROM chat_ready_players WHERE chat_id = ?",
+            (chat_id,),
+        ).fetchall()
+
+
+def clear_chat_ready(chat_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM chat_ready_players WHERE chat_id = ?", (chat_id,))
+
+
+def join_or_create_anon_lobby(
+    user_id: int, display_name: str, target_size: int
+) -> tuple[int, bool, list[sqlite3.Row]]:
+    """Добавляет игрока в открытое анонимное лобби нужного размера или создаёт новое."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM anon_lobby_members WHERE user_id = ?", (user_id,))
+        row = conn.execute(
+            """
+            SELECT l.id
+            FROM anon_lobbies l
+            WHERE l.status = 'waiting' AND l.target_size = ?
+              AND (SELECT COUNT(*) FROM anon_lobby_members m WHERE m.lobby_id = l.id) < l.target_size
+            ORDER BY l.id ASC
+            LIMIT 1
+            """,
+            (target_size,),
+        ).fetchone()
+        if row:
+            lobby_id = int(row["id"])
+        else:
+            cur = conn.execute(
+                "INSERT INTO anon_lobbies (target_size, status, created_at) VALUES (?, 'waiting', ?)",
+                (target_size, datetime.now().isoformat()),
+            )
+            lobby_id = int(cur.lastrowid)
+
+        conn.execute(
+            """
+            INSERT INTO anon_lobby_members (lobby_id, user_id, display_name) VALUES (?, ?, ?)
+            ON CONFLICT(lobby_id, user_id) DO UPDATE SET display_name = excluded.display_name
+            """,
+            (lobby_id, user_id, display_name),
+        )
+        members = conn.execute(
+            "SELECT user_id, display_name FROM anon_lobby_members WHERE lobby_id = ? ORDER BY rowid ASC",
+            (lobby_id,),
+        ).fetchall()
+        is_full = len(members) >= target_size
+        if is_full:
+            conn.execute("UPDATE anon_lobbies SET status = 'active' WHERE id = ?", (lobby_id,))
+        return lobby_id, is_full, members
+
+
+def get_user_anon_lobby(user_id: int) -> sqlite3.Row | None:
+    with _connect() as conn:
+        return conn.execute(
+            """
+            SELECT l.id, l.target_size, l.status
+            FROM anon_lobby_members m
+            JOIN anon_lobbies l ON l.id = m.lobby_id
+            WHERE m.user_id = ? AND l.status IN ('waiting', 'active')
+            LIMIT 1
+            """,
+            (user_id,),
+        ).fetchone()
+
+
+def get_anon_lobby_members(lobby_id: int) -> list[sqlite3.Row]:
+    with _connect() as conn:
+        return conn.execute(
+            "SELECT user_id, display_name FROM anon_lobby_members WHERE lobby_id = ? ORDER BY rowid ASC",
+            (lobby_id,),
+        ).fetchall()
+
+
+def leave_anon_lobby(user_id: int) -> tuple[int | None, list[sqlite3.Row]]:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT lobby_id FROM anon_lobby_members WHERE user_id = ? LIMIT 1",
+            (user_id,),
+        ).fetchone()
+        if not row:
+            return None, []
+        lobby_id = int(row["lobby_id"])
+        conn.execute(
+            "DELETE FROM anon_lobby_members WHERE lobby_id = ? AND user_id = ?",
+            (lobby_id, user_id),
+        )
+        remaining = conn.execute(
+            "SELECT user_id, display_name FROM anon_lobby_members WHERE lobby_id = ? ORDER BY rowid ASC",
+            (lobby_id,),
+        ).fetchall()
+        if not remaining:
+            conn.execute("UPDATE anon_lobbies SET status = 'closed' WHERE id = ?", (lobby_id,))
+        return lobby_id, remaining

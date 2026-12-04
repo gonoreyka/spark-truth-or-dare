@@ -81,6 +81,10 @@ class AdminAdForm(StatesGroup):
     entering_ad = State()
 
 
+class SupportForm(StatesGroup):
+    entering_feedback = State()
+
+
 def get_title(completed: int, is_vip: bool, custom_title: str | None, lang: str) -> str:
     if custom_title:
         return custom_title
@@ -161,11 +165,13 @@ def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyb
         if lang == "en":
             return InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="🎯 Truth", callback_data="pick:truth"), InlineKeyboardButton(text="🔥 Dare", callback_data="pick:dare")],
+                [InlineKeyboardButton(text="✅ Ready Check", callback_data="grp:ready_prompt"), InlineKeyboardButton(text="🎲 Random Ready", callback_data="grp:random")],
                 [InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"), InlineKeyboardButton(text="⚔️ Duel", callback_data="duel:start")],
                 [InlineKeyboardButton(text="🏆 Chat Leaders", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Game Target", callback_data="game:menu")],
             ])
         return InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🎯 Правда", callback_data="pick:truth"), InlineKeyboardButton(text="🔥 Действие", callback_data="pick:dare")],
+            [InlineKeyboardButton(text="✅ Кто играет?", callback_data="grp:ready_prompt"), InlineKeyboardButton(text="🎲 Случайный игрок", callback_data="grp:random")],
             [InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"), InlineKeyboardButton(text="⚔️ Дуэль", callback_data="duel:start")],
             [InlineKeyboardButton(text="🏆 Лидеры чата", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Цель игры", callback_data="game:menu")],
         ])
@@ -432,6 +438,7 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
             rows.append([InlineKeyboardButton(text="⭐ Buy VIP 18+", callback_data="menu:vip")])
         rows.append([InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop")])
         rows.append([InlineKeyboardButton(text="🤝 Referral / Partner", callback_data="profile:ref")])
+        rows.append([InlineKeyboardButton(text="💡 Support & Ideas", callback_data="support:start")])
         rows.append([InlineKeyboardButton(text="🌐 Switch Language (RU/EN)", callback_data="profile:lang")])
         rows.append([InlineKeyboardButton(text="🔄 Reset Settings", callback_data="profile:reset")])
     else:
@@ -450,6 +457,7 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
             rows.append([InlineKeyboardButton(text="⭐ Купить VIP 18+", callback_data="menu:vip")])
         rows.append([InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop")])
         rows.append([InlineKeyboardButton(text="🤝 Партнёрская программа", callback_data="profile:ref")])
+        rows.append([InlineKeyboardButton(text="💡 Поддержка / Идеи", callback_data="support:start")])
         rows.append([InlineKeyboardButton(text="🌐 Сменить язык (RU/EN)", callback_data="profile:lang")])
         rows.append([InlineKeyboardButton(text="🔄 Сбросить настройки", callback_data="profile:reset")])
 
@@ -1349,12 +1357,18 @@ async def cb_punish_vote(callback: CallbackQuery) -> None:
 
 @router.callback_query(F.data == "duel:start")
 async def cb_duel_start(callback: CallbackQuery) -> None:
+    db.ensure_user(callback.from_user.id, callback.from_user.full_name, callback.from_user.username)
     if not db.is_adult_confirmed(callback.from_user.id):
-        await callback.answer("Сначала подтвердите 18+ через /start", show_alert=True)
+        await callback.answer("Сначала подтвердите 18+ через /start в личке с ботом", show_alert=True)
         return
     task_text = random.choice([i["text"] for i in CATEGORIES["party"]["dare"]])
     duel_id = db.create_duel(callback.message.chat.id, callback.from_user.id, callback.from_user.full_name, task_text)
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⚔️ Принять вызов!", callback_data=f"duel:join:{duel_id}")]])
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="⚔️ Принять вызов!", callback_data=f"duel:join:{duel_id}")],
+            [InlineKeyboardButton(text="❌ Отменить", callback_data=f"duel:cancel:{duel_id}")],
+        ]
+    )
     await safe_delete(callback.message)
     await callback.message.answer(
         f"⚔️ <b>ДУЭЛЬ!</b>\nИгрок 1: <b>{escape(callback.from_user.full_name)}</b> ждёт соперника.\n\nЗадание: <i>{escape(task_text)}</i>",
@@ -1364,12 +1378,26 @@ async def cb_duel_start(callback: CallbackQuery) -> None:
     await callback.answer()
 
 
+@router.callback_query(F.data.startswith("duel:cancel:"))
+async def cb_duel_cancel(callback: CallbackQuery) -> None:
+    await safe_delete(callback.message)
+    await callback.answer("Дуэль отменена")
+
+
 @router.callback_query(F.data.startswith("duel:join:"))
 async def cb_duel_join(callback: CallbackQuery) -> None:
+    db.ensure_user(callback.from_user.id, callback.from_user.full_name, callback.from_user.username)
     duel_id = int(callback.data.split(":")[2])
     duel = db.join_duel(duel_id, callback.from_user.id, callback.from_user.full_name)
     if not duel:
-        await callback.answer("Вызов недоступен.", show_alert=True)
+        with db._connect() as conn:
+            row = conn.execute("SELECT player1_id, player2_id FROM duels WHERE id = ?", (duel_id,)).fetchone()
+        if row and int(row["player1_id"]) == callback.from_user.id:
+            await callback.answer("Нельзя принять собственный вызов — его должен нажать другой игрок!", show_alert=True)
+        elif row and row["player2_id"] is not None:
+            await callback.answer("Этот вызов уже приняли!", show_alert=True)
+        else:
+            await callback.answer("Вызов устарел или недоступен.", show_alert=True)
         return
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -1625,6 +1653,7 @@ async def cb_online_menu(callback: CallbackQuery) -> None:
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text="🔎 Find Match (1v1)" if lang == "en" else "🔎 Найти пару (1 на 1)", callback_data="match:join")],
+            [InlineKeyboardButton(text="🎭 Anonymous Group (3–6)" if lang == "en" else "🎭 Анонимная группа (3–6)", callback_data="anon:menu")],
             [InlineKeyboardButton(text="👥 Player Count (2 / 3+)" if lang == "en" else "👥 Состав (2 / 3+)", callback_data="menu:mode")],
             [
                 InlineKeyboardButton(text="💬 Players Chat" if lang == "en" else "💬 Чат игроков", url=GROUP_INVITE_URL),
@@ -1639,6 +1668,307 @@ async def cb_online_menu(callback: CallbackQuery) -> None:
         reply_markup=kb,
     )
     await callback.answer()
+
+
+def group_ready_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="✅ I'm In" if lang == "en" else "✅ Играю", callback_data="grp:join"),
+                InlineKeyboardButton(text="❌ Pass" if lang == "en" else "❌ Пас", callback_data="grp:leave"),
+            ],
+            [
+                InlineKeyboardButton(text="🎲 Pick Ready Player" if lang == "en" else "🎲 Выбрать игрока", callback_data="grp:random"),
+            ],
+        ]
+    )
+
+
+def format_ready_text(chat_id: int, lang: str = "ru") -> str:
+    players = db.get_chat_ready_players(chat_id)
+    names = ", ".join(escape(p["name"]) for p in players) if players else ("nobody yet" if lang == "en" else "пока никого")
+    if lang == "en":
+        return f"✅ <b>Ready Check</b>\nOnly confirmed players participate in random turns.\n\nPlaying ({len(players)}): {names}"
+    return f"✅ <b>Подтверждение участия</b>\nВ случайном выборе участвуют только те, кто нажал «Играю».\n\nИграют ({len(players)}): {names}"
+
+
+@router.callback_query(F.data == "grp:ready_prompt")
+async def cb_grp_ready_prompt(callback: CallbackQuery) -> None:
+    if callback.message.chat.type not in ("group", "supergroup"):
+        await callback.answer("Доступно только в групповых чатах.", show_alert=True)
+        return
+    lang = lang_of(callback.from_user.id)
+    await callback.message.answer(
+        format_ready_text(callback.message.chat.id, lang),
+        parse_mode="HTML",
+        reply_markup=group_ready_keyboard(lang),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.in_({"grp:join", "grp:leave"}))
+async def cb_grp_ready_toggle(callback: CallbackQuery) -> None:
+    if callback.message.chat.type not in ("group", "supergroup"):
+        await callback.answer()
+        return
+    ready = callback.data == "grp:join"
+    db.set_chat_ready(callback.message.chat.id, callback.from_user.id, callback.from_user.full_name, ready)
+    lang = lang_of(callback.from_user.id)
+    try:
+        await callback.message.edit_text(
+            format_ready_text(callback.message.chat.id, lang),
+            parse_mode="HTML",
+            reply_markup=group_ready_keyboard(lang),
+        )
+    except Exception:
+        pass
+    await callback.answer("✅ Вы в игре!" if ready else "❌ Вы в пасе")
+
+
+@router.callback_query(F.data == "grp:random")
+async def cb_grp_random(callback: CallbackQuery) -> None:
+    if callback.message.chat.type not in ("group", "supergroup"):
+        await callback.answer()
+        return
+    players = db.get_chat_ready_players(callback.message.chat.id)
+    lang = lang_of(callback.from_user.id)
+    if not players:
+        await callback.answer("Никто ещё не нажал «✅ Играю»!" if lang != "en" else "No one confirmed yet!", show_alert=True)
+        return
+    chosen = random.choice(players)
+    kind = random.choice(["truth", "dare"])
+    await issue_task(callback.message, int(chosen["user_id"]), chosen["name"], kind)
+    await callback.answer(f"🎲 {chosen['name']}")
+
+
+def anon_lobby_keyboard(lobby_id: int, viewer_id: int, lang: str = "ru") -> InlineKeyboardMarkup:
+    members = db.get_anon_lobby_members(lobby_id)
+    rows = [
+        [
+            InlineKeyboardButton(text="🎯 Truth" if lang == "en" else "🎯 Правда", callback_data="anon:task:truth"),
+            InlineKeyboardButton(text="🔥 Dare" if lang == "en" else "🔥 Действие", callback_data="anon:task:dare"),
+        ]
+    ]
+    for m in members:
+        if int(m["user_id"]) != viewer_id:
+            rows.append(
+                [
+                    InlineKeyboardButton(
+                        text=f"🤝 Контакт: {m['display_name'][:24]}" if lang != "en" else f"🤝 Contact: {m['display_name'][:24]}",
+                        callback_data=f"anoncontact:{m['user_id']}",
+                    )
+                ]
+            )
+    rows.append([InlineKeyboardButton(text="🚪 Leave Group" if lang == "en" else "🚪 Выйти из группы", callback_data="anon:leave")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+@router.callback_query(F.data == "anon:menu")
+async def cb_anon_menu(callback: CallbackQuery) -> None:
+    lang = lang_of(callback.from_user.id)
+    existing = db.get_user_anon_lobby(callback.from_user.id)
+    if existing:
+        members = db.get_anon_lobby_members(int(existing["id"]))
+        names = ", ".join(escape(m["display_name"]) for m in members)
+        await callback.message.edit_text(
+            f"🎭 <b>Анонимная группа #{existing['id']}</b> ({len(members)}/{existing['target_size']})\n"
+            f"Участники (имена профиля): {names}\n\n"
+            "Пишите сообщения или медиа прямо сюда — бот перешлёт их всей группе без @username.",
+            parse_mode="HTML",
+            reply_markup=anon_lobby_keyboard(int(existing["id"]), callback.from_user.id, lang),
+        )
+        await callback.answer()
+        return
+
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="👥 3 игрока", callback_data="anon:join:3"),
+                InlineKeyboardButton(text="👥 4 игрока", callback_data="anon:join:4"),
+            ],
+            [
+                InlineKeyboardButton(text="👥 5 игроков", callback_data="anon:join:5"),
+                InlineKeyboardButton(text="👥 6 игроков", callback_data="anon:join:6"),
+            ],
+            [InlineKeyboardButton(text="⬅️ Назад" if lang != "en" else "⬅️ Back", callback_data="menu:online")],
+        ]
+    )
+    await callback.message.edit_text(
+        "🎭 <b>Анонимная групповая игра</b>\n\n"
+        "Выберите количество участников. Внутри отображаются только имена профиля (без @username), "
+        "а обменяться контактами можно по кнопке с именем нужного игрока:",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("anon:join:"))
+async def cb_anon_join(callback: CallbackQuery, bot: Bot) -> None:
+    if callback.message.chat.type != "private":
+        await callback.answer("Откройте личные сообщения с ботом!", show_alert=True)
+        return
+    size = int(callback.data.split(":")[2])
+    lang = lang_of(callback.from_user.id)
+    lobby_id, is_full, members = db.join_or_create_anon_lobby(
+        callback.from_user.id, callback.from_user.full_name, size
+    )
+    if not is_full:
+        await callback.message.edit_text(
+            f"⏳ <b>Ожидание анонимной группы #{lobby_id}</b>: {len(members)}/{size}\n"
+            f"Как только соберётся {size} чел., игра начнётся автоматически!",
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[[InlineKeyboardButton(text="🚪 Выйти" if lang != "en" else "🚪 Leave", callback_data="anon:leave")]]
+            ),
+        )
+        await callback.answer()
+        return
+
+    names = ", ".join(escape(m["display_name"]) for m in members)
+    await safe_delete(callback.message)
+    for m in members:
+        uid = int(m["user_id"])
+        mlang = lang_of(uid)
+        try:
+            await bot.send_message(
+                uid,
+                f"🎉 <b>Анонимная группа #{lobby_id} собрана ({size}/{size})!</b>\n"
+                f"Игроки: {names}\n\n"
+                "Пишите сообщения, шлите медиа или жмите «Правда» / «Действие» — все увидят только ваше имя профиля. "
+                "Чтобы обменяться @username с конкретным игроком, нажмите кнопку с его именем.",
+                parse_mode="HTML",
+                reply_markup=anon_lobby_keyboard(lobby_id, uid, mlang),
+            )
+        except Exception:
+            pass
+    await callback.answer("Группа собрана! 🎉")
+
+
+@router.callback_query(F.data == "anon:leave")
+async def cb_anon_leave(callback: CallbackQuery, bot: Bot) -> None:
+    lobby_id, remaining = db.leave_anon_lobby(callback.from_user.id)
+    lang = lang_of(callback.from_user.id)
+    await safe_delete(callback.message)
+    await callback.message.answer(
+        "🚪 Вы вышли из анонимной группы.",
+        reply_markup=main_inline_keyboard(False, lang),
+    )
+    if lobby_id and remaining:
+        for m in remaining:
+            try:
+                await bot.send_message(
+                    int(m["user_id"]),
+                    f"🚪 <b>{escape(callback.from_user.full_name)}</b> вышел(ла) из группы.",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                pass
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("anon:task:"))
+async def cb_anon_task(callback: CallbackQuery, bot: Bot) -> None:
+    kind = callback.data.split(":")[2]
+    lobby = db.get_user_anon_lobby(callback.from_user.id)
+    if not lobby or lobby["status"] != "active":
+        await callback.answer("Сначала соберите активную группу.", show_alert=True)
+        return
+    lobby_id = int(lobby["id"])
+    lang = lang_of(callback.from_user.id)
+    vip_active = db.is_vip(callback.from_user.id)
+    pool = []
+    for key in db.get_selected_categories(callback.from_user.id):
+        if key in CATEGORIES and (not CATEGORIES[key]["vip"] or vip_active):
+            cat = CATEGORIES[key]
+            ct = EN_CAT_TITLES.get(key, cat["title"]) if lang == "en" else cat["title"]
+            src = EN_CATEGORIES.get(key, {}).get(kind, cat[kind]) if lang == "en" else cat[kind]
+            for item in src:
+                pool.append((f"{cat['emoji']} {ct}", item["text"]))
+    if not pool:
+        for item in CATEGORIES["classic"][kind]:
+            pool.append(("🎲 Классика", item["text"]))
+    cat_label, task_text = random.choice(pool)
+    kind_lbl = "🎯 ПРАВДА" if kind == "truth" else "🔥 ДЕЙСТВИЕ"
+    members = db.get_anon_lobby_members(lobby_id)
+    for m in members:
+        uid = int(m["user_id"])
+        try:
+            await bot.send_message(
+                uid,
+                f"🎭 <b>{escape(callback.from_user.full_name)}</b> • {kind_lbl} ({cat_label})\n\n{escape(task_text)}",
+                parse_mode="HTML",
+                reply_markup=anon_lobby_keyboard(lobby_id, uid, lang_of(uid)),
+            )
+        except Exception:
+            pass
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("anoncontact:"))
+async def cb_anon_contact_req(callback: CallbackQuery, bot: Bot) -> None:
+    target_id = int(callback.data.split(":")[1])
+    tlang = lang_of(target_id)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="✅ Exchange" if tlang == "en" else "✅ Обменяться",
+                    callback_data=f"contacts:accept:{callback.from_user.id}",
+                ),
+                InlineKeyboardButton(
+                    text="❌ Decline" if tlang == "en" else "❌ Отказать",
+                    callback_data=f"contacts:decline:{callback.from_user.id}",
+                ),
+            ]
+        ]
+    )
+    await callback.answer("⏳ Запрос на обмен контактами отправлен!", show_alert=True)
+    try:
+        await bot.send_message(
+            target_id,
+            f"🤝 Игрок <b>{escape(callback.from_user.full_name)}</b> из анонимной группы хочет обменяться контактами (@username)!",
+            parse_mode="HTML",
+            reply_markup=kb,
+        )
+    except Exception:
+        pass
+
+
+@router.callback_query(F.data == "support:start")
+async def cb_support_start(callback: CallbackQuery, state: FSMContext) -> None:
+    lang = lang_of(callback.from_user.id)
+    await state.set_state(SupportForm.entering_feedback)
+    await callback.message.answer(
+        "💡 <b>Support & Feature Ideas</b>\nWrite your question, bug report, or idea — it will be sent straight to the creator.\n"
+        f"Also join our community topic: {GROUP_INVITE_URL}"
+        if lang == "en"
+        else "💡 <b>Поддержка и идеи по боту</b>\nНапишите ваш вопрос, баг или предложение — что добавить в бота! Сообщение уйдёт напрямую создателю.\n"
+        f"Общий чат игроков и топик поддержки: {GROUP_INVITE_URL}",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(SupportForm.entering_feedback, F.text)
+async def on_support_feedback(message: Message, state: FSMContext, bot: Bot) -> None:
+    await state.clear()
+    lang = lang_of(message.from_user.id)
+    uname = f" (@{message.from_user.username})" if message.from_user.username else ""
+    text = (
+        f"💡 <b>Идея / Поддержка</b>\n"
+        f"От: {escape(message.from_user.full_name)}{escape(uname)} (<code>{message.from_user.id}</code>)\n\n"
+        f"{escape(message.text)}"
+    )
+    for dest in ({db.CREATOR_ID, int(MOD_CHAT_ID)} if MOD_CHAT_ID else {db.CREATOR_ID}):
+        try:
+            await bot.send_message(dest, text, parse_mode="HTML")
+        except Exception:
+            pass
+    await message.answer(
+        "✅ Thanks! Sent to the creator." if lang == "en" else "✅ Спасибо! Ваше сообщение передано создателю.",
+        reply_markup=reply_menu(lang) if message.chat.type == "private" else main_inline_keyboard(True, lang),
+    )
 
 @router.callback_query(F.data == "menu:home")
 async def cb_home(callback: CallbackQuery) -> None:
@@ -1787,6 +2117,25 @@ async def on_media(message: Message, bot: Bot) -> None:
                 reply_markup=partner_msg_keyboard(message.from_user.id, copied.message_id),
             )
             return
+        anon_lobby = db.get_user_anon_lobby(message.from_user.id)
+        if anon_lobby and anon_lobby["status"] == "active":
+            if MOD_CHAT_ID:
+                try:
+                    await message.copy_to(
+                        int(MOD_CHAT_ID),
+                        caption=f"📥 Анонимная группа #{anon_lobby['id']}\nОт: {message.from_user.full_name} (ID: {message.from_user.id})",
+                    )
+                except Exception:
+                    pass
+            for m in db.get_anon_lobby_members(int(anon_lobby["id"])):
+                uid = int(m["user_id"])
+                if uid != message.from_user.id:
+                    try:
+                        await message.copy_to(uid)
+                        await bot.send_message(uid, f"🎭 Медиа от <b>{escape(message.from_user.full_name)}</b>", parse_mode="HTML")
+                    except Exception:
+                        pass
+            return
 
     active = db.pop_active_task(message.from_user.id, message.chat.id)
     if not active:
@@ -1857,6 +2206,22 @@ async def on_private_text(message: Message, bot: Bot) -> None:
             f"💬 Соперник: {message.text}",
             reply_markup=partner_msg_keyboard(message.from_user.id, message.message_id),
         )
+        return
+    anon_lobby = db.get_user_anon_lobby(message.from_user.id)
+    if anon_lobby and anon_lobby["status"] == "active":
+        lobby_id = int(anon_lobby["id"])
+        for m in db.get_anon_lobby_members(lobby_id):
+            uid = int(m["user_id"])
+            if uid != message.from_user.id:
+                try:
+                    await bot.send_message(
+                        uid,
+                        f"🎭 <b>{escape(message.from_user.full_name)}</b>: {escape(message.text)}",
+                        parse_mode="HTML",
+                        reply_markup=anon_lobby_keyboard(lobby_id, uid, lang_of(uid)),
+                    )
+                except Exception:
+                    pass
         return
     await send_home(message, message.from_user.id, message.from_user.full_name)
 
