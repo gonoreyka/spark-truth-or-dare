@@ -295,7 +295,10 @@ def claim_daily_bonus(user_id: int, name: str) -> tuple[bool, int, int, int]:
             return False, 0, int(row["streak"]), int(row["score"])
 
         freezes = int(row["streak_freezes"])
-        if row["last_bonus_date"] == yesterday_str:
+        if today.weekday() == 0:
+            # С понедельника недельный цикл бонусов начинается заново с 10 SCoins
+            new_streak = 1
+        elif row["last_bonus_date"] == yesterday_str:
             new_streak = int(row["streak"]) + 1
         elif row["last_bonus_date"] and freezes > 0 and int(row["streak"]) > 0:
             new_streak = int(row["streak"]) + 1
