@@ -266,13 +266,13 @@ def task_action_keyboard(kind: str, lang: str = "ru") -> InlineKeyboardMarkup:
     if kind == "truth":
         row1.append(
             InlineKeyboardButton(
-                text="✅ Answered (+10 ✨)" if lang == "en" else "✅ Ответил(а) (+10 ✨)",
+                text="✅ Answered (+10 🪙)" if lang == "en" else "✅ Ответил(а) (+10 🪙)",
                 callback_data="task:done_truth",
             )
         )
     row1.append(
         InlineKeyboardButton(
-            text=f"⚡ Skip (-{PENALTY_SPARKS} ✨)" if lang == "en" else f"⚡ Отказаться (-{PENALTY_SPARKS} ✨)",
+            text=f"⚡ Skip (-{PENALTY_SPARKS} SCoins)" if lang == "en" else f"⚡ Отказаться (-{PENALTY_SPARKS} SCoins)",
             callback_data="task:penalty",
         )
     )
@@ -291,7 +291,7 @@ def vip_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     if lang == "en":
         rows = [
             [InlineKeyboardButton(text="🔥 1 Day — 25 ⭐ (base)", callback_data="buy:day")],
-            [InlineKeyboardButton(text="✨ 1 Month — 188 ⭐ (was 750 ⭐, -75%)", callback_data="buy:month")],
+            [InlineKeyboardButton(text="🪙 1 Month — 188 ⭐ (was 750 ⭐, -75%)", callback_data="buy:month")],
             [InlineKeyboardButton(text="💎 6 Months — 1125 ⭐ (was 4500 ⭐, -75%)", callback_data="buy:halfyear")],
             [InlineKeyboardButton(text="👑 1 Year — 2281 ⭐ (was 9125 ⭐, -75%)", callback_data="buy:year")],
             [InlineKeyboardButton(text="⬅️ Back", callback_data="menu:home")],
@@ -299,7 +299,7 @@ def vip_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     else:
         rows = [
             [InlineKeyboardButton(text="🔥 1 день — 25 ⭐ (базовая)", callback_data="buy:day")],
-            [InlineKeyboardButton(text="✨ 1 месяц — 188 ⭐ (было 750 ⭐, -75%)", callback_data="buy:month")],
+            [InlineKeyboardButton(text="🪙 1 месяц — 188 ⭐ (было 750 ⭐, -75%)", callback_data="buy:month")],
             [InlineKeyboardButton(text="💎 6 месяцев — 1125 ⭐ (было 4500 ⭐, -75%)", callback_data="buy:halfyear")],
             [InlineKeyboardButton(text="👑 1 год — 2281 ⭐ (было 9125 ⭐, -75%)", callback_data="buy:year")],
             [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu:home")],
@@ -310,20 +310,20 @@ def vip_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
 def shop_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     if lang == "en":
         rows = [
-            [InlineKeyboardButton(text="👑 VIP 1 Day — 2500 ✨", callback_data="shop:vip_day:2500")],
-            [InlineKeyboardButton(text="🧊 Streak Freeze — 250 ✨", callback_data="shop:freeze:250")],
-            [InlineKeyboardButton(text="⚡ Remove 1 Penalty — 1500 ✨", callback_data="shop:unpenalty:150")],
-            [InlineKeyboardButton(text="🔥 Title «Spark» — 1500 ✨", callback_data="shop:title_spark:500")],
-            [InlineKeyboardButton(text="👑 Title «Legend» — 1500 ✨", callback_data="shop:title_legend:1500")],
+            [InlineKeyboardButton(text="👑 VIP 1 Day — 2500 🪙", callback_data="shop:vip_day:2500")],
+            [InlineKeyboardButton(text="🧊 Streak Freeze — 250 🪙", callback_data="shop:freeze:250")],
+            [InlineKeyboardButton(text="⚡ Remove 1 Penalty — 1500 🪙", callback_data="shop:unpenalty:150")],
+            [InlineKeyboardButton(text="🔥 Title «Spark» — 1500 🪙", callback_data="shop:title_spark:500")],
+            [InlineKeyboardButton(text="👑 Title «Legend» — 1500 🪙", callback_data="shop:title_legend:1500")],
             [InlineKeyboardButton(text="⬅️ Menu", callback_data="menu:home")],
         ]
     else:
         rows = [
-            [InlineKeyboardButton(text="👑 VIP на 1 день — 2500 ✨", callback_data="shop:vip_day:2500")],
-            [InlineKeyboardButton(text="🧊 Заморозка серии — 250 ✨", callback_data="shop:freeze:250")],
-            [InlineKeyboardButton(text="⚡ Снять 1 штраф — 1500 ✨", callback_data="shop:unpenalty:150")],
-            [InlineKeyboardButton(text="🔥 Титул «Огонёк» — 1500 ✨", callback_data="shop:title_spark:500")],
-            [InlineKeyboardButton(text="👑 Титул «Легенда» — 1500 ✨", callback_data="shop:title_legend:1500")],
+            [InlineKeyboardButton(text="👑 VIP на 1 день — 2500 🪙", callback_data="shop:vip_day:2500")],
+            [InlineKeyboardButton(text="🧊 Заморозка серии — 250 🪙", callback_data="shop:freeze:250")],
+            [InlineKeyboardButton(text="⚡ Снять 1 штраф — 1500 🪙", callback_data="shop:unpenalty:150")],
+            [InlineKeyboardButton(text="🔥 Титул «Огонёк» — 1500 🪙", callback_data="shop:title_spark:500")],
+            [InlineKeyboardButton(text="👑 Титул «Легенда» — 1500 🪙", callback_data="shop:title_legend:1500")],
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="menu:home")],
         ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -377,7 +377,7 @@ def punishment_keyboard(chat_id: int, game_row) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text=f"{label} ({votes[idx - 1]})", callback_data=f"punish:{chat_id}:{idx}")]
         for idx, label in enumerate(PUNISHMENTS, 1)
     ]
-    rows.append([InlineKeyboardButton(text="🔄 Новая партия (50 ✨)", callback_data="game:set:50")])
+    rows.append([InlineKeyboardButton(text="🔄 Новая партия (50 🪙)", callback_data="game:set:50")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -413,7 +413,7 @@ async def ensure_ready(message: Message, user_id: int, name: str) -> str | None:
     lang = db.get_user_lang(user_id)
     if not lang:
         await message.answer(
-            "✨ <b>Spark: Truth or Dare</b>\n\nВыберите язык / Choose your language:",
+            "🪙 <b>Spark: Truth or Dare</b>\n\nВыберите язык / Choose your language:",
             parse_mode="HTML",
             reply_markup=lang_keyboard(),
         )
@@ -440,17 +440,17 @@ async def send_home(message: Message, user_id: int, name: str) -> None:
     if lang == "en":
         vip_line = f"👑 Status: <b>{vip_str}</b>" if vip_str else "🔒 VIP 18+: inactive"
         text = (
-            "✨ <b>Spark: Truth or Dare</b>\n\n"
+            "🪙 <b>Spark: Truth or Dare</b>\n\n"
             f"Categories: {format_categories_summary(user_id, message.chat.id, lang)}\n"
-            f"Mode: <b>{mode_lbl}</b> | Sparks: <b>{row['score']} ✨</b>\n"
+            f"Mode: <b>{mode_lbl}</b> | SCoins: <b>{row['score']} 🪙</b>\n"
             f"{vip_line}"
         )
     else:
         vip_line = f"👑 Статус: <b>{vip_str}</b>" if vip_str else "🔒 VIP 18+: не активен"
         text = (
-            "✨ <b>Spark: Правда или действие</b>\n\n"
+            "🪙 <b>Spark: Правда или действие</b>\n\n"
             f"Категории: {format_categories_summary(user_id, message.chat.id, lang)}\n"
-            f"Режим: <b>{mode_lbl}</b> | Искры: <b>{row['score']} ✨</b>\n"
+            f"Режим: <b>{mode_lbl}</b> | SCoins: <b>{row['score']} 🪙</b>\n"
             f"{vip_line}"
         )
     if not is_group:
@@ -473,7 +473,7 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
             f"🆔 ID: <code>{user_id}</code>\n"
             f"🎖 Title: <b>{escape(title)}</b>\n"
             f"👑 Subscription: <b>{escape(status)}</b>\n"
-            f"✨ Sparks: <b>{row['score']}</b>\n"
+            f"🪙 SCoins: <b>{row['score']}</b>\n"
             f"✅ Completed: <b>{row['completed']}</b> | ⚡ Penalties: <b>{row['penalties']}</b>\n"
             f"🔥 Streak: <b>{row['streak']}</b> (🧊 freezes: {row['streak_freezes']})"
         )
@@ -481,6 +481,7 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
         if not vip_active:
             rows.append([InlineKeyboardButton(text="⭐ Buy VIP 18+", callback_data="menu:vip")])
         rows.append([InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop")])
+        rows.append([InlineKeyboardButton(text="🤝 Referral / Partner", callback_data="profile:ref")])
         rows.append([InlineKeyboardButton(text="🌐 Switch Language (RU/EN)", callback_data="profile:lang")])
         rows.append([InlineKeyboardButton(text="🔄 Reset Settings", callback_data="profile:reset")])
     else:
@@ -490,7 +491,7 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
             f"🆔 ID: <code>{user_id}</code>\n"
             f"🎖 Титул: <b>{escape(title)}</b>\n"
             f"👑 Подписка: <b>{escape(status)}</b>\n"
-            f"✨ Искры: <b>{row['score']}</b>\n"
+            f"🪙 SCoins: <b>{row['score']}</b>\n"
             f"✅ Выполнено: <b>{row['completed']}</b> | ⚡ Штрафов: <b>{row['penalties']}</b>\n"
             f"🔥 Серия дней: <b>{row['streak']}</b> (🧊 заморозок: {row['streak_freezes']})"
         )
@@ -498,6 +499,7 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
         if not vip_active:
             rows.append([InlineKeyboardButton(text="⭐ Купить VIP 18+", callback_data="menu:vip")])
         rows.append([InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop")])
+        rows.append([InlineKeyboardButton(text="🤝 Партнёрская программа", callback_data="profile:ref")])
         rows.append([InlineKeyboardButton(text="🌐 Сменить язык (RU/EN)", callback_data="profile:lang")])
         rows.append([InlineKeyboardButton(text="🔄 Сбросить настройки", callback_data="profile:reset")])
 
@@ -523,9 +525,9 @@ async def apply_chat_score_update(message: Message, user_id: int, name: str, del
             "SELECT * FROM chat_games WHERE chat_id = ?", (message.chat.id,)
         ).fetchone()
         await message.answer(
-            f"🏁 <b>ПАРТИЯ ЗАВЕРШЕНА!</b> (Цель {res['target']} ✨ достигнута)\n\n"
-            f"🥇 Победитель: <b>{escape(winner['name'])}</b> ({winner['score']} ✨)\n"
-            f"💀 Проигравший (меньше всех Искр): <b>{escape(loser['name'])}</b> ({loser['score']} ✨)\n\n"
+            f"🏁 <b>ПАРТИЯ ЗАВЕРШЕНА!</b> (Цель {res['target']} 🪙 достигнута)\n\n"
+            f"🥇 Победитель: <b>{escape(winner['name'])}</b> ({winner['score']} 🪙)\n"
+            f"💀 Проигравший (меньше всех SCoins): <b>{escape(loser['name'])}</b> ({loser['score']} 🪙)\n\n"
             "Голосуйте за наказание для проигравшего:",
             parse_mode="HTML",
             reply_markup=punishment_keyboard(message.chat.id, game_full),
@@ -594,8 +596,20 @@ async def issue_task(target_message: Message, user_id: int, name: str, kind: str
 
 
 @router.message(Command("start", "play", "menu"))
-async def cmd_start(message: Message, state: FSMContext) -> None:
+async def cmd_start(message: Message, state: FSMContext, bot: Bot) -> None:
     await state.clear()
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) == 2 and parts[1].startswith("ref_"):
+        ref_raw = parts[1][4:]
+        if ref_raw.isdigit():
+            ok, lvl2 = db.apply_referral(message.from_user.id, message.from_user.full_name, int(ref_raw))
+            if ok:
+                try:
+                    await bot.send_message(int(ref_raw), f"🤝 По вашей партнёрской ссылке пришёл игрок! Вам начислено +100 SCoins 🪙.")
+                    if lvl2:
+                        await bot.send_message(lvl2, f"🤝 Бонус 2-го уровня партнёрки: +25 SCoins 🪙!")
+                except Exception:
+                    pass
     await send_home(message, message.from_user.id, message.from_user.full_name)
 
 
@@ -610,7 +624,7 @@ async def cmd_stats(message: Message) -> None:
         f"👑 VIP-игроков: <b>{s['vip_users']}</b>\n"
         f"🎮 Активных партий: <b>{s['active_chats']}</b>\n"
         f"📸 Отчётов: <b>{s['total_subs']}</b>\n"
-        f"📝 На модерации: <b>{s['pending_tasks']}</b> (одобрено: {s['approved_tasks']})",
+        f"📝 На модерации: <b>{s['pending_tasks']}</b> (одобрено: {s['approved_tasks']})\n⭐ Получено Stars ботом: <b>{db.get_stars_total()} ⭐</b>",
         parse_mode="HTML",
     )
 
@@ -709,16 +723,16 @@ async def btn_bonus(message: Message) -> None:
     ok, reward, streak, total = db.claim_daily_bonus(message.from_user.id, message.from_user.full_name)
     if ok:
         txt = (
-            f"🎁 <b>Daily bonus claimed!</b>\n+{reward} ✨ | Streak: <b>{streak}</b> d. | Balance: <b>{total} ✨</b>"
+            f"🎁 <b>Daily bonus claimed!</b>\n+{reward} SCoins | Streak: <b>{streak}</b> d. | Balance: <b>{total} SCoins</b>"
             if lang == "en"
-            else f"🎁 <b>Ежедневный бонус получен!</b>\n+{reward} ✨ | Серия: <b>{streak}</b> дн. | Баланс: <b>{total} ✨</b>"
+            else f"🎁 <b>Ежедневный бонус получен!</b>\n+{reward} SCoins | Серия: <b>{streak}</b> дн. | Баланс: <b>{total} SCoins</b>"
         )
         await message.answer(txt, parse_mode="HTML", reply_markup=reply_menu(lang))
     else:
         txt = (
-            f"⏳ Already claimed today. Streak: <b>{streak}</b> d., Sparks: <b>{total} ✨</b>."
+            f"⏳ Already claimed today. Streak: <b>{streak}</b> d., SCoins: <b>{total} SCoins</b>."
             if lang == "en"
-            else f"⏳ Сегодня бонус уже получен. Серия: <b>{streak}</b> дн., Искр: <b>{total} ✨</b>."
+            else f"⏳ Сегодня бонус уже получен. Серия: <b>{streak}</b> дн., SCoins: <b>{total} SCoins</b>."
         )
         await message.answer(txt, parse_mode="HTML")
 
@@ -730,9 +744,9 @@ async def btn_shop(message: Message) -> None:
         return
     row = db.get_user_profile(message.from_user.id, message.from_user.full_name)
     txt = (
-        f"🛒 <b>Spark Store</b> (Your balance: <b>{row['score']} ✨</b>)\n\nExchange Sparks for VIP, titles and perks:"
+        f"🛒 <b>Spark Store</b> (Your balance: <b>{row['score']} SCoins</b>)\n\nExchange SCoins for VIP, titles and perks:"
         if lang == "en"
-        else f"🛒 <b>Spark Store</b> (Ваш баланс: <b>{row['score']} ✨</b>)\n\nОбменивайте Искры на VIP-доступ, титулы и бонусы:"
+        else f"🛒 <b>Spark Store</b> (Ваш баланс: <b>{row['score']} SCoins</b>)\n\nОбменивайте SCoins на VIP-доступ, титулы и бонусы:"
     )
     await message.answer(txt, parse_mode="HTML", reply_markup=shop_keyboard(lang))
 
@@ -1033,7 +1047,7 @@ async def cb_shop(callback: CallbackQuery) -> None:
     row = db.get_user_profile(callback.from_user.id, callback.from_user.full_name)
     await safe_delete(callback.message)
     await callback.message.answer(
-        f"🛒 <b>{'Spark Store' if lang == 'en' else 'Spark Store'}</b> ({row['score']} ✨):",
+        f"🛒 <b>{'Spark Store' if lang == 'en' else 'Spark Store'}</b> ({row['score']} 🪙 SCoins):",
         parse_mode="HTML",
         reply_markup=shop_keyboard(lang),
     )
@@ -1048,12 +1062,39 @@ async def cb_shop_buy(callback: CallbackQuery) -> None:
         callback.from_user.id, callback.from_user.full_name, item_key, cost
     )
     if not ok:
-        await callback.answer(f"Недостаточно Искр! Нужно {cost} ✨ (у вас {balance} ✨).", show_alert=True)
+        await callback.answer(f"Недостаточно SCoins! Нужно {cost} 🪙 (у вас {balance} 🪙).", show_alert=True)
         return
     await safe_delete(callback.message)
-    await callback.answer("Покупка успешна! ✨", show_alert=True)
+    await callback.answer("Покупка успешна! 🪙", show_alert=True)
     await send_profile(callback.message, callback.from_user.id, callback.from_user.full_name)
 
+
+
+
+@router.callback_query(F.data == "profile:ref")
+async def cb_profile_ref(callback: CallbackQuery) -> None:
+    lang = lang_of(callback.from_user.id)
+    row = db.get_user_profile(callback.from_user.id, callback.from_user.full_name)
+    link = f"https://t.me/pravda_deistvie_game_bot?start=ref_{callback.from_user.id}"
+    if lang == "en":
+        txt = (
+            f"🤝 <b>Partner Program (2 levels)</b>\n\n"
+            f"• Level 1: <b>+100 SCoins</b> per invited player (they get +50 SCoins)\n"
+            f"• Level 2: <b>+25 SCoins</b> when your friend invites someone\n\n"
+            f"Invited: <b>{row['ref_count']}</b>\n"
+            f"Your link:\n<code>{link}</code>"
+        )
+    else:
+        txt = (
+            f"🤝 <b>Партнёрская программа (2 уровня)</b>\n\n"
+            f"• 1-й уровень: <b>+100 SCoins</b> за каждого приглашённого (ему +50 SCoins)\n"
+            f"• 2-й уровень: <b>+25 SCoins</b>, когда ваш друг приглашает игрока\n\n"
+            f"Приглашено вами: <b>{row['ref_count']}</b>\n"
+            f"Ваша ссылка:\n<code>{link}</code>"
+        )
+    await safe_delete(callback.message)
+    await callback.message.answer(txt, parse_mode="HTML", reply_markup=main_inline_keyboard(False, lang))
+    await callback.answer()
 
 @router.callback_query(F.data == "profile:lang")
 async def cb_profile_lang(callback: CallbackQuery) -> None:
@@ -1082,7 +1123,7 @@ async def cb_admin_stats(callback: CallbackQuery) -> None:
         f"👑 VIP-игроков: <b>{s['vip_users']}</b>\n"
         f"🎮 Активных партий: <b>{s['active_chats']}</b>\n"
         f"📸 Отчётов: <b>{s['total_subs']}</b>\n"
-        f"📝 На модерации: <b>{s['pending_tasks']}</b> (одобрено: {s['approved_tasks']})",
+        f"📝 На модерации: <b>{s['pending_tasks']}</b> (одобрено: {s['approved_tasks']})\n⭐ Получено Stars ботом: <b>{db.get_stars_total()} ⭐</b>",
         parse_mode="HTML",
         reply_markup=main_inline_keyboard(False, lang_of(callback.from_user.id)),
     )
@@ -1124,15 +1165,15 @@ async def cb_game_menu(callback: CallbackQuery) -> None:
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="🎯 30 ✨", callback_data="game:set:30"),
-                InlineKeyboardButton(text="🔥 50 ✨", callback_data="game:set:50"),
-                InlineKeyboardButton(text="👑 100 ✨", callback_data="game:set:100"),
+                InlineKeyboardButton(text="🎯 30 🪙", callback_data="game:set:30"),
+                InlineKeyboardButton(text="🔥 50 🪙", callback_data="game:set:50"),
+                InlineKeyboardButton(text="👑 100 🪙", callback_data="game:set:100"),
             ],
             [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu:home")],
         ]
     )
     await callback.message.edit_text(
-        "🏁 <b>Новая партия в чате</b>\nВыберите порог Искр — у кого в конце меньше всего, для того выбирается наказание:",
+        "🏁 <b>Новая партия в чате</b>\nВыберите порог SCoins — у кого в конце меньше всего, для того выбирается наказание:",
         parse_mode="HTML",
         reply_markup=kb,
     )
@@ -1145,7 +1186,7 @@ async def cb_game_set(callback: CallbackQuery) -> None:
     db.start_chat_game(callback.message.chat.id, target)
     await safe_delete(callback.message)
     await callback.message.answer(
-        f"🏁 <b>Партия в чате запущена!</b> Цель: <b>{target} ✨</b>. Поехали!",
+        f"🏁 <b>Партия в чате запущена!</b> Цель: <b>{target} 🪙</b>. Поехали!",
         parse_mode="HTML",
         reply_markup=main_inline_keyboard(True, lang_of(callback.from_user.id)),
     )
@@ -1156,12 +1197,12 @@ async def cb_game_set(callback: CallbackQuery) -> None:
 async def cb_chat_leaders(callback: CallbackQuery) -> None:
     game, players = db.get_chat_leaderboard(callback.message.chat.id)
     if not players:
-        await callback.answer("В этой партии ещё нет Искр.", show_alert=True)
+        await callback.answer("В этой партии ещё нет SCoins.", show_alert=True)
         return
     target = game["target_score"] if game else 50
-    lines = [f"🏆 <b>Лидеры чата</b> (цель: {target} ✨):\n"]
+    lines = [f"🏆 <b>Лидеры чата</b> (цель: {target} 🪙):\n"]
     for idx, p in enumerate(players, 1):
-        lines.append(f"{idx}. <b>{escape(p['name'])}</b> — {p['score']} ✨")
+        lines.append(f"{idx}. <b>{escape(p['name'])}</b> — {p['score']} 🪙")
     await safe_delete(callback.message)
     await callback.message.answer("\n".join(lines), parse_mode="HTML", reply_markup=main_inline_keyboard(True, lang_of(callback.from_user.id)))
     await callback.answer()
@@ -1234,7 +1275,7 @@ async def cb_duel_vote(callback: CallbackQuery) -> None:
         ]
     )
     await callback.message.edit_reply_markup(reply_markup=kb)
-    await callback.answer("+3 ✨ победителю!")
+    await callback.answer("+3 🪙 победителю!")
 
 
 @router.callback_query(F.data == "menu:home")
@@ -1324,7 +1365,7 @@ async def cb_done_truth(callback: CallbackQuery) -> None:
     bonus = (15 if active["is_vip"] else 10) if is_online else 0
     total = db.add_score(callback.from_user.id, callback.from_user.full_name, bonus, completed_inc=1)
     lang = lang_of(callback.from_user.id)
-    msg_score = f"+{bonus} ✨ ({total} ✨)" if is_online else "(соло/вживую — Искры начисляются в онлайн-игре)"
+    msg_score = f"+{bonus} SCoins ({total} 🪙)" if is_online else "(соло/вживую — SCoins начисляются в онлайн-игре)"
     await callback.message.answer(
         f"✅ <b>{escape(callback.from_user.full_name)}</b> {msg_score}",
         parse_mode="HTML",
@@ -1345,7 +1386,7 @@ async def cb_penalty(callback: CallbackQuery) -> None:
     lang = lang_of(callback.from_user.id)
     is_group = callback.message.chat.type in ("group", "supergroup")
     await callback.message.answer(
-        f"⚡ <b>{escape(callback.from_user.full_name)}</b> -{PENALTY_SPARKS} ✨ ({total} ✨)",
+        f"⚡ <b>{escape(callback.from_user.full_name)}</b> -{PENALTY_SPARKS} SCoins ({total} 🪙)",
         parse_mode="HTML",
         reply_markup=main_inline_keyboard(is_group, lang),
     )
@@ -1427,7 +1468,7 @@ async def on_media(message: Message, bot: Bot) -> None:
         ]
     )
     await message.reply(
-        f"✅ <b>{escape(message.from_user.full_name)}</b> +{bonus} ✨ ({total} ✨)",
+        f"✅ <b>{escape(message.from_user.full_name)}</b> +{bonus} SCoins ({total} 🪙)",
         parse_mode="HTML",
         reply_markup=kb,
     )
@@ -1503,6 +1544,7 @@ async def on_pre_checkout(query: PreCheckoutQuery) -> None:
 async def on_payment_success(message: Message) -> None:
     payload = message.successful_payment.invoice_payload
     days = 365 if payload == "vip_year" else (180 if payload == "vip_halfyear" else (30 if payload == "vip_month" else 1))
+    db.record_star_payment(message.from_user.id, message.successful_payment.total_amount, payload)
     until = db.grant_vip(message.from_user.id, message.from_user.full_name, days)
     lang = lang_of(message.from_user.id)
     await message.answer(
@@ -1521,8 +1563,8 @@ async def configure_bot_profile(bot: Bot) -> None:
         bot.set_my_description(
             "Spark: Truth or Dare — Правда или действие для компаний, групповых чатов и анонимного поиска пары (18+).\n\n"
             "• 10 категорий (Классика, Вечеринка, Романтика, Философия, Ржака, Голосовые/Кружочки, Экстрим, Хардкор, Интим 18+)\n"
-            "• Выбор языка RU/EN, режим 2 игрока или компания 3+, Spark Store ✨\n"
-            "• Партии на Искры, дуэли, премодерация заданий и анонимный чат с реакциями"
+            "• Выбор языка RU/EN, режим 2 игрока или компания 3+, Spark Store 🪙\n"
+            "• Партии на SCoins, дуэли, премодерация заданий и анонимный чат с реакциями"
         ),
         bot.set_my_commands(
             [

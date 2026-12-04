@@ -16,6 +16,14 @@ def init_db() -> None:
     with _connect() as conn:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS star_payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                amount INTEGER NOT NULL,
+                payload TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS lifetime_vips (
                 user_id INTEGER PRIMARY KEY,
                 granted_at TEXT NOT NULL
@@ -160,6 +168,10 @@ def init_db() -> None:
             conn.execute("ALTER TABLE users ADD COLUMN custom_title TEXT")
         if "reports_count" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN reports_count INTEGER NOT NULL DEFAULT 0")
+        if "referred_by" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN referred_by INTEGER")
+        if "ref_count" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN ref_count INTEGER NOT NULL DEFAULT 0")
         if "banned" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0")
         if "last_bonus_date" not in cols:
@@ -819,3 +831,36 @@ def increment_reports_and_autoban(user_id: int, threshold: int = 3) -> tuple[int
         if autoban:
             conn.execute("UPDATE users SET banned = 1 WHERE user_id = ?", (user_id,))
     return cnt, autoban
+
+
+def apply_referral(new_user_id: int, new_user_name: str, referrer_id: int) -> tuple[bool, int | None]:
+    """Привязывает реферала (1-й и 2-й уровень). Возвращает (применено_ли, id_2го_уровня)."""
+    if new_user_id == referrer_id:
+        return False, None
+    ensure_user(new_user_id, new_user_name)
+    with _connect() as conn:
+        me = conn.execute("SELECT referred_by FROM users WHERE user_id = ?", (new_user_id,)).fetchone()
+        ref = conn.execute("SELECT user_id, referred_by FROM users WHERE user_id = ?", (referrer_id,)).fetchone()
+        if not me or me["referred_by"] is not None or not ref:
+            return False, None
+        conn.execute("UPDATE users SET referred_by = ?, score = score + 50 WHERE user_id = ?", (referrer_id, new_user_id))
+        conn.execute("UPDATE users SET ref_count = ref_count + 1, score = score + 100 WHERE user_id = ?", (referrer_id,))
+        lvl2_id = ref["referred_by"]
+        if lvl2_id and int(lvl2_id) != new_user_id:
+            conn.execute("UPDATE users SET score = score + 25 WHERE user_id = ?", (int(lvl2_id),))
+            return True, int(lvl2_id)
+    return True, None
+
+
+def record_star_payment(user_id: int, amount: int, payload: str) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO star_payments (user_id, amount, payload, created_at) VALUES (?, ?, ?, ?)",
+            (user_id, amount, payload, datetime.now().isoformat()),
+        )
+
+
+def get_stars_total() -> int:
+    with _connect() as conn:
+        row = conn.execute("SELECT COALESCE(SUM(amount), 0) AS s FROM star_payments").fetchone()
+    return int(row["s"])
