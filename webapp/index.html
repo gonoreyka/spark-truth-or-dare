@@ -126,15 +126,32 @@
       text-align: center;
       gap: 20px;
     }
+    .mascot-stage {
+      perspective: 800px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
     .mascot-hero {
-      width: 112px;
-      height: 112px;
+      width: 128px;
+      height: 128px;
       border-radius: 50%;
       object-fit: cover;
-      box-shadow: 0 0 40px rgba(56, 189, 248, 0.25);
-      transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+      box-shadow: 0 14px 44px rgba(56, 189, 248, 0.32), 0 0 24px rgba(251, 113, 133, 0.2);
+      transform-style: preserve-3d;
+      animation: floatSpark 3.6s ease-in-out infinite;
+      transition: transform 0.18s ease-out, box-shadow 0.25s ease;
+      cursor: pointer;
     }
-    .mascot-hero:active { transform: scale(0.92); }
+    .mascot-hero.jump {
+      animation: none;
+      transform: scale(1.12) rotateY(18deg) translateY(-10px);
+      box-shadow: 0 20px 54px rgba(251, 113, 133, 0.45);
+    }
+    @keyframes floatSpark {
+      0%, 100% { transform: translateY(0px) rotateX(0deg) rotateY(-4deg); }
+      50% { transform: translateY(-10px) rotateX(4deg) rotateY(4deg); }
+    }
     .choice-title {
       font-size: 28px;
       font-weight: 700;
@@ -391,7 +408,9 @@
       </div>
 
       <div id="choiceView" class="choice-view">
-        <img src="/spark-mascot.png" alt="Spark" class="mascot-hero" onclick="haptic('light')" />
+        <div class="mascot-stage" id="mascotStage">
+          <img src="/spark-mascot.png" alt="Spark" class="mascot-hero" id="mascotHero" onclick="pokeSpark()" />
+        </div>
         <div class="choice-title">Твой ход</div>
         <div class="choice-sub" id="choiceDeckPill">Колода: Классика</div>
         <div class="choice-buttons">
@@ -599,6 +618,34 @@
         showToast("Ошибка сети");
       }
     }
+
+    function pokeSpark() {
+      haptic("medium");
+      const m = document.getElementById("mascotHero");
+      if (!m) return;
+      m.classList.add("jump");
+      setTimeout(() => m.classList.remove("jump"), 260);
+    }
+
+    (function initMascot3D() {
+      const stage = document.getElementById("mascotStage");
+      const mascot = document.getElementById("mascotHero");
+      if (!stage || !mascot) return;
+      const tilt = (x, y) => {
+        const r = stage.getBoundingClientRect();
+        const rx = ((y - r.top) / r.height - 0.5) * -24;
+        const ry = ((x - r.left) / r.width - 0.5) * 24;
+        mascot.style.animation = "none";
+        mascot.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) scale(1.04)`;
+      };
+      const reset = () => {
+        mascot.style.transform = "";
+        mascot.style.animation = "";
+      };
+      stage.addEventListener("pointermove", (e) => tilt(e.clientX, e.clientY));
+      stage.addEventListener("pointerleave", reset);
+      stage.addEventListener("touchend", reset, { passive: true });
+    })();
 
     (function initCardSwipe() {
       const card = document.getElementById("taskCard");
