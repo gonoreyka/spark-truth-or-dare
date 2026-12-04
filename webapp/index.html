@@ -7,477 +7,335 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #08080e;
-      --surface: rgba(255, 255, 255, 0.055);
-      --surface-hi: rgba(255, 255, 255, 0.1);
-      --border: rgba(255, 255, 255, 0.11);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --orange: #ff6b2b;
-      --gold: #fbbf24;
+      --bg: #0b0b10;
+      --card: #13131b;
+      --card-hi: #1a1a24;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f5f5f7;
+      --muted: #8e8e98;
+      --accent: #ff6b2b;
       --truth: #38bdf8;
       --dare: #fb7185;
       --green: #34d399;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
     body {
       min-height: 100vh;
-      padding: 14px 16px calc(92px + env(safe-area-inset-bottom));
-      background:
-        radial-gradient(600px 360px at 15% -5%, rgba(255, 107, 43, 0.20), transparent 65%),
-        radial-gradient(500px 360px at 90% 10%, rgba(139, 92, 246, 0.18), transparent 65%),
-        var(--bg);
+      padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
+      max-width: 480px;
+      margin: 0 auto;
     }
+    .hidden { display: none !important; }
+
+    /* Minimalist Splash Loader */
+    .splash {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    .splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.08);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     /* Top Bar */
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 18px;
     }
-    .user-chip {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
+    .user-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .avatar {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--orange), #ec4899);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--card-hi);
+      border: 1px solid var(--border);
       display: grid;
       place-items: center;
-      font-weight: 800;
-      font-size: 16px;
-      flex-shrink: 0;
-      box-shadow: 0 6px 18px rgba(255, 107, 43, 0.35);
-    }
-    .user-meta { min-width: 0; }
-    .user-name {
-      font-size: 14px;
       font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .user-sub {
-      font-size: 11px;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .coins-pill {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 13px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(14px);
-      font-weight: 800;
       font-size: 14px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .user-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-sub { font-size: 11px; color: var(--muted); }
+    .coins-pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
       transition: transform 0.2s ease;
     }
-    .coins-pill.bump { transform: scale(1.12); }
+    .coins-pill.bump { transform: scale(1.1); }
 
-    /* Spark Hero */
+    /* Minimalist Spark Hero */
     .hero {
       display: flex;
-      flex-direction: column;
       align-items: center;
-      margin: 4px 0 12px;
-      position: relative;
-    }
-    .hero-glow {
-      position: absolute;
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 107, 43, 0.35), transparent 70%);
-      filter: blur(12px);
-      animation: pulseGlow 3s ease-in-out infinite;
-      pointer-events: none;
-    }
-    @keyframes pulseGlow {
-      0%, 100% { transform: scale(0.95); opacity: 0.7; }
-      50% { transform: scale(1.18); opacity: 1; }
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      margin-bottom: 16px;
+      cursor: pointer;
     }
     .spark-svg {
-      width: 96px;
-      height: 96px;
-      position: relative;
-      z-index: 1;
-      cursor: pointer;
-      animation: floatSpark 3s ease-in-out infinite;
-      filter: drop-shadow(0 10px 22px rgba(255, 107, 43, 0.45));
-    }
-    .spark-svg.hop { animation: hopSpark 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
-    .eye { transform-origin: center; animation: blink 4.2s infinite; }
-    @keyframes floatSpark {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-6px); }
-    }
-    @keyframes hopSpark {
-      0% { transform: translateY(0) scale(1) rotate(0deg); }
-      40% { transform: translateY(-14px) scale(1.12) rotate(-8deg); }
-      75% { transform: translateY(2px) scale(0.96) rotate(5deg); }
-      100% { transform: translateY(0) scale(1) rotate(0deg); }
-    }
-    @keyframes blink {
-      0%, 92%, 100% { transform: scaleY(1); }
-      96% { transform: scaleY(0.1); }
-    }
-    .mood-pill {
-      margin-top: 4px;
-      font-size: 12px;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 4px 12px;
-      border-radius: 999px;
-    }
-
-    /* Category Chips */
-    .chips {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding: 2px 2px 12px;
-      scrollbar-width: none;
-    }
-    .chips::-webkit-scrollbar { display: none; }
-    .chip {
+      width: 44px;
+      height: 44px;
       flex-shrink: 0;
-      padding: 8px 13px;
-      border-radius: 999px;
-      background: var(--surface);
+      animation: floatSpark 3.2s ease-in-out infinite;
+    }
+    .spark-svg.hop { animation: hopSpark 0.45s ease; }
+    @keyframes floatSpark { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes hopSpark { 0% { transform: scale(1); } 45% { transform: scale(1.18) rotate(-6deg); } 100% { transform: scale(1); } }
+    .hero-text { font-size: 13px; color: var(--muted); line-height: 1.35; }
+    .hero-text b { color: var(--text); display: block; font-size: 13.5px; margin-bottom: 2px; }
+
+    /* Category Pills (all 10 categories) */
+    .section-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 8px 2px;
+    }
+    .cat-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 16px;
+    }
+    .cat-pill {
+      padding: 7px 11px;
+      border-radius: 12px;
+      background: var(--card);
       border: 1px solid var(--border);
       color: var(--muted);
       font-size: 12.5px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
-      transition: all 0.18s ease;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
-    .chip.active {
-      background: rgba(255, 107, 43, 0.18);
-      border-color: rgba(255, 107, 43, 0.65);
-      color: #fff;
+    .cat-pill.active {
+      background: var(--card-hi);
+      border-color: var(--accent);
+      color: var(--text);
     }
+    .cat-pill.vip { border-style: dashed; }
+    .cat-pill.vip.active { border-style: solid; }
 
-    /* 3D Card */
-    .card-stage { perspective: 1000px; margin-bottom: 14px; }
+    /* Clean Task Card */
     .task-card {
-      position: relative;
-      border-radius: 24px;
-      padding: 20px 18px;
-      background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03));
+      background: var(--card);
       border: 1px solid var(--border);
-      backdrop-filter: blur(20px);
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
-      transform-style: preserve-3d;
+      border-radius: 22px;
+      padding: 20px 18px;
+      margin-bottom: 14px;
+      transition: border-color 0.22s ease, transform 0.22s ease;
     }
-    .task-card.flip { transform: rotateX(12deg) scale(0.97); }
-    .task-card.truth {
-      border-color: rgba(56, 189, 248, 0.45);
-      box-shadow: 0 16px 38px rgba(56, 189, 248, 0.14);
-    }
-    .task-card.dare {
-      border-color: rgba(251, 113, 133, 0.45);
-      box-shadow: 0 16px 38px rgba(251, 113, 133, 0.16);
-    }
-    .card-top {
+    .task-card.truth { border-color: rgba(56, 189, 248, 0.4); }
+    .task-card.dare { border-color: rgba(251, 113, 133, 0.4); }
+    .task-card.anim { transform: scale(0.985); }
+    .card-meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .badge {
       font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.6px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
       text-transform: uppercase;
-      padding: 5px 11px;
+      padding: 4px 10px;
       border-radius: 999px;
-      background: var(--surface-hi);
+      background: var(--card-hi);
       color: var(--muted);
     }
-    .badge.truth { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
-    .badge.dare { background: rgba(251, 113, 133, 0.2); color: #fda4af; }
+    .badge.truth { color: var(--truth); background: rgba(56, 189, 248, 0.12); }
+    .badge.dare { color: var(--dare); background: rgba(251, 113, 133, 0.12); }
     .task-body {
-      font-size: 18px;
-      line-height: 1.48;
-      font-weight: 600;
-      min-height: 76px;
+      font-size: 17px;
+      line-height: 1.5;
+      font-weight: 500;
+      min-height: 70px;
       display: flex;
       align-items: center;
     }
 
-    /* Action Buttons */
+    /* Buttons */
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .btn {
-      border: none;
-      border-radius: 16px;
-      padding: 14px 12px;
-      font-size: 14.5px;
-      font-weight: 700;
-      color: #fff;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 13px 12px;
+      font-size: 14px;
+      font-weight: 600;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: transform 0.12s ease, opacity 0.15s ease;
+      transition: transform 0.12s ease, background 0.15s ease;
     }
-    .btn:active { transform: scale(0.96); }
-    .btn-truth { background: linear-gradient(135deg, #0284c7, #38bdf8); box-shadow: 0 8px 20px rgba(56, 189, 248, 0.25); }
-    .btn-dare { background: linear-gradient(135deg, #e11d48, #fb7185); box-shadow: 0 8px 20px rgba(251, 113, 133, 0.25); }
-    .btn-primary {
-      width: 100%;
-      margin-top: 10px;
-      background: linear-gradient(135deg, #ff6b2b, #fbbf24);
-      color: #111;
-      box-shadow: 0 10px 24px rgba(255, 107, 43, 0.28);
-    }
-    .btn-done { background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.45); color: #6ee7b7; }
-    .btn-skip { background: rgba(251, 113, 133, 0.14); border: 1px solid rgba(251, 113, 133, 0.4); color: #fda4af; }
+    .btn:active { transform: scale(0.97); }
+    .btn-truth { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.35); color: #bae6fd; }
+    .btn-dare { background: rgba(251, 113, 133, 0.14); border-color: rgba(251, 113, 133, 0.35); color: #fecdd3; }
+    .btn-accent { width: 100%; background: var(--accent); border-color: transparent; color: #fff; font-weight: 700; margin-top: 8px; }
+    .btn-done { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.35); color: #a7f3d0; }
+    .btn-skip { background: rgba(255, 255, 255, 0.04); color: var(--muted); }
 
     /* Roulette */
-    .wheel-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 16px 0 8px;
-    }
-    .wheel-pointer {
+    .wheel-wrap { display: flex; flex-direction: column; align-items: center; padding: 14px 0; }
+    .pointer {
       width: 0; height: 0;
-      border-left: 10px solid transparent;
-      border-right: 10px solid transparent;
-      border-top: 16px solid var(--gold);
-      margin-bottom: -6px;
-      z-index: 2;
-      filter: drop-shadow(0 2px 6px rgba(251, 191, 36, 0.6));
+      border-left: 8px solid transparent; border-right: 8px solid transparent;
+      border-top: 13px solid var(--accent);
+      margin-bottom: -5px; z-index: 2;
     }
     .wheel {
-      width: 210px;
-      height: 210px;
-      border-radius: 50%;
-      border: 6px solid rgba(255,255,255,0.16);
-      background: conic-gradient(
-        #0284c7 0deg 90deg,
-        #e11d48 90deg 180deg,
-        #7c3aed 180deg 270deg,
-        #f97316 270deg 360deg
-      );
-      box-shadow: 0 0 36px rgba(255, 107, 43, 0.25);
-      display: grid;
-      place-items: center;
-      transition: transform 3.2s cubic-bezier(0.12, 0.85, 0.18, 1);
+      width: 196px; height: 196px; border-radius: 50%;
+      border: 4px solid var(--border);
+      background: conic-gradient(#0ea5e9 0deg 90deg, #f43f5e 90deg 180deg, #1e293b 180deg 270deg, #ff6b2b 270deg 360deg);
+      display: grid; place-items: center;
+      transition: transform 3s cubic-bezier(0.12, 0.85, 0.18, 1);
     }
-    .wheel-center {
-      width: 62px;
-      height: 62px;
-      border-radius: 50%;
-      background: var(--bg);
-      border: 3px solid rgba(255,255,255,0.22);
-      display: grid;
-      place-items: center;
-      font-size: 24px;
+    .wheel-core {
+      width: 54px; height: 54px; border-radius: 50%;
+      background: var(--bg); border: 2px solid var(--border);
+      display: grid; place-items: center; font-size: 20px;
     }
 
-    /* Store & Create */
-    .glass-list {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 6px 16px;
-      backdrop-filter: blur(18px);
-    }
-    .list-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--border);
-      gap: 12px;
-    }
+    /* Store & Form */
+    .list-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 4px 16px; }
+    .list-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); gap: 10px; }
     .list-row:last-child { border-bottom: none; }
-    .buy-btn {
-      border: 1px solid rgba(251, 191, 36, 0.45);
-      background: rgba(251, 191, 36, 0.15);
-      color: #fde68a;
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-weight: 800;
-      font-size: 13px;
-      cursor: pointer;
-      flex-shrink: 0;
+    .buy-pill {
+      padding: 7px 12px; border-radius: 999px;
+      background: var(--card-hi); border: 1px solid var(--border);
+      color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;
     }
-    textarea, select {
-      width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 16px;
-      padding: 12px 14px;
-      font-size: 14px;
-      font-family: inherit;
-      margin-bottom: 10px;
-      outline: none;
+    select, textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); border-radius: 14px; padding: 11px 12px;
+      font-size: 14px; font-family: inherit; margin-bottom: 10px; outline: none;
     }
 
-    /* Bottom Nav */
+    /* Minimalist Bottom Nav */
     .bottom-nav {
       position: fixed;
-      left: 12px;
-      right: 12px;
-      bottom: calc(10px + env(safe-area-inset-bottom));
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
+      left: 16px; right: 16px;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      max-width: 448px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(4, 1fr);
       padding: 6px;
-      border-radius: 22px;
-      background: rgba(18, 18, 28, 0.84);
+      border-radius: 20px;
+      background: rgba(19, 19, 27, 0.9);
       border: 1px solid var(--border);
-      backdrop-filter: blur(22px);
+      backdrop-filter: blur(18px);
       z-index: 50;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
     }
     .nav-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      padding: 8px 4px;
-      border-radius: 16px;
-      font-size: 11px;
-      font-weight: 600;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
+      border: none; background: transparent; color: var(--muted);
+      padding: 8px 4px; border-radius: 14px;
+      font-size: 11px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
       cursor: pointer;
-      transition: all 0.18s ease;
     }
-    .nav-btn span.ico { font-size: 18px; }
-    .nav-btn.active {
-      background: rgba(255, 107, 43, 0.18);
-      color: #fff;
-    }
-    .hidden { display: none !important; }
-
-    /* Splash Loader */
-    .splash {
-      position: fixed;
-      inset: 0;
-      z-index: 999;
-      background: radial-gradient(circle at 50% 35%, #231138 0%, #08080e 70%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      transition: opacity 0.45s ease, visibility 0.45s ease;
-    }
-    .splash.done {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    .splash-ring {
-      width: 68px;
-      height: 68px;
-      border-radius: 50%;
-      border: 3px solid rgba(255, 255, 255, 0.08);
-      border-top-color: var(--orange);
-      border-right-color: var(--gold);
-      display: grid;
-      place-items: center;
-      animation: spinLoader 0.9s linear infinite;
-      box-shadow: 0 0 28px rgba(255, 107, 43, 0.3);
-    }
-    .splash-ring span { animation: counterSpin 0.9s linear infinite; font-size: 26px; }
-    @keyframes spinLoader { to { transform: rotate(360deg); } }
-    @keyframes counterSpin { to { transform: rotate(-360deg); } }
-    .splash-bar {
-      width: 150px;
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.1);
-      overflow: hidden;
-    }
-    .splash-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--orange), var(--gold));
-      animation: loadFill 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    @keyframes loadFill { to { width: 100%; } }
+    .nav-btn.active { background: var(--card-hi); color: var(--text); }
   </style>
 </head>
 <body>
   <div class="splash" id="splash">
-    <div class="splash-ring"><span>🔥</span></div>
-    <div style="font-weight:800; font-size:17px; letter-spacing:0.4px;">Spark: Truth or Dare</div>
-    <div class="splash-bar"><div class="splash-fill"></div></div>
+    <div class="loader-ring"></div>
+    <div style="font-size:14px; font-weight:600; color:var(--muted); letter-spacing:0.4px;">Spark: Truth or Dare</div>
   </div>
+
   <div class="topbar">
-    <div class="user-chip">
+    <div class="user-row">
       <div class="avatar" id="userAvatar">S</div>
-      <div class="user-meta">
+      <div style="min-width:0;">
         <div class="user-name" id="userName">Spark Player</div>
-        <div class="user-sub" id="userSub">🪙 Spark: Truth or Dare</div>
+        <div class="user-sub" id="userSub">Truth or Dare 18+</div>
       </div>
     </div>
     <div class="coins-pill" id="coinsPill">🪙 <span id="coinsVal">0</span></div>
   </div>
 
-  <div class="hero">
-    <div class="hero-glow"></div>
-    <svg id="sparkSvg" class="spark-svg" viewBox="0 0 120 120" onclick="pokeSpark()">
+  <div class="hero" onclick="pokeSpark('✨ Спарк готов! Выбирай карту.')">
+    <svg id="sparkSvg" class="spark-svg" viewBox="0 0 120 120">
       <defs>
         <linearGradient id="gFlame" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#fde047"/>
-          <stop offset="52%" stop-color="#ff6b2b"/>
-          <stop offset="100%" stop-color="#db2777"/>
+          <stop offset="55%" stop-color="#ff6b2b"/>
+          <stop offset="100%" stop-color="#e11d48"/>
         </linearGradient>
       </defs>
-      <path d="M60 8 C76 30, 96 44, 92 72 C88 94, 74 108, 60 108 C46 108, 32 94, 28 72 C24 44, 44 30, 60 8 Z" fill="url(#gFlame)"/>
-      <path d="M60 38 C69 52, 78 60, 76 76 C74 88, 66 96, 60 96 C54 96, 46 88, 44 76 C42 60, 51 52, 60 38 Z" fill="#fef08a" opacity="0.88"/>
-      <ellipse class="eye" cx="49" cy="68" rx="4.2" ry="5" fill="#181024"/>
-      <ellipse class="eye" cx="71" cy="68" rx="4.2" ry="5" fill="#181024"/>
-      <path d="M51 81 Q60 89 69 81" stroke="#181024" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+      <path d="M60 10 C76 32, 95 44, 91 72 C87 94, 74 108, 60 108 C46 108, 33 94, 29 72 C25 44, 44 32, 60 10 Z" fill="url(#gFlame)"/>
+      <path d="M60 40 C69 53, 77 61, 75 76 C73 88, 66 95, 60 95 C54 95, 47 88, 45 76 C43 61, 51 53, 60 40 Z" fill="#fef08a" opacity="0.88"/>
+      <circle cx="49" cy="68" r="4" fill="#0b0b10"/>
+      <circle cx="71" cy="68" r="4" fill="#0b0b10"/>
+      <path d="M52 80 Q60 87 68 80" stroke="#0b0b10" stroke-width="3.2" stroke-linecap="round" fill="none"/>
     </svg>
-    <div class="mood-pill" id="moodPill">Нажми на Спарка для вдохновения ✨</div>
+    <div class="hero-text">
+      <b>Spark: Truth or Dare</b>
+      <span id="moodText">Выбери категорию и открой задание</span>
+    </div>
   </div>
 
-  <!-- TAB: PLAY -->
+  <!-- PLAY -->
   <div id="tab-play">
-    <div class="chips" id="catChips">
-      <button class="chip active" data-cat="classic" onclick="selectCat(this)">🎲 Классика</button>
-      <button class="chip" data-cat="party" onclick="selectCat(this)">🎉 Вечеринка</button>
-      <button class="chip" data-cat="confessions" onclick="selectCat(this)">🤫 Признания</button>
-      <button class="chip" data-cat="romantic" onclick="selectCat(this)">💘 Романтика</button>
-      <button class="chip" data-cat="funny" onclick="selectCat(this)">😂 Ржака</button>
-      <button class="chip" data-cat="philosophical" onclick="selectCat(this)">🧠 Философия</button>
+    <div class="section-lbl">Категории</div>
+    <div class="cat-grid" id="catGrid">
+      <button class="cat-pill active" data-cat="classic" onclick="selectCat(this)">🎲 Классика</button>
+      <button class="cat-pill" data-cat="party" onclick="selectCat(this)">🔥 Вечеринка</button>
+      <button class="cat-pill" data-cat="confessions" onclick="selectCat(this)">💬 Откровения</button>
+      <button class="cat-pill" data-cat="romantic" onclick="selectCat(this)">❤️ Романтика</button>
+      <button class="cat-pill" data-cat="philosophical" onclick="selectCat(this)">🧠 Философия</button>
+      <button class="cat-pill" data-cat="funny" onclick="selectCat(this)">😂 Ржака</button>
+      <button class="cat-pill vip" data-cat="voice_tasks" onclick="selectCat(this)">🎤 Голосовые <span class="vip-tag">🔒</span></button>
+      <button class="cat-pill vip" data-cat="extreme" onclick="selectCat(this)">⚡ Экстрим <span class="vip-tag">🔒</span></button>
+      <button class="cat-pill vip" data-cat="hardcore" onclick="selectCat(this)">💀 Хардкор <span class="vip-tag">🔒</span></button>
+      <button class="cat-pill vip" data-cat="intimate_18" onclick="selectCat(this)">🔞 Интим 18+ <span class="vip-tag">🔒</span></button>
     </div>
 
-    <div class="card-stage">
-      <div class="task-card" id="taskCard">
-        <div class="card-top">
-          <span class="badge" id="taskBadge">Карта готова</span>
-          <span style="font-size:12px; color:var(--muted)" id="catTag">🎲 Классика</span>
-        </div>
-        <div class="task-body" id="taskText">Выбери «Правда» или «Действие», чтобы открыть карточку!</div>
-        <div class="grid2 hidden" id="resultRow" style="margin-top:14px;">
-          <button class="btn btn-done" onclick="completeTask(true)">✅ Выполнил (+10 🪙)</button>
-          <button class="btn btn-skip" onclick="completeTask(false)">⚡ Пас (-5 🪙)</button>
-        </div>
+    <div class="task-card" id="taskCard">
+      <div class="card-meta">
+        <span class="badge" id="taskBadge">Готов к игре</span>
+        <span style="font-size:12px; color:var(--muted)" id="catTag">🎲 Классика</span>
+      </div>
+      <div class="task-body" id="taskText">Нажми «Правда» или «Действие», чтобы открыть карточку.</div>
+      <div class="grid2 hidden" id="resultRow" style="margin-top:14px;">
+        <button class="btn btn-done" onclick="completeTask(true)">✅ Выполнил (+10 🪙)</button>
+        <button class="btn btn-skip" onclick="completeTask(false)">⚡ Пас (-5 🪙)</button>
       </div>
     </div>
 
@@ -487,63 +345,63 @@
     </div>
   </div>
 
-  <!-- TAB: WHEEL -->
+  <!-- WHEEL -->
   <div id="tab-wheel" class="hidden">
     <div class="task-card" style="text-align:center;">
-      <div class="wheel-box">
-        <div class="wheel-pointer"></div>
-        <div class="wheel" id="wheelEl"><div class="wheel-center">🔥</div></div>
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <div class="wheel" id="wheelEl"><div class="wheel-core">🔥</div></div>
       </div>
-      <p style="font-size:13px; color:var(--muted); margin:8px 0 12px;" id="wheelHint">Крути колесо Спарка — оно само выберет Правда или Действие!</p>
-      <button class="btn btn-primary" onclick="spinRoulette()">🎡 Крутить рулетку</button>
+      <div style="font-size:13px; color:var(--muted); margin:6px 0 12px;" id="wheelHint">Крути колесо для случайного выбора</div>
+      <button class="btn btn-accent" onclick="spinRoulette()">🎡 Крутить рулетку</button>
     </div>
   </div>
 
-  <!-- TAB: STORE -->
+  <!-- STORE -->
   <div id="tab-store" class="hidden">
-    <div class="glass-list">
+    <div class="list-card">
       <div class="list-row">
-        <div><b>🔥 Титул «Огонёк»</b><br><small style="color:var(--muted)">Отображается в профиле и топе</small></div>
-        <button class="buy-btn" onclick="buyShop('title_spark', 500, '🔥 Огонёк')">500 🪙</button>
+        <div><b>🔥 Титул «Огонёк»</b><br><small style="color:var(--muted)">Для профиля и лидерборда</small></div>
+        <button class="buy-pill" onclick="buyShop('title_spark', 500, '🔥 Огонёк')">500 🪙</button>
       </div>
       <div class="list-row">
-        <div><b>👑 Титул «Легенда»</b><br><small style="color:var(--muted)">Премиальный статус игрока</small></div>
-        <button class="buy-btn" onclick="buyShop('title_legend', 1500, '👑 Легенда')">1500 🪙</button>
+        <div><b>👑 Титул «Легенда»</b><br><small style="color:var(--muted)">Редкий статус игрока</small></div>
+        <button class="buy-pill" onclick="buyShop('title_legend', 1500, '👑 Легенда')">1500 🪙</button>
       </div>
       <div class="list-row">
-        <div><b>🧊 Заморозка серии</b><br><small style="color:var(--muted)">Сохраняет стрик при пропуске дня</small></div>
-        <button class="buy-btn" onclick="buyShop('freeze', 250, '🧊 Заморозка')">250 🪙</button>
+        <div><b>🧊 Заморозка серии</b><br><small style="color:var(--muted)">Защита ежедневного бонуса</small></div>
+        <button class="buy-pill" onclick="buyShop('freeze', 250, '🧊 Заморозка')">250 🪙</button>
       </div>
       <div class="list-row">
-        <div><b>👑 VIP на 1 день</b><br><small style="color:var(--muted)">Доступ к 18+ категориям за SCoins</small></div>
-        <button class="buy-btn" onclick="buyShop('vip_day', 2500, '👑 VIP 1 день')">2500 🪙</button>
+        <div><b>🔞 VIP 18+ (1 день)</b><br><small style="color:var(--muted)">Открывает 4 VIP-категории</small></div>
+        <button class="buy-pill" onclick="buyShop('vip_day', 2500, '👑 VIP 1 день')">2500 🪙</button>
       </div>
     </div>
   </div>
 
-  <!-- TAB: CREATE -->
+  <!-- CREATE -->
   <div id="tab-create" class="hidden">
     <div class="task-card">
-      <div style="font-weight:700; margin-bottom:10px;">✍️ Своё задание в базу</div>
+      <div style="font-weight:600; margin-bottom:10px;">✍️ Своё задание</div>
       <select id="customKind">
         <option value="truth">🎯 Правда</option>
         <option value="dare">🔥 Действие</option>
       </select>
-      <textarea id="customText" rows="4" placeholder="Напиши смелый вопрос или действие..."></textarea>
-      <button class="btn btn-primary" onclick="submitCustom()">➕ Добавить задание</button>
+      <textarea id="customText" rows="4" placeholder="Напишите вопрос или действие..."></textarea>
+      <button class="btn btn-accent" onclick="submitCustom()">➕ Сохранить</button>
     </div>
   </div>
 
   <nav class="bottom-nav">
-    <button class="nav-btn active" onclick="switchTab('play', this)"><span class="ico">🎲</span><span>Игра</span></button>
-    <button class="nav-btn" onclick="switchTab('wheel', this)"><span class="ico">🎡</span><span>Рулетка</span></button>
-    <button class="nav-btn" onclick="switchTab('store', this)"><span class="ico">🛒</span><span>Store</span></button>
-    <button class="nav-btn" onclick="switchTab('create', this)"><span class="ico">✍️</span><span>Своё</span></button>
+    <button class="nav-btn active" onclick="switchTab('play', this)"><span>🎲</span><span>Игра</span></button>
+    <button class="nav-btn" onclick="switchTab('wheel', this)"><span>🎡</span><span>Рулетка</span></button>
+    <button class="nav-btn" onclick="switchTab('store', this)"><span>🛒</span><span>Store</span></button>
+    <button class="nav-btn" onclick="switchTab('create', this)"><span>✍️</span><span>Своё</span></button>
   </nav>
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-    if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor("#08080e"); tg.setBackgroundColor("#08080e"); }
+    if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor("#0b0b10"); tg.setBackgroundColor("#0b0b10"); }
 
     const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
     const userId = tgUser ? tgUser.id : 0;
@@ -553,19 +411,14 @@
     document.getElementById("userAvatar").textContent = (userName[0] || "S").toUpperCase();
 
     let currentCat = "classic";
-    let currentCatLabel = "🎲 Классика";
     let wheelAngle = 0;
 
-    function haptic(style) {
-      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(style || "light");
-    }
+    function haptic(s) { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(s || "light"); }
 
     function pokeSpark(msg) {
       const el = document.getElementById("sparkSvg");
-      el.classList.remove("hop");
-      void el.offsetWidth;
-      el.classList.add("hop");
-      if (msg) document.getElementById("moodPill").textContent = msg;
+      el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop");
+      if (msg) document.getElementById("moodText").textContent = msg;
       haptic("medium");
     }
 
@@ -574,7 +427,7 @@
       if (bump) {
         const pill = document.getElementById("coinsPill");
         pill.classList.add("bump");
-        setTimeout(() => pill.classList.remove("bump"), 220);
+        setTimeout(() => pill.classList.remove("bump"), 200);
       }
     }
 
@@ -584,10 +437,13 @@
           const r = await fetch(`/api/profile?user_id=${userId}&name=${encodeURIComponent(userName)}`);
           const d = await r.json();
           setCoins(d.score || 0);
-          document.getElementById("userSub").textContent = (d.vip ? "👑 VIP" : "🪙 Spark") + (d.title ? ` • ${d.title}` : "");
+          document.getElementById("userSub").textContent = (d.vip ? "👑 VIP 18+" : "Base") + (d.title ? ` • ${d.title}` : "");
+          if (d.vip) {
+            document.querySelectorAll(".vip-tag").forEach(el => el.textContent = "👑");
+          }
         }
       } catch {} finally {
-        setTimeout(() => document.getElementById("splash").classList.add("done"), 650);
+        setTimeout(() => document.getElementById("splash").classList.add("done"), 500);
       }
     }
     loadProfile();
@@ -601,33 +457,32 @@
     }
 
     function selectCat(btn) {
-      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      document.querySelectorAll(".cat-pill").forEach(c => c.classList.remove("active"));
       btn.classList.add("active");
       currentCat = btn.dataset.cat;
-      currentCatLabel = btn.textContent;
-      document.getElementById("catTag").textContent = currentCatLabel;
+      document.getElementById("catTag").textContent = btn.textContent.replace("🔒", "").replace("👑", "").trim();
       haptic("light");
     }
 
     async function drawTask(kind) {
-      pokeSpark(kind === "truth" ? "🎯 Правда выбрана!" : "🔥 Время действовать!");
+      pokeSpark(kind === "truth" ? "🎯 Правда выбрана" : "🔥 Время действовать");
       const card = document.getElementById("taskCard");
-      card.classList.add("flip");
-      setTimeout(() => card.classList.remove("flip"), 260);
+      card.className = "task-card anim " + kind;
+      setTimeout(() => card.classList.remove("anim"), 180);
 
-      card.className = "task-card " + kind;
       const badge = document.getElementById("taskBadge");
       badge.className = "badge " + kind;
-      badge.textContent = kind === "truth" ? "🎯 ПРАВДА" : "🔥 ДЕЙСТВИЕ";
+      badge.textContent = kind === "truth" ? "🎯 Правда" : "🔥 Действие";
 
       try {
-        const r = await fetch(`/api/task?cat=${encodeURIComponent(currentCat)}&kind=${encodeURIComponent(kind)}`);
+        const r = await fetch(`/api/task?cat=${encodeURIComponent(currentCat)}&kind=${encodeURIComponent(kind)}&user_id=${userId}`);
         const d = await r.json();
         document.getElementById("taskText").textContent = d.text;
+        document.getElementById("resultRow").classList.toggle("hidden", !!d.locked);
       } catch {
-        document.getElementById("taskText").textContent = "Расскажи самый смешной случай за последний месяц!";
+        document.getElementById("taskText").textContent = "Расскажи самый неожиданный поступок за этот год.";
+        document.getElementById("resultRow").classList.remove("hidden");
       }
-      document.getElementById("resultRow").classList.remove("hidden");
     }
 
     async function completeTask(ok) {
@@ -644,7 +499,7 @@
           setCoins(d.score, true);
         } catch {}
       }
-      pokeSpark(ok ? "✅ +10 SCoins начислено!" : "⚡ Штраф -5 SCoins");
+      pokeSpark(ok ? "✅ +10 SCoins начислено" : "⚡ Штраф -5 SCoins");
     }
 
     function spinRoulette() {
@@ -652,32 +507,25 @@
       wheelAngle += 1080 + Math.floor(Math.random() * 360);
       document.getElementById("wheelEl").style.transform = `rotate(${wheelAngle}deg)`;
       const kind = Math.random() < 0.5 ? "truth" : "dare";
-      document.getElementById("wheelHint").textContent = "Колесо крутится...";
+      document.getElementById("wheelHint").textContent = "Крутится...";
       setTimeout(() => {
         switchTab("play", document.querySelector(".nav-btn"));
         drawTask(kind);
-        document.getElementById("wheelHint").textContent = "Крути колесо Спарка — оно само выберет Правда или Действие!";
-      }, 3200);
+        document.getElementById("wheelHint").textContent = "Крути колесо для случайного выбора";
+      }, 3000);
     }
 
     async function buyShop(itemKey, cost, label) {
-      if (!userId) {
-        pokeSpark("Открой Mini App внутри Telegram для покупок!");
-        return;
-      }
+      if (!userId) { pokeSpark("Откройте Mini App внутри Telegram"); return; }
       const r = await fetch("/api/shop", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: userId, name: userName, item_key: itemKey, cost }),
       });
       const d = await r.json();
-      if (!d.ok) {
-        pokeSpark(`Недостаточно SCoins (нужно ${cost} 🪙)`);
-        haptic("rigid");
-        return;
-      }
+      if (!d.ok) { pokeSpark(`Недостаточно SCoins (нужно ${cost} 🪙)`); haptic("rigid"); return; }
       setCoins(d.score, true);
-      pokeSpark(`Куплено: ${label}! 🎉`);
+      pokeSpark(`Куплено: ${label}`);
       loadProfile();
       haptic("heavy");
     }
@@ -694,7 +542,7 @@
         });
       }
       document.getElementById("customText").value = "";
-      pokeSpark("✅ Задание сохранено в базу!");
+      pokeSpark("✅ Задание сохранено");
       haptic("medium");
     }
   </script>

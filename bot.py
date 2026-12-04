@@ -2399,12 +2399,20 @@ async def main() -> None:
     async def handle_api_task(request: web.Request) -> web.Response:
         cat = request.query.get("cat", "classic")
         kind = request.query.get("kind", "truth")
-        if cat not in CATEGORIES or CATEGORIES[cat]["vip"]:
+        uid = int(request.query.get("user_id", "0") or 0)
+        if cat not in CATEGORIES:
             cat = "classic"
         if kind not in ("truth", "dare"):
             kind = "truth"
+        if CATEGORIES[cat]["vip"] and not db.is_vip(uid):
+            return web.json_response({
+                "category": cat,
+                "kind": kind,
+                "locked": True,
+                "text": "🔒 Категория «" + CATEGORIES[cat]["title"] + "» открывается с VIP 18+. Активируйте VIP в Store за 2500 🪙 или в боте!",
+            })
         item = random.choice(CATEGORIES[cat][kind])
-        return web.json_response({"category": cat, "kind": kind, "text": item["text"]})
+        return web.json_response({"category": cat, "kind": kind, "locked": False, "text": item["text"]})
 
     async def handle_api_profile(request: web.Request) -> web.Response:
         uid = int(request.query.get("user_id", "0") or 0)
