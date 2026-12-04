@@ -338,9 +338,10 @@ def match_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
                     InlineKeyboardButton(text="🔥 Dare to Match", callback_data="match:ask:dare"),
                 ],
                 [
+                    InlineKeyboardButton(text="🎁 Gift VIP", callback_data="match:gift_vip"),
                     InlineKeyboardButton(text="🤝 Exchange Contacts", callback_data="match:contacts"),
-                    InlineKeyboardButton(text="🚪 Leave", callback_data="match:leave"),
                 ],
+                [InlineKeyboardButton(text="🚪 Leave", callback_data="match:leave")],
             ]
         )
     return InlineKeyboardMarkup(
@@ -350,9 +351,10 @@ def match_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="🔥 Действие напарнику", callback_data="match:ask:dare"),
             ],
             [
+                InlineKeyboardButton(text="🎁 Подарить VIP", callback_data="match:gift_vip"),
                 InlineKeyboardButton(text="🤝 Обменяться контактами", callback_data="match:contacts"),
-                InlineKeyboardButton(text="🚪 Выйти", callback_data="match:leave"),
             ],
+            [InlineKeyboardButton(text="🚪 Выйти", callback_data="match:leave")],
         ]
     )
 
@@ -992,21 +994,92 @@ async def cb_match_contacts(callback: CallbackQuery, bot: Bot) -> None:
     if not partner:
         await callback.answer("Вы не в паре.", show_alert=True)
         return
-    mutual = db.request_contact_exchange(callback.from_user.id, partner)
-    if mutual:
-        u1 = await bot.get_chat(callback.from_user.id)
-        u2 = await bot.get_chat(partner)
-        link1 = f"@{u1.username}" if u1.username else f"<a href='tg://user?id={u1.id}'>{escape(u1.full_name)}</a>"
-        link2 = f"@{u2.username}" if u2.username else f"<a href='tg://user?id={u2.id}'>{escape(u2.full_name)}</a>"
-        await callback.message.answer(f"🤝 <b>Взаимный коннект!</b> Контакт: {link2}", parse_mode="HTML")
-        await bot.send_message(partner, f"🤝 <b>Взаимный коннект!</b> Контакт: {link1}", parse_mode="HTML")
-    else:
-        await callback.message.answer("⏳ Запрос на обмен контактами отправлен.")
-        await bot.send_message(
-            partner,
-            "🤝 Соперник хочет обменяться контактами! Нажмите «🤝 Обменяться контактами», если согласны.",
-            reply_markup=match_keyboard(lang_of(partner)),
-        )
+    plang = lang_of(partner)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="✅ Exchange" if plang == "en" else "✅ Обменяться",
+                    callback_data=f"contacts:accept:{callback.from_user.id}",
+                ),
+                InlineKeyboardButton(
+                    text="❌ Decline" if plang == "en" else "❌ Отказать",
+                    callback_data=f"contacts:decline:{callback.from_user.id}",
+                ),
+            ]
+        ]
+    )
+    await callback.message.answer("⏳ Запрос на обмен контактами отправлен.")
+    await bot.send_message(
+        partner,
+        "🤝 Your match wants to exchange contacts!" if plang == "en" else "🤝 Соперник хочет обменяться контактами!",
+        reply_markup=kb,
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("contacts:"))
+async def cb_contacts_decision(callback: CallbackQuery, bot: Bot) -> None:
+    _, action, requester_s = callback.data.split(":")
+    requester_id = int(requester_s)
+    await safe_delete(callback.message)
+    if action == "decline":
+        await callback.message.answer("❌ Вы отказались от обмена контактами.")
+        try:
+            await bot.send_message(requester_id, "❌ Собеседник отказался от обмена контактами.")
+        except Exception:
+            pass
+        await callback.answer()
+        return
+
+    u1 = await bot.get_chat(requester_id)
+    u2 = await bot.get_chat(callback.from_user.id)
+    link1 = f"@{u1.username}" if u1.username else f"<a href='tg://user?id={u1.id}'>{escape(u1.full_name)}</a>"
+    link2 = f"@{u2.username}" if u2.username else f"<a href='tg://user?id={u2.id}'>{escape(u2.full_name)}</a>"
+    await callback.message.answer(f"🤝 <b>Взаимный коннект!</b> Контакт: {link1}", parse_mode="HTML")
+    try:
+        await bot.send_message(requester_id, f"🤝 <b>Взаимный коннект!</b> Контакт: {link2}", parse_mode="HTML")
+    except Exception:
+        pass
+    await callback.answer("Контакты открыты 🤝")
+
+
+@router.callback_query(F.data == "match:gift_vip")
+async def cb_match_gift_vip(callback: CallbackQuery) -> None:
+    partner = db.get_partner(callback.from_user.id)
+    if not partner:
+        await callback.answer("Вы не в паре.", show_alert=True)
+        return
+    lang = lang_of(callback.from_user.id)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="🔥 1 день — 25 ⭐" if lang != "en" else "🔥 1 Day — 25 ⭐", callback_data=f"giftbuy:{partner}:1:25")],
+            [InlineKeyboardButton(text="✨ 1 месяц — 188 ⭐ (-75%)" if lang != "en" else "✨ 1 Month — 188 ⭐ (-75%)", callback_data=f"giftbuy:{partner}:30:188")],
+            [InlineKeyboardButton(text="💎 6 месяцев — 1125 ⭐ (-75%)" if lang != "en" else "💎 6 Months — 1125 ⭐ (-75%)", callback_data=f"giftbuy:{partner}:180:1125")],
+            [InlineKeyboardButton(text="👑 1 год — 2281 ⭐ (-75%)" if lang != "en" else "👑 1 Year — 2281 ⭐ (-75%)", callback_data=f"giftbuy:{partner}:365:2281")],
+            [InlineKeyboardButton(text="⬅️ Назад" if lang != "en" else "⬅️ Back", callback_data="match:back")],
+        ]
+    )
+    await callback.message.edit_text(
+        "🎁 <b>Подарить VIP-статус напарнику</b>
+Выберите срок подарка:" if lang != "en" else "🎁 <b>Gift VIP to your match</b>
+Choose duration:",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("giftbuy:"))
+async def cb_gift_buy(callback: CallbackQuery) -> None:
+    _, partner_s, days_s, amount_s = callback.data.split(":")
+    await callback.message.answer_invoice(
+        title=f"🎁 Подарок VIP ({days_s} дн.)",
+        description="VIP-доступ 18+ в подарок вашему сопернику по игре Spark",
+        payload=f"gift_vip:{partner_s}:{days_s}",
+        currency="XTR",
+        prices=[LabeledPrice(label=f"Подарок VIP ({days_s} дн.)", amount=int(amount_s))],
+    )
     await callback.answer()
 
 
@@ -1541,12 +1614,28 @@ async def on_pre_checkout(query: PreCheckoutQuery) -> None:
 
 
 @router.message(F.successful_payment)
-async def on_payment_success(message: Message) -> None:
+async def on_payment_success(message: Message, bot: Bot) -> None:
     payload = message.successful_payment.invoice_payload
-    days = 365 if payload == "vip_year" else (180 if payload == "vip_halfyear" else (30 if payload == "vip_month" else 1))
     db.record_star_payment(message.from_user.id, message.successful_payment.total_amount, payload)
-    until = db.grant_vip(message.from_user.id, message.from_user.full_name, days)
     lang = lang_of(message.from_user.id)
+    if payload.startswith("gift_vip:"):
+        _, partner_s, days_s = payload.split(":")
+        partner_id = int(partner_s)
+        days = int(days_s)
+        until = db.grant_vip(partner_id, "VIP Gift", days)
+        await message.answer(f"🎁 Подарок отправлен! Вы подарили напарнику VIP на {days} дн.")
+        try:
+            await bot.send_message(
+                partner_id,
+                f"🎁 <b>Вам подарили VIP-статус на {days} дн.!</b>\n🎉 Поздравляем, вы VIP-персона (до {until.strftime('%d.%m.%Y %H:%M')})!",
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
+        return
+
+    days = 365 if payload == "vip_year" else (180 if payload == "vip_halfyear" else (30 if payload == "vip_month" else 1))
+    until = db.grant_vip(message.from_user.id, message.from_user.full_name, days)
     await message.answer(
         f"🎉 <b>{'Congratulations, you are a VIP!' if lang == 'en' else 'Поздравляем, вы VIP-персона!'}</b>\n\n"
         f"{'Active until' if lang == 'en' else 'Активно до'}: <b>{until.strftime('%d.%m.%Y %H:%M')}</b>.",
