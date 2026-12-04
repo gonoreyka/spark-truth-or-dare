@@ -1,14 +1,25 @@
+import os
 import sqlite3
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "bot.db"
+_env_db = os.getenv("DB_PATH")
+if _env_db:
+    DB_PATH = Path(_env_db)
+elif Path("/data").is_dir():
+    DB_PATH = Path("/data/bot.db")
+else:
+    DB_PATH = Path(__file__).resolve().parent / "bot.db"
+
 DEFAULT_CATEGORIES = ["classic", "party"]
 
 
 def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
 
 
