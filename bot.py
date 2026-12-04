@@ -334,8 +334,8 @@ def match_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 [
-                    InlineKeyboardButton(text="🎯 Truth to Match", callback_data="match:ask:truth"),
-                    InlineKeyboardButton(text="🔥 Dare to Match", callback_data="match:ask:dare"),
+                    InlineKeyboardButton(text="🎯 Truth", callback_data="match:ask:truth"),
+                    InlineKeyboardButton(text="🔥 Dare", callback_data="match:ask:dare"),
                 ],
                 [
                     InlineKeyboardButton(text="🎁 Gift VIP", callback_data="match:gift_vip"),
@@ -347,8 +347,8 @@ def match_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="🎯 Правда напарнику", callback_data="match:ask:truth"),
-                InlineKeyboardButton(text="🔥 Действие напарнику", callback_data="match:ask:dare"),
+                InlineKeyboardButton(text="🎯 Правда", callback_data="match:ask:truth"),
+                InlineKeyboardButton(text="🔥 Действие", callback_data="match:ask:dare"),
             ],
             [
                 InlineKeyboardButton(text="🎁 Подарить VIP", callback_data="match:gift_vip"),
@@ -917,19 +917,35 @@ async def cb_match_leave(callback: CallbackQuery, state: FSMContext, bot: Bot) -
 
 
 @router.callback_query(F.data.startswith("match:ask:"))
-async def cb_match_ask(callback: CallbackQuery) -> None:
+async def cb_match_ask(callback: CallbackQuery, bot: Bot) -> None:
+    partner = db.get_partner(callback.from_user.id)
+    if not partner:
+        await callback.answer("Сначала найдите соперника.", show_alert=True)
+        return
     kind = callback.data.split(":")[2]
     lang = lang_of(callback.from_user.id)
+    plang = lang_of(partner)
+    await safe_delete(callback.message)
+    await callback.message.answer(
+        f"⏳ Вы выбрали: <b>{'Правду' if kind == 'truth' else 'Действие'}</b>. Ждём задание от соперника..."
+        if lang != "en"
+        else f"⏳ You chose <b>{'Truth' if kind == 'truth' else 'Dare'}</b>. Waiting for your match's prompt...",
+        parse_mode="HTML",
+    )
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="🎲 Auto" if lang == "en" else "🎲 Авто из базы", callback_data=f"match:auto:{kind}"),
-                InlineKeyboardButton(text="✏️ Custom" if lang == "en" else "✏️ Написать своё", callback_data=f"match:custom:{kind}"),
-            ],
-            [InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "Назад", callback_data="match:back")],
+                InlineKeyboardButton(text="🎲 Auto" if plang == "en" else "🎲 Автовыбор", callback_data=f"match:auto:{kind}"),
+                InlineKeyboardButton(text="✏️ Write own" if plang == "en" else "✏️ Написать своё", callback_data=f"match:custom:{kind}"),
+            ]
         ]
     )
-    await callback.message.edit_text("Выберите вариант / Choose mode:", reply_markup=kb)
+    notify_txt = (
+        f"🔔 <b>Your match chose {'TRUTH' if kind == 'truth' else 'DARE'}!</b>\nPick auto-task or write your own:"
+        if plang == "en"
+        else f"🔔 <b>Соперник выбрал {'Правду' if kind == 'truth' else 'Действие'}!</b>\nВыберите автоподбор или напишите своё задание:"
+    )
+    await bot.send_message(partner, notify_txt, parse_mode="HTML", reply_markup=kb)
     await callback.answer()
 
 
@@ -1061,9 +1077,7 @@ async def cb_match_gift_vip(callback: CallbackQuery) -> None:
         ]
     )
     await callback.message.edit_text(
-        "🎁 <b>Подарить VIP-статус напарнику</b>
-Выберите срок подарка:" if lang != "en" else "🎁 <b>Gift VIP to your match</b>
-Choose duration:",
+        "🎁 <b>Подарить VIP-статус напарнику</b>\nВыберите срок подарка:" if lang != "en" else "🎁 <b>Gift VIP to your match</b>\nChoose duration:",
         parse_mode="HTML",
         reply_markup=kb,
     )
