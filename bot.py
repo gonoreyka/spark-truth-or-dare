@@ -2492,6 +2492,7 @@ async def main() -> None:
 
     webapp_file = Path(__file__).resolve().parent / "webapp" / "index.html"
     mascot_file = Path(__file__).resolve().parent / "webapp" / "spark-mascot.jpg"
+    mascot_png = Path(__file__).resolve().parent / "webapp" / "spark-mascot.png"
 
     async def handle_index(request: web.Request) -> web.Response:
         if webapp_file.exists():
@@ -2501,6 +2502,11 @@ async def main() -> None:
     async def handle_mascot(request: web.Request) -> web.Response:
         if mascot_file.exists():
             return web.FileResponse(mascot_file)
+        return web.Response(status=404)
+
+    async def handle_mascot_png(request: web.Request) -> web.Response:
+        if mascot_png.exists():
+            return web.FileResponse(mascot_png)
         return web.Response(status=404)
 
     async def handle_api_task(request: web.Request) -> web.Response:
@@ -2565,6 +2571,7 @@ async def main() -> None:
     app = web.Application()
     app.router.add_get("/", handle_index)
     app.router.add_get("/spark-mascot.jpg", handle_mascot)
+    app.router.add_get("/spark-mascot.png", handle_mascot_png)
     app.router.add_get("/api/task", handle_api_task)
     app.router.add_get("/api/profile", handle_api_profile)
     app.router.add_post("/api/complete", handle_api_complete)
