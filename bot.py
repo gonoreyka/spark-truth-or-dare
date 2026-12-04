@@ -24,6 +24,7 @@ from dotenv import load_dotenv
 
 import db
 from tasks import CATEGORIES
+from tasks_en import EN_CATEGORIES
 
 load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
@@ -230,6 +231,7 @@ def task_action_keyboard(kind: str, lang: str = "ru") -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="🎯 More Truth" if lang == "en" else "🎯 Ещё Правда", callback_data="pick:truth"),
                 InlineKeyboardButton(text="🔥 More Dare" if lang == "en" else "🔥 Ещё Действие", callback_data="pick:dare"),
             ],
+            [InlineKeyboardButton(text="📂 Categories" if lang == "en" else "📂 Категории", callback_data="menu:categories")],
         ]
     )
 
@@ -355,7 +357,7 @@ def format_categories_summary(user_id: int, chat_id: int, lang: str) -> str:
 
 
 async def ensure_ready(message: Message, user_id: int, name: str) -> str | None:
-    db.ensure_user(user_id, name)
+    db.ensure_user(user_id, name, getattr(message.from_user, "username", None) if hasattr(message, "from_user") and message.from_user else None)
     if db.is_banned(user_id):
         await message.answer("🚫 Доступ ограничен администратором.")
         return None
@@ -507,7 +509,8 @@ async def issue_task(target_message: Message, user_id: int, name: str, kind: str
             cat = CATEGORIES[key]
             if not cat["vip"] or vip_active:
                 ct = EN_CAT_TITLES.get(key, cat["title"]) if lang == "en" else cat["title"]
-                for item in cat[kind]:
+                src_items = EN_CATEGORIES.get(key, {}).get(kind, cat[kind]) if lang == "en" else cat[kind]
+                for item in src_items:
                     if match_mode(item["mode"]):
                         pool.append((f"{cat['emoji']} {ct}", item["text"], cat["vip"]))
 
@@ -1029,7 +1032,17 @@ async def cb_match_gift_vip(callback: CallbackQuery) -> None:
         ]
     )
     await callback.message.edit_text(
-        "🎁 <b>Подарить VIP-статус напарнику</b>\nВыберите срок подарка:" if lang != "en" else "🎁 <b>Gift VIP to your match</b>\nChoose duration:",
+        ("🎁 <b>Подарить VIP напарнику</b>\n"
+     "• 1 день: <b>25 ⭐</b>\n"
+     "• 1 мес: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
+     "• 6 мес: <s>4500 ⭐</s> → <b>1125 ⭐</b> (-75%)\n"
+     "• 1 год: <s>9125 ⭐</s> → <b>2281 ⭐</b> (-75%)")
+    if lang != "en" else
+    ("🎁 <b>Gift VIP to match</b>\n"
+     "• 1 Day: <b>25 ⭐</b>\n"
+     "• 1 Month: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
+     "• 6 Months: <s>4500 ⭐</s> → <b>1125 ⭐</b> (-75%)\n"
+     "• 1 Year: <s>9125 ⭐</s> → <b>2281 ⭐</b> (-75%)"),
         parse_mode="HTML",
         reply_markup=kb,
     )
@@ -1230,7 +1243,7 @@ async def cb_admin_give_vip(callback: CallbackQuery, state: FSMContext) -> None:
         await callback.answer("Только для создателя.", show_alert=True)
         return
     await state.set_state(AdminGiveVipForm.entering_user)
-    await callback.message.edit_text("👑 Отправьте числовой Telegram ID игрока для выдачи вечного VIP бесплатно:")
+    await callback.message.edit_text("👑 Отправьте <b>@username</b> игрока (или числовой ID) для выдачи VIP:", parse_mode="HTML")
     await callback.answer()
 
 
@@ -1242,16 +1255,37 @@ async def on_admin_give_vip_id(message: Message, state: FSMContext) -> None:
     raw = message.text.strip()
     await state.clear()
     lang = lang_of(message.from_user.id)
-    if not raw.isdigit():
-        await message.answer("❌ Нужен числовой Telegram ID.", reply_markup=reply_menu(lang))
+    target_id = int(raw) if raw.isdigit() else db.find_user_by_username(raw)
+    if not target_id:
+        await message.answer("❌ Игрок не найден в базе. Он должен хотя бы раз нажать /start в боте (или введите числовой ID).", reply_markup=reply_menu(lang))
         return
-    target_id = int(raw)
-    db.grant_lifetime_vip(target_id)
-    await message.answer(
-        f"👑 Пользователю <code>{target_id}</code> выдан пожизненный VIP бесплатно!",
-        parse_mode="HTML",
-        reply_markup=reply_menu(lang),
-    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="1 день", callback_data=f"admvip:{target_id}:1"), InlineKeyboardButton(text="1 месяц", callback_data=f"admvip:{target_id}:30")],
+        [InlineKeyboardButton(text="6 месяцев", callback_data=f"admvip:{target_id}:180"), InlineKeyboardButton(text="1 год", callback_data=f"admvip:{target_id}:365")],
+        [InlineKeyboardButton(text="♾ Вечный VIP", callback_data=f"admvip:{target_id}:0")],
+    ])
+    await message.answer(f"👑 Выберите срок VIP для <code>{target_id}</code>:", parse_mode="HTML", reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("admvip:"))
+async def cb_admin_vip_grant(callback: CallbackQuery, bot: Bot) -> None:
+    if callback.from_user.id != db.CREATOR_ID:
+        return
+    _, tid_s, days_s = callback.data.split(":")
+    tid, days = int(tid_s), int(days_s)
+    if days == 0:
+        db.grant_lifetime_vip(tid)
+        lbl = "♾ Вечный VIP"
+    else:
+        db.grant_vip(tid, "VIP", days)
+        lbl = f"{days} дн."
+    await safe_delete(callback.message)
+    await callback.message.answer(f"✅ Пользователю <code>{tid}</code> выдан VIP ({lbl})!", parse_mode="HTML")
+    try:
+        await bot.send_message(tid, f"🎁 Администратор выдал вам VIP-статус ({lbl})! 🎉 Поздравляем, вы VIP-персона!")
+    except Exception:
+        pass
+    await callback.answer()
 
 
 @router.callback_query(F.data == "game:menu")
@@ -1498,7 +1532,8 @@ async def cb_offline_task(callback: CallbackQuery) -> None:
                 cat = CATEGORIES[key]
                 if not cat["vip"] or vip_active:
                     ct = EN_CAT_TITLES.get(key, cat["title"]) if lang == "en" else cat["title"]
-                    for item in cat[kind]:
+                    src_items = EN_CATEGORIES.get(key, {}).get(kind, cat[kind]) if lang == "en" else cat[kind]
+                    for item in src_items:
                         if item["mode"] in ("both", user_mode):
                             pool.append((f"{cat['emoji']} {ct}", item["text"]))
         if not pool:
@@ -1624,7 +1659,17 @@ async def cb_vip(callback: CallbackQuery) -> None:
     lang = lang_of(callback.from_user.id)
     await safe_delete(callback.message)
     await callback.message.answer(
-        "⭐ <b>VIP 18+</b>\n\n" + ("Unlocks Voice/Circles, Extreme, Hardcore, Intimate 18+ and Players' deck:" if lang == "en" else "Открывает категории «Голосовые и кружочки», «Экстрим», «Хардкор», «Интим 18+» и «От игроков [VIP]»:"),
+        ("⭐ <b>VIP 18+</b>\n\n"
+     "• 1 Day: <b>25 ⭐</b>\n"
+     "• 1 Month: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
+     "• 6 Months: <s>4500 ⭐</s> → <b>1125 ⭐</b> (-75%)\n"
+     "• 1 Year: <s>9125 ⭐</s> → <b>2281 ⭐</b> (-75%)")
+    if lang == "en" else
+    ("⭐ <b>VIP 18+</b>\n\n"
+     "• 1 день: <b>25 ⭐</b>\n"
+     "• 1 месяц: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
+     "• 6 месяцев: <s>4500 ⭐</s> → <b>1125 ⭐</b> (-75%)\n"
+     "• 1 год: <s>9125 ⭐</s> → <b>2281 ⭐</b> (-75%)"),
         parse_mode="HTML",
         reply_markup=vip_keyboard(lang),
     )

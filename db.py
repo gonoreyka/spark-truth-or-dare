@@ -189,20 +189,22 @@ def init_db() -> None:
             conn.execute("ALTER TABLE users ADD COLUMN referred_by INTEGER")
         if "ref_count" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN ref_count INTEGER NOT NULL DEFAULT 0")
+        if "username" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN username TEXT")
         if "banned" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0")
         if "last_bonus_date" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN last_bonus_date TEXT")
 
 
-def ensure_user(user_id: int, name: str) -> None:
+def ensure_user(user_id: int, name: str, username: str | None = None) -> None:
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO users (user_id, name) VALUES (?, ?)
-            ON CONFLICT(user_id) DO UPDATE SET name = excluded.name
+            INSERT INTO users (user_id, name, username) VALUES (?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, username = COALESCE(excluded.username, users.username)
             """,
-            (user_id, name),
+            (user_id, name, username.lower() if username else None),
         )
         rows = conn.execute(
             "SELECT category FROM user_categories WHERE user_id = ?", (user_id,)
@@ -954,3 +956,12 @@ def list_ads():
 def toggle_ad(ad_id: int) -> None:
     with _connect() as conn:
         conn.execute("UPDATE ad_slots SET is_active = 1 - is_active WHERE id = ?", (ad_id,))
+
+
+def find_user_by_username(username: str) -> int | None:
+    clean = username.lstrip("@").strip().lower()
+    if not clean:
+        return None
+    with _connect() as conn:
+        row = conn.execute("SELECT user_id FROM users WHERE LOWER(username) = ?", (clean,)).fetchone()
+    return int(row["user_id"]) if row else None
