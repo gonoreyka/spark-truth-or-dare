@@ -278,22 +278,30 @@ def claim_daily_bonus(user_id: int, name: str) -> tuple[bool, int, int, int]:
 
     with _connect() as conn:
         row = conn.execute(
-            "SELECT score, streak, last_bonus_date FROM users WHERE user_id = ?",
+            "SELECT score, streak, streak_freezes, last_bonus_date FROM users WHERE user_id = ?",
             (user_id,),
         ).fetchone()
         if row["last_bonus_date"] == today_str:
             return False, 0, int(row["streak"]), int(row["score"])
 
-        new_streak = int(row["streak"]) + 1 if row["last_bonus_date"] == yesterday_str else 1
+        freezes = int(row["streak_freezes"])
+        if row["last_bonus_date"] == yesterday_str:
+            new_streak = int(row["streak"]) + 1
+        elif row["last_bonus_date"] and freezes > 0 and int(row["streak"]) > 0:
+            new_streak = int(row["streak"]) + 1
+            freezes -= 1
+        else:
+            new_streak = 1
+
         reward = min(10 + (new_streak - 1) * 5, 50)
         new_score = int(row["score"]) + reward
         conn.execute(
             """
             UPDATE users
-            SET score = ?, streak = ?, last_bonus_date = ?
+            SET score = ?, streak = ?, streak_freezes = ?, last_bonus_date = ?
             WHERE user_id = ?
             """,
-            (new_score, new_streak, today_str, user_id),
+            (new_score, new_streak, freezes, today_str, user_id),
         )
     return True, reward, new_streak, new_score
 
