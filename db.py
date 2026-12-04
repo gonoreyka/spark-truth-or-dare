@@ -1,0 +1,786 @@
+import sqlite3
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+DB_PATH = Path(__file__).resolve().parent / "bot.db"
+DEFAULT_CATEGORIES = ["classic", "party"]
+
+
+def _connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    with _connect() as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS lifetime_vips (
+                user_id INTEGER PRIMARY KEY,
+                granted_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS contact_requests (
+                from_id INTEGER NOT NULL,
+                to_id INTEGER NOT NULL,
+                PRIMARY KEY (from_id, to_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS users (
+                user_id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                score INTEGER NOT NULL DEFAULT 0,
+                completed INTEGER NOT NULL DEFAULT 0,
+                penalties INTEGER NOT NULL DEFAULT 0,
+                streak INTEGER NOT NULL DEFAULT 0,
+                last_bonus_date TEXT,
+                vip_until TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS user_categories (
+                user_id INTEGER NOT NULL,
+                category TEXT NOT NULL,
+                PRIMARY KEY (user_id, category)
+            );
+
+            CREATE TABLE IF NOT EXISTS active_tasks (
+                user_id INTEGER NOT NULL,
+                chat_id INTEGER NOT NULL,
+                category TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                task_text TEXT NOT NULL,
+                is_vip INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, chat_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS custom_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner_id INTEGER NOT NULL,
+                chat_id INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                task_text TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS submissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                user_name TEXT NOT NULL,
+                chat_id INTEGER NOT NULL,
+                media_type TEXT NOT NULL,
+                file_id TEXT NOT NULL,
+                task_text TEXT NOT NULL,
+                votes INTEGER NOT NULL DEFAULT 0,
+                reported INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS submission_votes (
+                submission_id INTEGER NOT NULL,
+                voter_id INTEGER NOT NULL,
+                PRIMARY KEY (submission_id, voter_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS match_queue (
+                user_id INTEGER PRIMARY KEY,
+                user_name TEXT NOT NULL,
+                joined_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS match_pairs (
+                user_a INTEGER PRIMARY KEY,
+                user_b INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS duels (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id INTEGER NOT NULL,
+                player1_id INTEGER NOT NULL,
+                player1_name TEXT NOT NULL,
+                player2_id INTEGER,
+                player2_name TEXT,
+                task_text TEXT NOT NULL,
+                votes1 INTEGER NOT NULL DEFAULT 0,
+                votes2 INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS duel_votes (
+                duel_id INTEGER NOT NULL,
+                voter_id INTEGER NOT NULL,
+                PRIMARY KEY (duel_id, voter_id)
+            );
+            
+            CREATE TABLE IF NOT EXISTS chat_games (
+                chat_id INTEGER PRIMARY KEY,
+                target_score INTEGER NOT NULL DEFAULT 50,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                loser_id INTEGER,
+                loser_name TEXT,
+                p1_votes INTEGER NOT NULL DEFAULT 0,
+                p2_votes INTEGER NOT NULL DEFAULT 0,
+                p3_votes INTEGER NOT NULL DEFAULT 0,
+                p4_votes INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS chat_players (
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                score INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (chat_id, user_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS punishment_votes (
+                chat_id INTEGER NOT NULL,
+                voter_id INTEGER NOT NULL,
+                PRIMARY KEY (chat_id, voter_id)
+            );
+"""
+        )
+        # Безопасная миграция старой таблицы users, если база уже существовала
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "streak" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN streak INTEGER NOT NULL DEFAULT 0")
+        if "adult_confirmed" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN adult_confirmed INTEGER NOT NULL DEFAULT 0")
+        ct_cols = {r["name"] for r in conn.execute("PRAGMA table_info(custom_tasks)").fetchall()}
+        if "status" not in ct_cols:
+            conn.execute("ALTER TABLE custom_tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'local'")
+        if "streak_freezes" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN streak_freezes INTEGER NOT NULL DEFAULT 0")
+        if "lang" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN lang TEXT")
+        if "game_mode" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN game_mode TEXT NOT NULL DEFAULT 'both'")
+        if "custom_title" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN custom_title TEXT")
+        if "last_bonus_date" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN last_bonus_date TEXT")
+
+
+def ensure_user(user_id: int, name: str) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO users (user_id, name) VALUES (?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET name = excluded.name
+            """,
+            (user_id, name),
+        )
+        rows = conn.execute(
+            "SELECT category FROM user_categories WHERE user_id = ?", (user_id,)
+        ).fetchall()
+        if not rows:
+            for cat in DEFAULT_CATEGORIES:
+                conn.execute(
+                    "INSERT OR IGNORE INTO user_categories (user_id, category) VALUES (?, ?)",
+                    (user_id, cat),
+                )
+
+
+CREATOR_ID = 8678730969
+OWNER_VIP_IDS = {8678730969, 1960499353}
+
+def is_lifetime_vip(user_id: int) -> bool:
+    if user_id in OWNER_VIP_IDS:
+        return True
+    with _connect() as conn:
+        row = conn.execute("SELECT 1 FROM lifetime_vips WHERE user_id = ?", (user_id,)).fetchone()
+    return bool(row)
+
+
+def grant_lifetime_vip(user_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO lifetime_vips (user_id, granted_at) VALUES (?, ?)", (user_id, datetime.now().isoformat()))
+
+
+def is_vip(user_id: int) -> bool:
+    if is_lifetime_vip(user_id):
+        return True
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT vip_until FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+    if not row or not row["vip_until"]:
+        return False
+    return datetime.fromisoformat(row["vip_until"]) > datetime.now()
+
+
+def get_vip_until(user_id: int) -> str | None:
+    if is_lifetime_vip(user_id):
+        return "♾ Пожизненный VIP"
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT vip_until FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+    if not row or not row["vip_until"]:
+        return None
+    dt = datetime.fromisoformat(row["vip_until"])
+    if dt <= datetime.now():
+        return None
+    return dt.strftime("%d.%m.%Y %H:%M")
+
+
+def grant_vip(user_id: int, name: str, days: int) -> datetime:
+    ensure_user(user_id, name)
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT vip_until FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        base = datetime.now()
+        if row and row["vip_until"]:
+            existing = datetime.fromisoformat(row["vip_until"])
+            if existing > base:
+                base = existing
+        new_until = base + timedelta(days=days)
+        conn.execute(
+            "UPDATE users SET vip_until = ? WHERE user_id = ?",
+            (new_until.isoformat(), user_id),
+        )
+    return new_until
+
+
+def claim_daily_bonus(user_id: int, name: str) -> tuple[bool, int, int, int]:
+    """Возвращает (выдан_ли, начислено_очков, текущая_серия, всего_очков)."""
+    ensure_user(user_id, name)
+    today = date.today()
+    today_str = today.isoformat()
+    yesterday_str = (today - timedelta(days=1)).isoformat()
+
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT score, streak, last_bonus_date FROM users WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        if row["last_bonus_date"] == today_str:
+            return False, 0, int(row["streak"]), int(row["score"])
+
+        new_streak = int(row["streak"]) + 1 if row["last_bonus_date"] == yesterday_str else 1
+        reward = min(10 + (new_streak - 1) * 5, 50)
+        new_score = int(row["score"]) + reward
+        conn.execute(
+            """
+            UPDATE users
+            SET score = ?, streak = ?, last_bonus_date = ?
+            WHERE user_id = ?
+            """,
+            (new_score, new_streak, today_str, user_id),
+        )
+    return True, reward, new_streak, new_score
+
+
+def get_selected_categories(user_id: int) -> set[str]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT category FROM user_categories WHERE user_id = ?", (user_id,)
+        ).fetchall()
+    return {r["category"] for r in rows}
+
+
+def toggle_category(user_id: int, category: str) -> set[str]:
+    selected = get_selected_categories(user_id)
+    with _connect() as conn:
+        if category in selected:
+            if len(selected) > 1:
+                conn.execute(
+                    "DELETE FROM user_categories WHERE user_id = ? AND category = ?",
+                    (user_id, category),
+                )
+                selected.remove(category)
+        else:
+            conn.execute(
+                "INSERT OR IGNORE INTO user_categories (user_id, category) VALUES (?, ?)",
+                (user_id, category),
+            )
+            selected.add(category)
+    return selected
+
+
+def set_active_task(
+    user_id: int, chat_id: int, category: str, kind: str, task_text: str, is_vip_task: bool
+) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO active_tasks (user_id, chat_id, category, kind, task_text, is_vip, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, chat_id) DO UPDATE SET
+                category = excluded.category,
+                kind = excluded.kind,
+                task_text = excluded.task_text,
+                is_vip = excluded.is_vip,
+                created_at = excluded.created_at
+            """,
+            (user_id, chat_id, category, kind, task_text, int(is_vip_task), datetime.now().isoformat()),
+        )
+
+
+def pop_active_task(user_id: int, chat_id: int) -> sqlite3.Row | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM active_tasks WHERE user_id = ? AND chat_id = ?",
+            (user_id, chat_id),
+        ).fetchone()
+        if row:
+            conn.execute(
+                "DELETE FROM active_tasks WHERE user_id = ? AND chat_id = ?",
+                (user_id, chat_id),
+            )
+    return row
+
+
+def add_score(user_id: int, name: str, delta: int, completed_inc: int = 0, penalty_inc: int = 0) -> int:
+    ensure_user(user_id, name)
+    with _connect() as conn:
+        conn.execute(
+            """
+            UPDATE users
+            SET score = MAX(0, score + ?),
+                completed = completed + ?,
+                penalties = penalties + ?
+            WHERE user_id = ?
+            """,
+            (delta, completed_inc, penalty_inc, user_id),
+        )
+        row = conn.execute("SELECT score FROM users WHERE user_id = ?", (user_id,)).fetchone()
+    return int(row["score"])
+
+
+def get_leaderboard(limit: int = 10) -> list[sqlite3.Row]:
+    with _connect() as conn:
+        return conn.execute(
+            """
+            SELECT user_id, name, score, completed, penalties, streak, vip_until
+            FROM users
+            ORDER BY score DESC, completed DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+
+def add_custom_task(owner_id: int, chat_id: int, kind: str, task_text: str) -> int:
+    with _connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO custom_tasks (owner_id, chat_id, kind, task_text, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (owner_id, chat_id, kind, task_text, datetime.now().isoformat()),
+        )
+        return int(cur.lastrowid)
+
+
+def get_custom_tasks(chat_id: int, kind: str) -> list[str]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT task_text FROM custom_tasks WHERE chat_id = ? AND kind = ?",
+            (chat_id, kind),
+        ).fetchall()
+    return [r["task_text"] for r in rows]
+
+
+def count_custom_tasks(chat_id: int) -> int:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS c FROM custom_tasks WHERE chat_id = ?",
+            (chat_id,),
+        ).fetchone()
+    return int(row["c"])
+
+
+def save_submission(
+    user_id: int, user_name: str, chat_id: int, media_type: str, file_id: str, task_text: str
+) -> int:
+    with _connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO submissions (user_id, user_name, chat_id, media_type, file_id, task_text, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, user_name, chat_id, media_type, file_id, task_text, datetime.now().isoformat()),
+        )
+        return int(cur.lastrowid)
+
+
+def vote_submission(submission_id: int, voter_id: int) -> tuple[bool, int]:
+    with _connect() as conn:
+        existing = conn.execute(
+            "SELECT 1 FROM submission_votes WHERE submission_id = ? AND voter_id = ?",
+            (submission_id, voter_id),
+        ).fetchone()
+        if existing:
+            row = conn.execute(
+                "SELECT votes FROM submissions WHERE id = ?", (submission_id,)
+            ).fetchone()
+            return False, int(row["votes"]) if row else 0
+        conn.execute(
+            "INSERT INTO submission_votes (submission_id, voter_id) VALUES (?, ?)",
+            (submission_id, voter_id),
+        )
+        conn.execute(
+            "UPDATE submissions SET votes = votes + 1 WHERE id = ?", (submission_id,)
+        )
+        row = conn.execute(
+            "SELECT user_id, user_name, votes FROM submissions WHERE id = ?", (submission_id,)
+        ).fetchone()
+        if row:
+            conn.execute(
+                "UPDATE users SET score = score + 2 WHERE user_id = ?", (row["user_id"],)
+            )
+            return True, int(row["votes"])
+    return False, 0
+
+
+def mark_reported(submission_id: int) -> sqlite3.Row | None:
+    with _connect() as conn:
+        conn.execute("UPDATE submissions SET reported = 1 WHERE id = ?", (submission_id,))
+        return conn.execute("SELECT * FROM submissions WHERE id = ?", (submission_id,)).fetchone()
+
+
+def get_gallery_top(limit: int = 5) -> list[sqlite3.Row]:
+    with _connect() as conn:
+        return conn.execute(
+            """
+            SELECT * FROM submissions
+            WHERE reported = 0
+            ORDER BY votes DESC, id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+
+def enqueue_or_match(user_id: int, user_name: str) -> tuple[int | None, str | None]:
+    """Ставит в очередь или сразу соединяет со случайным соперником."""
+    with _connect() as conn:
+        pair = conn.execute(
+            "SELECT user_b FROM match_pairs WHERE user_a = ?", (user_id,)
+        ).fetchone()
+        if pair:
+            return int(pair["user_b"]), None
+
+        other = conn.execute(
+            "SELECT user_id, user_name FROM match_queue WHERE user_id != ? ORDER BY joined_at ASC LIMIT 1",
+            (user_id,),
+        ).fetchone()
+        if other:
+            other_id = int(other["user_id"])
+            other_name = str(other["user_name"])
+            conn.execute("DELETE FROM match_queue WHERE user_id IN (?, ?)", (user_id, other_id))
+            now = datetime.now().isoformat()
+            conn.execute(
+                "INSERT OR REPLACE INTO match_pairs (user_a, user_b, created_at) VALUES (?, ?, ?)",
+                (user_id, other_id, now),
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO match_pairs (user_a, user_b, created_at) VALUES (?, ?, ?)",
+                (other_id, user_id, now),
+            )
+            return other_id, other_name
+
+        conn.execute(
+            "INSERT OR REPLACE INTO match_queue (user_id, user_name, joined_at) VALUES (?, ?, ?)",
+            (user_id, user_name, datetime.now().isoformat()),
+        )
+    return None, None
+
+
+def get_partner(user_id: int) -> int | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT user_b FROM match_pairs WHERE user_a = ?", (user_id,)
+        ).fetchone()
+    return int(row["user_b"]) if row else None
+
+
+def leave_match(user_id: int) -> int | None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM match_queue WHERE user_id = ?", (user_id,))
+        row = conn.execute(
+            "SELECT user_b FROM match_pairs WHERE user_a = ?", (user_id,)
+        ).fetchone()
+        partner = int(row["user_b"]) if row else None
+        if partner is not None:
+            conn.execute(
+                "DELETE FROM match_pairs WHERE user_a IN (?, ?)", (user_id, partner)
+            )
+    return partner
+
+
+def create_duel(chat_id: int, p1_id: int, p1_name: str, task_text: str) -> int:
+    with _connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO duels (chat_id, player1_id, player1_name, task_text, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (chat_id, p1_id, p1_name, task_text, datetime.now().isoformat()),
+        )
+        return int(cur.lastrowid)
+
+
+def join_duel(duel_id: int, p2_id: int, p2_name: str) -> sqlite3.Row | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM duels WHERE id = ?", (duel_id,)).fetchone()
+        if not row or row["player2_id"] is not None or int(row["player1_id"]) == p2_id:
+            return None
+        conn.execute(
+            "UPDATE duels SET player2_id = ?, player2_name = ? WHERE id = ?",
+            (p2_id, p2_name, duel_id),
+        )
+        return conn.execute("SELECT * FROM duels WHERE id = ?", (duel_id,)).fetchone()
+
+
+def vote_duel(duel_id: int, voter_id: int, slot: int) -> sqlite3.Row | None:
+    with _connect() as conn:
+        if conn.execute(
+            "SELECT 1 FROM duel_votes WHERE duel_id = ? AND voter_id = ?",
+            (duel_id, voter_id),
+        ).fetchone():
+            return None
+        duel = conn.execute("SELECT * FROM duels WHERE id = ?", (duel_id,)).fetchone()
+        if not duel or duel["player2_id"] is None:
+            return None
+        conn.execute(
+            "INSERT INTO duel_votes (duel_id, voter_id) VALUES (?, ?)",
+            (duel_id, voter_id),
+        )
+        col = "votes1" if slot == 1 else "votes2"
+        winner_id = int(duel["player1_id"] if slot == 1 else duel["player2_id"])
+        conn.execute(f"UPDATE duels SET {col} = {col} + 1 WHERE id = ?", (duel_id,))
+        conn.execute("UPDATE users SET score = score + 3 WHERE user_id = ?", (winner_id,))
+        return conn.execute("SELECT * FROM duels WHERE id = ?", (duel_id,)).fetchone()
+
+
+def is_adult_confirmed(user_id: int) -> bool:
+    if user_id in OWNER_VIP_IDS:
+        return True
+    with _connect() as conn:
+        row = conn.execute("SELECT adult_confirmed FROM users WHERE user_id = ?", (user_id,)).fetchone()
+    return bool(row and row["adult_confirmed"])
+
+
+def set_adult_confirmed(user_id: int, name: str) -> None:
+    ensure_user(user_id, name)
+    with _connect() as conn:
+        conn.execute("UPDATE users SET adult_confirmed = 1 WHERE user_id = ?", (user_id,))
+
+
+def get_user_profile(user_id: int, name: str):
+    ensure_user(user_id, name)
+    with _connect() as conn:
+        return conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+
+
+def start_chat_game(chat_id: int, target_score: int) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM chat_players WHERE chat_id = ?", (chat_id,))
+        conn.execute("DELETE FROM punishment_votes WHERE chat_id = ?", (chat_id,))
+        conn.execute(
+            """
+            INSERT INTO chat_games (chat_id, target_score, is_active, loser_id, loser_name, p1_votes, p2_votes, p3_votes, p4_votes)
+            VALUES (?, ?, 1, NULL, NULL, 0, 0, 0, 0)
+            ON CONFLICT(chat_id) DO UPDATE SET
+                target_score = excluded.target_score,
+                is_active = 1,
+                loser_id = NULL,
+                loser_name = NULL,
+                p1_votes = 0, p2_votes = 0, p3_votes = 0, p4_votes = 0
+            """,
+            (chat_id, target_score),
+        )
+
+
+def add_chat_score(chat_id: int, user_id: int, name: str, delta: int):
+    with _connect() as conn:
+        game = conn.execute("SELECT * FROM chat_games WHERE chat_id = ?", (chat_id,)).fetchone()
+        if not game:
+            conn.execute("INSERT INTO chat_games (chat_id, target_score, is_active) VALUES (?, 50, 1)", (chat_id,))
+            game = conn.execute("SELECT * FROM chat_games WHERE chat_id = ?", (chat_id,)).fetchone()
+        if not game["is_active"]:
+            return None
+        conn.execute(
+            """
+            INSERT INTO chat_players (chat_id, user_id, name, score) VALUES (?, ?, ?, MAX(0, ?))
+            ON CONFLICT(chat_id, user_id) DO UPDATE SET
+                name = excluded.name,
+                score = MAX(0, chat_players.score + ?)
+            """,
+            (chat_id, user_id, name, delta, delta),
+        )
+        players = conn.execute(
+            "SELECT * FROM chat_players WHERE chat_id = ? ORDER BY score DESC",
+            (chat_id,),
+        ).fetchall()
+        top = players[0] if players else None
+        if top and int(top["score"]) >= int(game["target_score"]):
+            loser = players[-1]
+            conn.execute(
+                "UPDATE chat_games SET is_active = 0, loser_id = ?, loser_name = ? WHERE chat_id = ?",
+                (loser["user_id"], loser["name"], chat_id),
+            )
+            return {"finished": True, "target": game["target_score"], "winner": top, "loser": loser, "players": players}
+        return {"finished": False, "target": game["target_score"], "players": players}
+
+
+def get_chat_leaderboard(chat_id: int):
+    with _connect() as conn:
+        game = conn.execute("SELECT target_score, is_active FROM chat_games WHERE chat_id = ?", (chat_id,)).fetchone()
+        players = conn.execute(
+            "SELECT * FROM chat_players WHERE chat_id = ? ORDER BY score DESC LIMIT 10",
+            (chat_id,),
+        ).fetchall()
+    return game, players
+
+
+def vote_punishment(chat_id: int, voter_id: int, option_idx: int):
+    with _connect() as conn:
+        if conn.execute(
+            "SELECT 1 FROM punishment_votes WHERE chat_id = ? AND voter_id = ?",
+            (chat_id, voter_id),
+        ).fetchone():
+            return None
+        col = f"p{option_idx}_votes"
+        conn.execute("INSERT INTO punishment_votes (chat_id, voter_id) VALUES (?, ?)", (chat_id, voter_id))
+        conn.execute(f"UPDATE chat_games SET {col} = {col} + 1 WHERE chat_id = ?", (chat_id,))
+        return conn.execute("SELECT * FROM chat_games WHERE chat_id = ?", (chat_id,)).fetchone()
+
+
+def add_public_task(owner_id: int, chat_id: int, kind: str, task_text: str) -> int:
+    with _connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO custom_tasks (owner_id, chat_id, kind, task_text, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)",
+            (owner_id, chat_id, kind, task_text, datetime.now().isoformat()),
+        )
+        return int(cur.lastrowid)
+
+
+def set_public_task_status(task_id: int, status: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE custom_tasks SET status = ? WHERE id = ?", (status, task_id))
+
+
+def get_approved_public_tasks(kind: str) -> list[str]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT task_text FROM custom_tasks WHERE status = 'approved' AND kind = ?",
+            (kind,),
+        ).fetchall()
+    return [r["task_text"] for r in rows]
+
+
+def get_local_custom_tasks(chat_id: int, kind: str) -> list[str]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT task_text FROM custom_tasks WHERE chat_id = ? AND status = 'local' AND kind = ?",
+            (chat_id, kind),
+        ).fetchall()
+    return [r["task_text"] for r in rows]
+
+
+def count_local_custom_tasks(chat_id: int) -> int:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS c FROM custom_tasks WHERE chat_id = ? AND status = 'local'",
+            (chat_id,),
+        ).fetchone()
+    return int(row["c"])
+
+
+def buy_streak_freeze(user_id: int, cost: int = 20) -> tuple[bool, int, int]:
+    with _connect() as conn:
+        row = conn.execute("SELECT score, streak_freezes FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        if not row or int(row["score"]) < cost:
+            return False, int(row["score"]) if row else 0, int(row["streak_freezes"]) if row else 0
+        new_score = int(row["score"]) - cost
+        new_freezes = int(row["streak_freezes"]) + 1
+        conn.execute("UPDATE users SET score = ?, streak_freezes = ? WHERE user_id = ?", (new_score, new_freezes, user_id))
+    return True, new_score, new_freezes
+
+
+def reset_user_settings(user_id: int) -> None:
+    """Сбрасывает настройки, категории, очки и согласие 18+, СОХРАНЯЯ VIP-подписку."""
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE users SET score = 0, completed = 0, penalties = 0, streak = 0, last_bonus_date = NULL, adult_confirmed = 0, lang = NULL, custom_title = NULL, game_mode = 'both' WHERE user_id = ?",
+            (user_id,),
+        )
+        conn.execute("DELETE FROM user_categories WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM active_tasks WHERE user_id = ?", (user_id,))
+        for cat in DEFAULT_CATEGORIES:
+            conn.execute("INSERT OR IGNORE INTO user_categories (user_id, category) VALUES (?, ?)", (user_id, cat))
+
+
+def get_admin_stats() -> dict:
+    with _connect() as conn:
+        total_users = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+        vip_users = conn.execute("SELECT COUNT(*) AS c FROM users WHERE vip_until IS NOT NULL").fetchone()["c"]
+        total_subs = conn.execute("SELECT COUNT(*) AS c FROM submissions").fetchone()["c"]
+        pending_tasks = conn.execute("SELECT COUNT(*) AS c FROM custom_tasks WHERE status = 'pending'").fetchone()["c"]
+        approved_tasks = conn.execute("SELECT COUNT(*) AS c FROM custom_tasks WHERE status = 'approved'").fetchone()["c"]
+        active_chats = conn.execute("SELECT COUNT(*) AS c FROM chat_games WHERE is_active = 1").fetchone()["c"]
+    return {
+        "total_users": total_users,
+        "vip_users": vip_users + len(OWNER_VIP_IDS),
+        "total_subs": total_subs,
+        "pending_tasks": pending_tasks,
+        "approved_tasks": approved_tasks,
+        "active_chats": active_chats,
+    }
+
+
+def request_contact_exchange(from_id: int, to_id: int) -> bool:
+    """Возвращает True, если оба игрока согласились на обмен контактами."""
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO contact_requests (from_id, to_id) VALUES (?, ?)", (from_id, to_id))
+        mutual = conn.execute(
+            "SELECT 1 FROM contact_requests WHERE from_id = ? AND to_id = ?",
+            (to_id, from_id),
+        ).fetchone()
+    return bool(mutual)
+
+
+def get_user_lang(user_id: int) -> str | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT lang FROM users WHERE user_id = ?", (user_id,)).fetchone()
+    return row["lang"] if row and row["lang"] else None
+
+
+def set_user_lang(user_id: int, name: str, lang: str) -> None:
+    ensure_user(user_id, name)
+    with _connect() as conn:
+        conn.execute("UPDATE users SET lang = ? WHERE user_id = ?", (lang, user_id))
+
+
+def set_game_mode(user_id: int, mode: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE users SET game_mode = ? WHERE user_id = ?", (mode, user_id))
+
+
+def buy_shop_item(user_id: int, name: str, item_key: str, cost: int) -> tuple[bool, int, str]:
+    ensure_user(user_id, name)
+    with _connect() as conn:
+        row = conn.execute("SELECT score, penalties, streak_freezes FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        score = int(row["score"])
+        if score < cost:
+            return False, score, ""
+        new_score = score - cost
+        if item_key == "vip_day":
+            conn.execute("UPDATE users SET score = ? WHERE user_id = ?", (new_score, user_id))
+            conn.commit()
+            grant_vip(user_id, name, 1)
+            return True, new_score, "vip_day"
+        elif item_key == "freeze":
+            conn.execute("UPDATE users SET score = ?, streak_freezes = streak_freezes + 1 WHERE user_id = ?", (new_score, user_id))
+        elif item_key == "unpenalty":
+            conn.execute("UPDATE users SET score = ?, penalties = MAX(0, penalties - 1) WHERE user_id = ?", (new_score, user_id))
+        elif item_key == "title_spark":
+            conn.execute("UPDATE users SET score = ?, custom_title = '🔥 Огонёк' WHERE user_id = ?", (new_score, user_id))
+        elif item_key == "title_legend":
+            conn.execute("UPDATE users SET score = ?, custom_title = '👑 Легенда' WHERE user_id = ?", (new_score, user_id))
+    return True, new_score, item_key
