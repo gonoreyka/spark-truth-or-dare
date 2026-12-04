@@ -820,6 +820,9 @@ def get_admin_stats() -> dict:
         pending_tasks = conn.execute("SELECT COUNT(*) AS c FROM custom_tasks WHERE status = 'pending'").fetchone()["c"]
         approved_tasks = conn.execute("SELECT COUNT(*) AS c FROM custom_tasks WHERE status = 'approved'").fetchone()["c"]
         active_chats = conn.execute("SELECT COUNT(*) AS c FROM chat_games WHERE is_active = 1").fetchone()["c"]
+        active_lobbies = conn.execute("SELECT COUNT(*) AS c FROM anon_lobbies WHERE status IN ('waiting', 'active')").fetchone()["c"]
+        active_pairs = conn.execute("SELECT COUNT(*) AS c FROM match_pairs").fetchone()["c"] // 2
+        ad_views = conn.execute("SELECT COALESCE(SUM(views), 0) AS c FROM ad_slots").fetchone()["c"]
     return {
         "total_users": len(users),
         "vip_users": len(vip_ids),
@@ -827,6 +830,40 @@ def get_admin_stats() -> dict:
         "pending_tasks": pending_tasks,
         "approved_tasks": approved_tasks,
         "active_chats": active_chats,
+        "active_lobbies": active_lobbies,
+        "active_pairs": active_pairs,
+        "ad_views": ad_views,
+    }
+
+
+def cleanup_stale_sessions(waiting_hours: int = 2, active_hours: int = 12, queue_minutes: int = 30) -> dict:
+    """Очищает зависшие лобби, очереди поиска и старые дуэли."""
+    now = datetime.now()
+    wait_cutoff = (now - timedelta(hours=waiting_hours)).isoformat()
+    act_cutoff = (now - timedelta(hours=active_hours)).isoformat()
+    q_cutoff = (now - timedelta(minutes=queue_minutes)).isoformat()
+    with _connect() as conn:
+        stale_lobbies = [
+            int(r["id"])
+            for r in conn.execute(
+                """
+                SELECT id FROM anon_lobbies
+                WHERE (status = 'waiting' AND created_at < ?)
+                   OR (status = 'active' AND created_at < ?)
+                """,
+                (wait_cutoff, act_cutoff),
+            ).fetchall()
+        ]
+        if stale_lobbies:
+            marks = ",".join("?" for _ in stale_lobbies)
+            conn.execute(f"DELETE FROM anon_lobby_members WHERE lobby_id IN ({marks})", stale_lobbies)
+            conn.execute(f"UPDATE anon_lobbies SET status = 'closed' WHERE id IN ({marks})", stale_lobbies)
+        q_res = conn.execute("DELETE FROM match_queue WHERE joined_at < ?", (q_cutoff,))
+        d_res = conn.execute("DELETE FROM duels WHERE player2_id IS NULL AND created_at < ?", (wait_cutoff,))
+    return {
+        "closed_lobbies": len(stale_lobbies),
+        "cleared_queue": q_res.rowcount,
+        "cleared_duels": d_res.rowcount,
     }
 
 

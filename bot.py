@@ -587,9 +587,11 @@ async def cmd_stats(message: Message) -> None:
         f"📊 <b>Статистика (только создатель)</b>\n\n"
         f"👥 Пользователей: <b>{s['total_users']}</b>\n"
         f"👑 VIP-игроков: <b>{s['vip_users']}</b>\n"
-        f"🎮 Активных партий: <b>{s['active_chats']}</b>\n"
-        f"📸 Отчётов: <b>{s['total_subs']}</b>\n"
-        f"📝 На модерации: <b>{s['pending_tasks']}</b> (одобрено: {s['approved_tasks']})\n⭐ Получено Stars ботом: <b>{db.get_stars_total()} ⭐</b>",
+        f"🎮 Активных партий в чатах: <b>{s['active_chats']}</b>\n"
+        f"🎭 Анонимных групп: <b>{s['active_lobbies']}</b> | 🔎 Пар 1v1: <b>{s['active_pairs']}</b>\n"
+        f"📸 Отчётов: <b>{s['total_subs']}</b> | 📢 Показов рекламы: <b>{s['ad_views']}</b>\n"
+        f"📝 На модерации: <b>{s['pending_tasks']}</b> (одобрено: {s['approved_tasks']})\n"
+        f"⭐ Получено Stars ботом: <b>{db.get_stars_total()} ⭐</b>",
         parse_mode="HTML",
     )
 
@@ -1236,9 +1238,11 @@ async def cb_admin_stats(callback: CallbackQuery) -> None:
         f"📊 <b>Статистика (только создатель)</b>\n\n"
         f"👥 Пользователей: <b>{s['total_users']}</b>\n"
         f"👑 VIP-игроков: <b>{s['vip_users']}</b>\n"
-        f"🎮 Активных партий: <b>{s['active_chats']}</b>\n"
-        f"📸 Отчётов: <b>{s['total_subs']}</b>\n"
-        f"📝 На модерации: <b>{s['pending_tasks']}</b> (одобрено: {s['approved_tasks']})\n⭐ Получено Stars ботом: <b>{db.get_stars_total()} ⭐</b>",
+        f"🎮 Активных партий в чатах: <b>{s['active_chats']}</b>\n"
+        f"🎭 Анонимных групп: <b>{s['active_lobbies']}</b> | 🔎 Пар 1v1: <b>{s['active_pairs']}</b>\n"
+        f"📸 Отчётов: <b>{s['total_subs']}</b> | 📢 Показов рекламы: <b>{s['ad_views']}</b>\n"
+        f"📝 На модерации: <b>{s['pending_tasks']}</b> (одобрено: {s['approved_tasks']})\n"
+        f"⭐ Получено Stars ботом: <b>{db.get_stars_total()} ⭐</b>",
         parse_mode="HTML",
         reply_markup=main_inline_keyboard(False, lang_of(callback.from_user.id)),
     )
@@ -2333,6 +2337,17 @@ async def configure_bot_profile(bot: Bot) -> None:
             logging.warning(f"Profile config skip: {e}")
 
 
+async def cleanup_stale_sessions_loop() -> None:
+    while True:
+        try:
+            res = db.cleanup_stale_sessions()
+            if any(res.values()):
+                logging.info(f"Stale cleanup: {res}")
+        except Exception as e:
+            logging.warning(f"Stale cleanup error: {e}")
+        await asyncio.sleep(900)
+
+
 async def main() -> None:
     if not BOT_TOKEN:
         raise RuntimeError("Укажите BOT_TOKEN в файле .env")
@@ -2341,7 +2356,34 @@ async def main() -> None:
     await configure_bot_profile(bot)
     dp = Dispatcher(storage=MemoryStorage())
     dp.include_router(router)
-    await dp.start_polling(bot)
+    cleanup_task = asyncio.create_task(cleanup_stale_sessions_loop())
+
+    webhook_base = os.getenv("WEBHOOK_URL", "").strip()
+    if not webhook_base and os.getenv("RAILWAY_PUBLIC_DOMAIN"):
+        webhook_base = f"https://{os.getenv('RAILWAY_PUBLIC_DOMAIN').strip()}"
+
+    try:
+        if webhook_base:
+            from aiohttp import web
+            from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
+
+            webhook_path = "/webhook"
+            await bot.set_webhook(f"{webhook_base.rstrip('/')}{webhook_path}")
+            app = web.Application()
+            SimpleRequestHandler(dispatcher=dp, bot=bot).register(app, path=webhook_path)
+            setup_application(app, dp, bot=bot)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            port = int(os.getenv("PORT", "8080"))
+            site = web.TCPSite(runner, "0.0.0.0", port)
+            await site.start()
+            logging.info(f"Webhook server started on 0.0.0.0:{port}{webhook_path}")
+            await asyncio.Event().wait()
+        else:
+            await bot.delete_webhook(drop_pending_updates=False)
+            await dp.start_polling(bot)
+    finally:
+        cleanup_task.cancel()
 
 
 if __name__ == "__main__":
