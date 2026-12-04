@@ -97,25 +97,39 @@
     .hero {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       padding: 12px 14px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       margin-bottom: 16px;
       cursor: pointer;
+      position: relative;
+      overflow: hidden;
     }
-    .spark-svg {
-      width: 44px;
-      height: 44px;
+    .mascot-frame {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
       flex-shrink: 0;
+      position: relative;
+      padding: 2px;
+      background: linear-gradient(135deg, var(--truth), var(--dare));
+      box-shadow: -4px 0 16px rgba(56, 189, 248, 0.28), 4px 0 16px rgba(251, 113, 133, 0.28);
       animation: floatSpark 3.2s ease-in-out infinite;
     }
-    .spark-svg.hop { animation: hopSpark 0.45s ease; }
+    .mascot-frame.hop { animation: hopSpark 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+    .mascot-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 14px;
+      display: block;
+    }
     @keyframes floatSpark { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-    @keyframes hopSpark { 0% { transform: scale(1); } 45% { transform: scale(1.18) rotate(-6deg); } 100% { transform: scale(1); } }
+    @keyframes hopSpark { 0% { transform: scale(1) rotate(0deg); } 45% { transform: scale(1.14) rotate(-5deg); } 100% { transform: scale(1) rotate(0deg); } }
     .hero-text { font-size: 13px; color: var(--muted); line-height: 1.35; }
-    .hero-text b { color: var(--text); display: block; font-size: 13.5px; margin-bottom: 2px; }
+    .hero-text b { color: var(--text); display: block; font-size: 14px; margin-bottom: 2px; }
 
     /* Category Pills (all 10 categories) */
     .section-lbl {
@@ -275,7 +289,10 @@
 </head>
 <body>
   <div class="splash" id="splash">
-    <div class="loader-ring"></div>
+    <div style="position:relative; display:grid; place-items:center;">
+      <div class="loader-ring" style="width:84px; height:84px;"></div>
+      <img src="/spark-mascot.jpg" alt="Spark" style="position:absolute; width:64px; height:64px; border-radius:50%; object-fit:cover;" />
+    </div>
     <div style="font-size:14px; font-weight:600; color:var(--muted); letter-spacing:0.4px;">Spark: Truth or Dare</div>
   </div>
 
@@ -290,21 +307,10 @@
     <div class="coins-pill" id="coinsPill">🪙 <span id="coinsVal">0</span></div>
   </div>
 
-  <div class="hero" onclick="pokeSpark('✨ Спарк готов! Выбирай карту.')">
-    <svg id="sparkSvg" class="spark-svg" viewBox="0 0 120 120">
-      <defs>
-        <linearGradient id="gFlame" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#fde047"/>
-          <stop offset="55%" stop-color="#ff6b2b"/>
-          <stop offset="100%" stop-color="#e11d48"/>
-        </linearGradient>
-      </defs>
-      <path d="M60 10 C76 32, 95 44, 91 72 C87 94, 74 108, 60 108 C46 108, 33 94, 29 72 C25 44, 44 32, 60 10 Z" fill="url(#gFlame)"/>
-      <path d="M60 40 C69 53, 77 61, 75 76 C73 88, 66 95, 60 95 C54 95, 47 88, 45 76 C43 61, 51 53, 60 40 Z" fill="#fef08a" opacity="0.88"/>
-      <circle cx="49" cy="68" r="4" fill="#0b0b10"/>
-      <circle cx="71" cy="68" r="4" fill="#0b0b10"/>
-      <path d="M52 80 Q60 87 68 80" stroke="#0b0b10" stroke-width="3.2" stroke-linecap="round" fill="none"/>
-    </svg>
+  <div class="hero" onclick="pokeSpark('⚡ Спарк заряжен! Выбирай карту.')">
+    <div id="sparkSvg" class="mascot-frame">
+      <img src="/spark-mascot.jpg" alt="Spark Mascot" class="mascot-img" />
+    </div>
     <div class="hero-text">
       <b>Spark: Truth or Dare</b>
       <span id="moodText">Выбери категорию и открой задание</span>
@@ -350,7 +356,7 @@
     <div class="task-card" style="text-align:center;">
       <div class="wheel-wrap">
         <div class="pointer"></div>
-        <div class="wheel" id="wheelEl"><div class="wheel-core">🔥</div></div>
+        <div class="wheel" id="wheelEl"><div class="wheel-core"><img src="/spark-mascot.jpg" alt="Spark" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" /></div></div>
       </div>
       <div style="font-size:13px; color:var(--muted); margin:6px 0 12px;" id="wheelHint">Крути колесо для случайного выбора</div>
       <button class="btn btn-accent" onclick="spinRoulette()">🎡 Крутить рулетку</button>

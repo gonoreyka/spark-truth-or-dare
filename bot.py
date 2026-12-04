@@ -2491,11 +2491,17 @@ async def main() -> None:
     from pathlib import Path
 
     webapp_file = Path(__file__).resolve().parent / "webapp" / "index.html"
+    mascot_file = Path(__file__).resolve().parent / "webapp" / "spark-mascot.jpg"
 
     async def handle_index(request: web.Request) -> web.Response:
         if webapp_file.exists():
             return web.FileResponse(webapp_file)
         return web.Response(text="Spark Mini App")
+
+    async def handle_mascot(request: web.Request) -> web.Response:
+        if mascot_file.exists():
+            return web.FileResponse(mascot_file)
+        return web.Response(status=404)
 
     async def handle_api_task(request: web.Request) -> web.Response:
         cat = request.query.get("cat", "classic")
@@ -2558,6 +2564,7 @@ async def main() -> None:
 
     app = web.Application()
     app.router.add_get("/", handle_index)
+    app.router.add_get("/spark-mascot.jpg", handle_mascot)
     app.router.add_get("/api/task", handle_api_task)
     app.router.add_get("/api/profile", handle_api_profile)
     app.router.add_post("/api/complete", handle_api_complete)
