@@ -158,6 +158,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE users ADD COLUMN game_mode TEXT NOT NULL DEFAULT 'both'")
         if "custom_title" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN custom_title TEXT")
+        if "reports_count" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN reports_count INTEGER NOT NULL DEFAULT 0")
         if "banned" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0")
         if "last_bonus_date" not in cols:
@@ -804,3 +806,16 @@ def buy_shop_item(user_id: int, name: str, item_key: str, cost: int) -> tuple[bo
         elif item_key == "title_legend":
             conn.execute("UPDATE users SET score = ?, custom_title = '👑 Легенда' WHERE user_id = ?", (new_score, user_id))
     return True, new_score, item_key
+
+
+def increment_reports_and_autoban(user_id: int, threshold: int = 3) -> tuple[int, bool]:
+    if user_id in OWNER_VIP_IDS:
+        return 0, False
+    with _connect() as conn:
+        conn.execute("UPDATE users SET reports_count = reports_count + 1 WHERE user_id = ?", (user_id,))
+        row = conn.execute("SELECT reports_count FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        cnt = int(row["reports_count"]) if row else 1
+        autoban = cnt >= threshold
+        if autoban:
+            conn.execute("UPDATE users SET banned = 1 WHERE user_id = ?", (user_id,))
+    return cnt, autoban

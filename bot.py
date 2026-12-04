@@ -1376,6 +1376,19 @@ async def on_media(message: Message, bot: Bot) -> None:
 
     active = db.pop_active_task(message.from_user.id, message.chat.id)
     if not active:
+        if MOD_CHAT_ID and message.chat.id != int(MOD_CHAT_ID):
+            try:
+                mod_kb = InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="🚫 Бан", callback_data=f"modban:{message.from_user.id}:1"),
+                    InlineKeyboardButton(text="✅ Ок", callback_data=f"modban:{message.from_user.id}:0"),
+                ]])
+                await message.copy_to(
+                    int(MOD_CHAT_ID),
+                    caption=f"📥 Медиа в боте\nОт: {message.from_user.full_name} (ID: {message.from_user.id})",
+                    reply_markup=mod_kb,
+                )
+            except Exception as e:
+                logging.warning(f"Mod copy error: {e}")
         return
 
     media_type, file_id = (
@@ -1440,8 +1453,10 @@ async def cb_report(callback: CallbackQuery, bot: Bot) -> None:
     sub = db.mark_reported(sub_id)
     target = int(MOD_CHAT_ID) if MOD_CHAT_ID else db.CREATOR_ID
     if sub:
+        cnt, autoban = db.increment_reports_and_autoban(int(sub['user_id']), threshold=3)
+        note = " 🚫 АВТОБЛОК (3+ жалобы)!" if autoban else f" (жалоб: {cnt}/3)"
         try:
-            await bot.send_message(target, f"🚨 Жалоба на отчёт #{sub_id} от {sub['user_name']} ({sub['user_id']})")
+            await bot.send_message(target, f"🚨 Жалоба на отчёт #{sub_id} от {sub['user_name']} ({sub['user_id']}){note}")
         except Exception:
             pass
     await callback.answer("Отправлено на модерацию.", show_alert=True)
@@ -1499,22 +1514,27 @@ async def on_payment_success(message: Message) -> None:
 
 
 async def configure_bot_profile(bot: Bot) -> None:
-    await bot.set_my_name("Spark: Truth or Dare | Правда или действие 18+")
-    await bot.set_my_short_description(
-        "✨ Spark: Truth or Dare | Правда или действие 18+ — игра для компаний, чатов и знакомств!"
-    )
-    await bot.set_my_description(
-        "Spark: Truth or Dare — Правда или действие для компаний, групповых чатов и анонимного поиска пары (18+).\n\n"
-        "• 10 категорий (Классика, Вечеринка, Романтика, Философия, Ржака, Голосовые/Кружочки, Экстрим, Хардкор, Интим 18+)\n"
-        "• Выбор языка RU/EN, режим 2 игрока или компания 3+, магазин Искр ✨\n"
-        "• Партии на очки, дуэли, премодерация заданий и анонимный чат с реакциями"
-    )
-    await bot.set_my_commands(
-        [
-            BotCommand(command="start", description="Меню и кнопки / Menu"),
-            BotCommand(command="play", description="Начать игру в чате / Play"),
-        ]
-    )
+    for coro in (
+        bot.set_my_short_description(
+            "✨ Spark: Truth or Dare | Правда или действие 18+ — игра для компаний, чатов и знакомств!"
+        ),
+        bot.set_my_description(
+            "Spark: Truth or Dare — Правда или действие для компаний, групповых чатов и анонимного поиска пары (18+).\n\n"
+            "• 10 категорий (Классика, Вечеринка, Романтика, Философия, Ржака, Голосовые/Кружочки, Экстрим, Хардкор, Интим 18+)\n"
+            "• Выбор языка RU/EN, режим 2 игрока или компания 3+, Spark Store ✨\n"
+            "• Партии на Искры, дуэли, премодерация заданий и анонимный чат с реакциями"
+        ),
+        bot.set_my_commands(
+            [
+                BotCommand(command="start", description="Меню и кнопки / Menu"),
+                BotCommand(command="play", description="Начать игру в чате / Play"),
+            ]
+        ),
+    ):
+        try:
+            await coro
+        except Exception as e:
+            logging.warning(f"Profile config skip: {e}")
 
 
 async def main() -> None:
