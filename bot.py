@@ -1446,12 +1446,16 @@ async def cb_offline_task(callback: CallbackQuery) -> None:
             if key in CATEGORIES:
                 cat = CATEGORIES[key]
                 if not cat["vip"] or vip_active:
+                    ct = EN_CAT_TITLES.get(key, cat["title"]) if lang == "en" else cat["title"]
                     for item in cat[kind]:
                         if item["mode"] in ("both", user_mode):
-                            pool.append(item["text"])
+                            pool.append((f"{cat['emoji']} {ct}", item["text"]))
         if not pool:
-            pool = [i["text"] for i in CATEGORIES["classic"][kind]]
-        task_body = f"📋 <b>Задание:</b>\n{escape(random.choice(pool))}"
+            ct = "Classic" if lang == "en" else "Классика"
+            pool = [(f"🎲 {ct}", i["text"]) for i in CATEGORIES["classic"][kind]]
+        cat_lbl, chosen_txt = random.choice(pool)
+        lbl_hdr = "Task" if lang == "en" else "Задание"
+        task_body = f"📂 <i>{cat_lbl}</i>\n📋 <b>{lbl_hdr}:</b>\n{escape(chosen_txt)}"
 
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
