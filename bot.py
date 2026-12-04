@@ -168,21 +168,18 @@ def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyb
     if lang == "en":
         return InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="📱 Offline Game (In Person)", callback_data="offline:start")],
-            [InlineKeyboardButton(text="🌐 Online Match (1v1)", callback_data="match:join")],
+            [InlineKeyboardButton(text="🌐 Online Mode", callback_data="menu:online")],
             [InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"), InlineKeyboardButton(text="🎁 Daily Bonus", callback_data="menu:bonus")],
-            [InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop"), InlineKeyboardButton(text="👤 Profile", callback_data="menu:profile")],
-            [InlineKeyboardButton(text="💬 Players Chat", url=GROUP_INVITE_URL), InlineKeyboardButton(text="📢 News", url=NEWS_CHANNEL_URL)],
         ])
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📱 Оффлайн-игра (вживую)", callback_data="offline:start")],
-        [InlineKeyboardButton(text="🌐 Онлайн-игра (Найти пару)", callback_data="match:join")],
+        [InlineKeyboardButton(text="🌐 Онлайн-режим", callback_data="menu:online")],
         [InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"), InlineKeyboardButton(text="🎁 Бонус дня", callback_data="menu:bonus")],
-        [InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop"), InlineKeyboardButton(text="👤 Профиль", callback_data="menu:profile")],
-        [InlineKeyboardButton(text="💬 Чат игроков", url=GROUP_INVITE_URL), InlineKeyboardButton(text="📢 Новости", url=NEWS_CHANNEL_URL)],
     ])
 
 
-def categories_keyboard(user_id: int, chat_id: int, lang: str = "ru") -> InlineKeyboardMarkup:
+def categories_keyboard(user_id: int, chat_id: int, lang: str = "ru", offline: bool = False) -> InlineKeyboardMarkup:
+    prefix = "offcat:" if offline else "cat:"
     selected = db.get_selected_categories(user_id)
     vip_active = db.is_vip(user_id)
     rows = []
@@ -191,29 +188,19 @@ def categories_keyboard(user_id: int, chat_id: int, lang: str = "ru") -> InlineK
         mark = "🔒" if locked else ("✅" if key in selected else "⬜")
         vip_tag = " [VIP]" if cat["vip"] else ""
         title = EN_CAT_TITLES.get(key, cat["title"]) if lang == "en" else cat["title"]
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=f"{mark} {cat['emoji']} {title}{vip_tag}",
-                    callback_data=f"cat:{key}",
-                )
-            ]
-        )
+        rows.append([InlineKeyboardButton(text=f"{mark} {cat['emoji']} {title}{vip_tag}", callback_data=f"{prefix}{key}")])
     pub_mark = "🔒" if not vip_active else ("✅" if "public" in selected else "⬜")
     pub_title = "From Players [VIP]" if lang == "en" else "От игроков [VIP]"
-    rows.append([InlineKeyboardButton(text=f"{pub_mark} 👥 {pub_title}", callback_data="cat:public")])
+    rows.append([InlineKeyboardButton(text=f"{pub_mark} 👥 {pub_title}", callback_data=f"{prefix}public")])
     custom_cnt = db.count_local_custom_tasks(chat_id)
     custom_mark = "✅" if "custom" in selected else "⬜"
     c_title = f"Custom ({custom_cnt})" if lang == "en" else f"Свои задания ({custom_cnt})"
-    rows.append([InlineKeyboardButton(text=f"{custom_mark} 📝 {c_title}", callback_data="cat:custom")])
-    rows.append(
-        [
-            InlineKeyboardButton(text="🎯 Truth" if lang == "en" else "🎯 Правда", callback_data="pick:truth"),
-            InlineKeyboardButton(text="🔥 Dare" if lang == "en" else "🔥 Действие", callback_data="pick:dare"),
-        ]
-    )
-    rows.append([InlineKeyboardButton(text="➕ Add Custom Task" if lang == "en" else "➕ Добавить своё задание", callback_data="menu:add_custom")])
-    rows.append([InlineKeyboardButton(text="⬅️ Menu" if lang == "en" else "⬅️ Главное меню", callback_data="menu:home")])
+    rows.append([InlineKeyboardButton(text=f"{custom_mark} 📝 {c_title}", callback_data=f"{prefix}custom")])
+    if offline:
+        rows.append([InlineKeyboardButton(text="⬅️ Back to Offline Round" if lang == "en" else "⬅️ Вернуться в оффлайн-игру", callback_data="offline:back")])
+    else:
+        rows.append([InlineKeyboardButton(text="➕ Add Custom Task" if lang == "en" else "➕ Добавить своё задание", callback_data="menu:add_custom")])
+        rows.append([InlineKeyboardButton(text="⬅️ Menu" if lang == "en" else "⬅️ Главное меню", callback_data="menu:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -268,8 +255,8 @@ def shop_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
         rows = [
             [InlineKeyboardButton(text="👑 VIP 1 Day — 2500 🪙", callback_data="shop:vip_day:2500")],
             [InlineKeyboardButton(text="🧊 Streak Freeze — 250 🪙", callback_data="shop:freeze:250")],
-            [InlineKeyboardButton(text="⚡ Remove 1 Penalty — 1500 🪙", callback_data="shop:unpenalty:150")],
-            [InlineKeyboardButton(text="🔥 Title «Spark» — 1500 🪙", callback_data="shop:title_spark:500")],
+            [InlineKeyboardButton(text="⚡ Remove 1 Penalty — 150 🪙", callback_data="shop:unpenalty:150")],
+            [InlineKeyboardButton(text="🔥 Title «Spark» — 500 🪙", callback_data="shop:title_spark:500")],
             [InlineKeyboardButton(text="👑 Title «Legend» — 1500 🪙", callback_data="shop:title_legend:1500")],
             [InlineKeyboardButton(text="⬅️ Menu", callback_data="menu:home")],
         ]
@@ -277,8 +264,8 @@ def shop_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
         rows = [
             [InlineKeyboardButton(text="👑 VIP на 1 день — 2500 🪙", callback_data="shop:vip_day:2500")],
             [InlineKeyboardButton(text="🧊 Заморозка серии — 250 🪙", callback_data="shop:freeze:250")],
-            [InlineKeyboardButton(text="⚡ Снять 1 штраф — 1500 🪙", callback_data="shop:unpenalty:150")],
-            [InlineKeyboardButton(text="🔥 Титул «Огонёк» — 1500 🪙", callback_data="shop:title_spark:500")],
+            [InlineKeyboardButton(text="⚡ Снять 1 штраф — 150 🪙", callback_data="shop:unpenalty:150")],
+            [InlineKeyboardButton(text="🔥 Титул «Огонёк» — 500 🪙", callback_data="shop:title_spark:500")],
             [InlineKeyboardButton(text="👑 Титул «Легенда» — 1500 🪙", callback_data="shop:title_legend:1500")],
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="menu:home")],
         ]
@@ -413,7 +400,6 @@ async def send_home(message: Message, user_id: int, name: str) -> None:
         )
     if not is_group:
         await message.answer(text, parse_mode="HTML", reply_markup=reply_menu(lang))
-        await message.answer("👇" if lang == "en" else "Быстрое меню:", reply_markup=main_inline_keyboard(False, lang))
     else:
         await message.answer(text, parse_mode="HTML", reply_markup=main_inline_keyboard(True, lang))
 
@@ -695,7 +681,7 @@ async def btn_bonus(message: Message) -> None:
         await message.answer(txt, parse_mode="HTML")
 
 
-@router.message(F.text.in_({"🛒 Spark Store", "🛒 Spark Store"}))
+@router.message(F.text == "🛒 Spark Store")
 async def btn_shop(message: Message) -> None:
     lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name)
     if not lang:
@@ -1090,7 +1076,7 @@ async def cb_shop(callback: CallbackQuery) -> None:
     row = db.get_user_profile(callback.from_user.id, callback.from_user.full_name)
     await safe_delete(callback.message)
     await callback.message.answer(
-        f"🛒 <b>{'Spark Store' if lang == 'en' else 'Spark Store'}</b> ({row['score']} 🪙 SCoins):",
+        f"🛒 <b>Spark Store</b> ({row['score']} 🪙 SCoins):",
         parse_mode="HTML",
         reply_markup=shop_keyboard(lang),
     )
@@ -1501,8 +1487,7 @@ async def cb_offline_result(callback: CallbackQuery) -> None:
 @router.callback_query(F.data == "offline:cats")
 async def cb_offline_cats(callback: CallbackQuery) -> None:
     lang = lang_of(callback.from_user.id)
-    kb = categories_keyboard(callback.from_user.id, callback.message.chat.id, lang)
-    kb.inline_keyboard.append([InlineKeyboardButton(text="⬅️ Back to Offline Round" if lang == "en" else "⬅️ Вернуться в оффлайн-игру", callback_data="offline:back")])
+    kb = categories_keyboard(callback.from_user.id, callback.message.chat.id, lang, offline=True)
     await callback.message.edit_text(
         "📂 <b>Выберите категории для оффлайн-игры:</b>" if lang != "en" else "📂 <b>Choose categories for offline game:</b>",
         parse_mode="HTML",
@@ -1530,6 +1515,29 @@ async def cb_offline_stop(callback: CallbackQuery) -> None:
         await callback.message.answer("\n".join(lines), parse_mode="HTML", reply_markup=main_inline_keyboard(False, lang))
     else:
         await send_home(callback.message, callback.from_user.id, callback.from_user.full_name)
+    await callback.answer()
+
+
+
+@router.callback_query(F.data == "menu:online")
+async def cb_online_menu(callback: CallbackQuery) -> None:
+    lang = lang_of(callback.from_user.id)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="🔎 Find Match (1v1)" if lang == "en" else "🔎 Найти пару (1 на 1)", callback_data="match:join")],
+            [InlineKeyboardButton(text="👥 Player Count (2 / 3+)" if lang == "en" else "👥 Состав (2 / 3+)", callback_data="menu:mode")],
+            [
+                InlineKeyboardButton(text="💬 Players Chat" if lang == "en" else "💬 Чат игроков", url=GROUP_INVITE_URL),
+                InlineKeyboardButton(text="📢 News" if lang == "en" else "📢 Новости", url=NEWS_CHANNEL_URL),
+            ],
+            [InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "⬅️ Назад", callback_data="menu:home")],
+        ]
+    )
+    await callback.message.edit_text(
+        "🌐 <b>Online Mode</b>" if lang == "en" else "🌐 <b>Онлайн-режим</b>\nВыберите формат игры:",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
     await callback.answer()
 
 @router.callback_query(F.data == "menu:home")
@@ -1570,9 +1578,10 @@ async def cb_categories(callback: CallbackQuery) -> None:
     await callback.answer()
 
 
-@router.callback_query(F.data.startswith("cat:"))
+@router.callback_query(F.data.startswith("cat:") | F.data.startswith("offcat:"))
 async def cb_toggle_category(callback: CallbackQuery) -> None:
-    cat_key = callback.data.split(":", 1)[1]
+    prefix, cat_key = callback.data.split(":", 1)
+    is_offline = (prefix == "offcat")
     lang = lang_of(callback.from_user.id)
     if cat_key == "public":
         if not db.is_vip(callback.from_user.id):
@@ -1594,7 +1603,7 @@ async def cb_toggle_category(callback: CallbackQuery) -> None:
     db.ensure_user(callback.from_user.id, callback.from_user.full_name)
     db.toggle_category(callback.from_user.id, cat_key)
     await callback.message.edit_reply_markup(
-        reply_markup=categories_keyboard(callback.from_user.id, callback.message.chat.id, lang)
+        reply_markup=categories_keyboard(callback.from_user.id, callback.message.chat.id, lang, offline=is_offline)
     )
     await callback.answer("✅")
 
