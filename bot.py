@@ -120,14 +120,12 @@ def reply_menu(lang: str = "ru") -> ReplyKeyboardMarkup:
         kb = [
             [KeyboardButton(text="🎮 Start Game"), KeyboardButton(text="🌐 Find Match")],
             [KeyboardButton(text="🛒 Spark Store"), KeyboardButton(text="👤 Profile")],
-            [KeyboardButton(text="🔥 Mini App", web_app=WebAppInfo(url=get_webapp_url()))],
         ]
         ph = "Tap Start Game or Profile..."
     else:
         kb = [
             [KeyboardButton(text="🎮 Начать игру"), KeyboardButton(text="🌐 Найти пару")],
             [KeyboardButton(text="🛒 Spark Store"), KeyboardButton(text="👤 Профиль")],
-            [KeyboardButton(text="🔥 Mini App", web_app=WebAppInfo(url=get_webapp_url()))],
         ]
         ph = "Нажмите «Начать игру» или «Профиль»..."
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True, input_field_placeholder=ph)
