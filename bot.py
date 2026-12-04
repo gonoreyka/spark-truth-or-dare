@@ -485,7 +485,7 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
         rows.append(
             [
                 InlineKeyboardButton(text="📊 Статистика", callback_data="admin:stats"),
-                InlineKeyboardButton(text="👑 Вечный VIP", callback_data="admin:give_vip"),
+                InlineKeyboardButton(text="🎁 Подарить VIP", callback_data="admin:give_vip"),
                 InlineKeyboardButton(text="📢 Реклама", callback_data="admin:ads"),
             ]
         )
