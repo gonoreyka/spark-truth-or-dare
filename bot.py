@@ -87,6 +87,10 @@ class SupportForm(StatesGroup):
     entering_feedback = State()
 
 
+class AdminSponsorForm(StatesGroup):
+    entering_sponsor = State()
+
+
 def get_title(completed: int, is_vip: bool, custom_title: str | None, lang: str) -> str:
     if custom_title:
         return custom_title
@@ -511,10 +515,45 @@ async def apply_chat_score_update(message: Message, user_id: int, name: str, del
         )
 
 
+async def check_sponsor_subscriptions(bot: Bot, user_id: int) -> list:
+    if db.is_vip(user_id):
+        return []
+    missing = []
+    for ch in db.list_sponsor_channels(active_only=True):
+        ref = int(ch["chat_ref"]) if ch["chat_ref"].lstrip("-").isdigit() else ch["chat_ref"]
+        try:
+            member = await bot.get_chat_member(ref, user_id)
+            if member.status not in ("member", "administrator", "creator"):
+                missing.append(ch)
+        except Exception as e:
+            logging.warning(f"Sponsor check skip ({ch['chat_ref']}): {e}")
+    return missing
+
+
+async def send_sponsor_gate(target_message: Message, missing: list, lang: str) -> None:
+    rows = [
+        [InlineKeyboardButton(text=f"📢 {'Subscribe' if lang == 'en' else 'Нажмите подписаться'}: {ch['title']}", url=ch["url"])]
+        for ch in missing
+    ]
+    rows.append([InlineKeyboardButton(text="✅ I Subscribed / Continue" if lang == "en" else "✅ Я подписался / Продолжить", callback_data="subcheck:verify")])
+    rows.append([InlineKeyboardButton(text="⭐ Buy VIP (No Ads & No Subs)" if lang == "en" else "⭐ Купить VIP (без подписок)", callback_data="menu:vip")])
+    txt = (
+        "📢 <b>Sponsor Subscription Required</b>\n\nSubscribe to the channels below to continue playing for free, or unlock VIP 18+:"
+        if lang == "en"
+        else "📢 <b>Для продолжения бесплатной игры</b>\n\nНажмите «Подписаться» на каналы спонсоров ниже, затем «Я подписался», или оформите VIP 18+ без подписок и рекламы:"
+    )
+    await target_message.answer(txt, parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+
+
 async def issue_task(target_message: Message, user_id: int, name: str, kind: str) -> None:
     lang = await ensure_ready(target_message, user_id, name)
     if not lang:
         return
+    if target_message.chat.type == "private":
+        missing = await check_sponsor_subscriptions(target_message.bot, user_id)
+        if missing:
+            await send_sponsor_gate(target_message, missing, lang)
+            return
     row = db.get_user_profile(user_id, name)
     user_mode = "group" if target_message.chat.type in ("group", "supergroup") else (row["game_mode"] or "both")
     vip_active = db.is_vip(user_id)
@@ -1198,17 +1237,81 @@ async def cb_admin_ads(callback: CallbackQuery) -> None:
         await callback.answer("Только для создателя.", show_alert=True)
         return
     ads = db.list_ads()
-    lines = ["📢 <b>Рекламные/партнёрские слоты (показываются по очереди)</b>\n"]
+    sponsors = db.list_sponsor_channels()
+    lines = ["📢 <b>Реклама и обязательные подписки спонсоров</b>\n\n<b>1. Кнопки под заданиями:</b>"]
     rows = []
     for a in ads:
         st = "🟢" if a["is_active"] else "🔴"
         lines.append(f"{st} #{a['id']} {escape(a['text'])} (показов: {a['views']})")
-        rows.append([InlineKeyboardButton(text=f"{st} Вкл/Выкл #{a['id']}", callback_data=f"adtoggle:{a['id']}")])
-    rows.append([InlineKeyboardButton(text="➕ Добавить рекламу", callback_data="adadd:start")])
+        rows.append([InlineKeyboardButton(text=f"{st} Слот #{a['id']}", callback_data=f"adtoggle:{a['id']}")])
+    lines.append("\n<b>2. Каналы для обязательной подписки (для не-VIP):</b>")
+    for s in sponsors:
+        st = "🟢" if s["is_active"] else "🔴"
+        lines.append(f"{st} #{s['id']} {escape(s['title'])} ({escape(s['chat_ref'])})")
+        rows.append([InlineKeyboardButton(text=f"{st} Спонсор #{s['id']}", callback_data=f"sptoggle:{s['id']}")])
+    rows.append([
+        InlineKeyboardButton(text="➕ Добавить рекламу", callback_data="adadd:start"),
+        InlineKeyboardButton(text="➕ Добавить спонсора", callback_data="spadd:start"),
+    ])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu:profile")])
     await safe_delete(callback.message)
     await callback.message.answer("\n".join(lines), parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     await callback.answer()
+
+
+@router.callback_query(F.data.startswith("sptoggle:"))
+async def cb_sp_toggle(callback: CallbackQuery) -> None:
+    if callback.from_user.id != db.CREATOR_ID:
+        return
+    db.toggle_sponsor_channel(int(callback.data.split(":")[1]))
+    await cb_admin_ads(callback)
+
+
+@router.callback_query(F.data == "spadd:start")
+async def cb_sp_add_start(callback: CallbackQuery, state: FSMContext) -> None:
+    if callback.from_user.id != db.CREATOR_ID:
+        return
+    await state.set_state(AdminSponsorForm.entering_sponsor)
+    await callback.message.edit_text(
+        "📢 Отправьте спонсорский канал в формате:\n"
+        "<code>@username_или_ID | Название кнопки | https://t.me/ссылка</code>\n\n"
+        "<i>Важно: добавьте бота админом в этот канал, чтобы он мог проверять подписку!</i>",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(AdminSponsorForm.entering_sponsor, F.text)
+async def on_admin_sponsor_text(message: Message, state: FSMContext) -> None:
+    if message.from_user.id != db.CREATOR_ID:
+        await state.clear()
+        return
+    raw = message.text.strip()
+    await state.clear()
+    parts = [x.strip() for x in raw.split("|")]
+    if len(parts) < 3:
+        await message.answer(
+            "❌ Формат: @channel | Название | https://t.me/...",
+            reply_markup=reply_menu(lang_of(message.from_user.id)),
+        )
+        return
+    sp_id = db.add_sponsor_channel(parts[0], parts[1], parts[2])
+    await message.answer(
+        f"✅ Спонсорский канал #{sp_id} добавлен! Игроки без VIP увидят кнопку «Нажмите подписаться».",
+        reply_markup=reply_menu(lang_of(message.from_user.id)),
+    )
+
+
+@router.callback_query(F.data == "subcheck:verify")
+async def cb_subcheck_verify(callback: CallbackQuery, bot: Bot) -> None:
+    lang = lang_of(callback.from_user.id)
+    missing = await check_sponsor_subscriptions(bot, callback.from_user.id)
+    if missing:
+        await callback.answer("Вы ещё не подписались на все каналы!" if lang != "en" else "Please subscribe to all channels first!", show_alert=True)
+        return
+    await safe_delete(callback.message)
+    await callback.answer("✅ Подписка подтверждена!" if lang != "en" else "✅ Verified!")
+    await send_home(callback.message, callback.from_user.id, callback.from_user.full_name)
 
 
 @router.callback_query(F.data.startswith("adtoggle:"))

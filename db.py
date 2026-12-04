@@ -35,6 +35,14 @@ def init_db() -> None:
                 views INTEGER NOT NULL DEFAULT 0
             );
 
+            CREATE TABLE IF NOT EXISTS sponsor_channels (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_ref TEXT NOT NULL,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1
+            );
+
             CREATE TABLE IF NOT EXISTS offline_games (
                 owner_id INTEGER PRIMARY KEY,
                 players_json TEXT NOT NULL,
@@ -1028,6 +1036,27 @@ def list_ads():
 def toggle_ad(ad_id: int) -> None:
     with _connect() as conn:
         conn.execute("UPDATE ad_slots SET is_active = 1 - is_active WHERE id = ?", (ad_id,))
+
+
+def add_sponsor_channel(chat_ref: str, title: str, url: str) -> int:
+    with _connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO sponsor_channels (chat_ref, title, url, is_active) VALUES (?, ?, ?, 1)",
+            (chat_ref.strip(), title.strip(), url.strip()),
+        )
+        return int(cur.lastrowid)
+
+
+def list_sponsor_channels(active_only: bool = False):
+    with _connect() as conn:
+        if active_only:
+            return conn.execute("SELECT * FROM sponsor_channels WHERE is_active = 1 ORDER BY id ASC").fetchall()
+        return conn.execute("SELECT * FROM sponsor_channels ORDER BY id DESC LIMIT 15").fetchall()
+
+
+def toggle_sponsor_channel(sp_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE sponsor_channels SET is_active = 1 - is_active WHERE id = ?", (sp_id,))
 
 
 def find_user_by_username(username: str) -> int | None:
