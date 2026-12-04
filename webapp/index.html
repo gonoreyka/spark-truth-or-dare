@@ -10,11 +10,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #09090b;
-      --card: #111114;
-      --card-elevated: #18181b;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
+      --bg: #000000;
+      --card: rgba(17, 17, 20, 0.72);
+      --card-elevated: rgba(24, 24, 27, 0.85);
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.22);
 
       --truth: #38bdf8;
       --truth-tint: rgba(56, 189, 248, 0.08);
@@ -41,6 +41,9 @@
 
     html, body {
       background: var(--bg);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 22%, rgba(251, 113, 133, 0.14), transparent 45%);
       color: var(--text);
       font-family: var(--font-sans);
       font-size: 15px;
@@ -194,8 +197,11 @@
 
     .task-card {
       margin: 8px var(--px) 16px; background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--r-lg); padding: 24px; min-height: 290px;
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-radius: 24px; padding: 24px; min-height: 290px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
       display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden;
+      touch-action: pan-y; transition: transform 0.25s ease, border-color 0.2s ease;
     }
     .timer-track { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: rgba(255, 255, 255, 0.06); }
     .timer-fill { height: 100%; width: 100%; background: var(--truth); transition: width 1s linear, background 200ms; }
@@ -676,6 +682,34 @@
         else clearInterval(timerInterval);
       }, 1000);
     }
+
+    // Swipe gestures on task card (right = done, left = skip)
+    (function initCardSwipe() {
+      const card = document.querySelector(".task-card");
+      if (!card) return;
+      let startX = 0, dx = 0;
+      card.addEventListener("touchstart", (e) => {
+        startX = e.touches[0].clientX;
+        dx = 0;
+        card.style.transition = "none";
+      }, { passive: true });
+      card.addEventListener("touchmove", (e) => {
+        dx = e.touches[0].clientX - startX;
+        if (Math.abs(dx) > 10) {
+          card.style.transform = `translateX(${dx * 0.45}px) rotate(${dx * 0.03}deg)`;
+        }
+      }, { passive: true });
+      card.addEventListener("touchend", () => {
+        card.style.transition = "transform 0.25s ease, border-color 0.2s ease";
+        card.style.transform = "";
+        if (dx > 85) {
+          if (typeof finishTask === "function") finishTask(true);
+        } else if (dx < -85) {
+          if (typeof finishTask === "function") finishTask(false);
+        }
+        dx = 0;
+      });
+    })();
   </script>
 </body>
 </html>
