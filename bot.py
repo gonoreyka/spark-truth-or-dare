@@ -2406,9 +2406,54 @@ async def main() -> None:
         item = random.choice(CATEGORIES[cat][kind])
         return web.json_response({"category": cat, "kind": kind, "text": item["text"]})
 
+    async def handle_api_profile(request: web.Request) -> web.Response:
+        uid = int(request.query.get("user_id", "0") or 0)
+        name = request.query.get("name", "Player")
+        if not uid:
+            return web.json_response({"score": 0, "vip": False, "title": ""})
+        row = db.get_user_profile(uid, name)
+        return web.json_response({
+            "score": int(row["score"]),
+            "vip": db.is_vip(uid),
+            "title": row["custom_title"] or "",
+        })
+
+    async def handle_api_complete(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0))
+        name = str(data.get("name", "Player"))
+        ok = bool(data.get("ok", True))
+        if not uid:
+            return web.json_response({"score": 0})
+        delta = 10 if ok else -PENALTY_SPARKS
+        score = db.add_score(uid, name, delta, completed_inc=(1 if ok else 0), penalty_inc=(0 if ok else 1))
+        return web.json_response({"score": score})
+
+    async def handle_api_shop(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0))
+        name = str(data.get("name", "Player"))
+        item_key = str(data.get("item_key", ""))
+        cost = int(data.get("cost", 0))
+        ok, balance, _ = db.buy_shop_item(uid, name, item_key, cost)
+        return web.json_response({"ok": ok, "score": balance})
+
+    async def handle_api_custom(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0))
+        kind = str(data.get("kind", "truth"))
+        text = str(data.get("text", "")).strip()
+        if uid and text and kind in ("truth", "dare"):
+            db.add_custom_task(uid, uid, kind, text)
+        return web.json_response({"ok": True})
+
     app = web.Application()
     app.router.add_get("/", handle_index)
     app.router.add_get("/api/task", handle_api_task)
+    app.router.add_get("/api/profile", handle_api_profile)
+    app.router.add_post("/api/complete", handle_api_complete)
+    app.router.add_post("/api/shop", handle_api_shop)
+    app.router.add_post("/api/custom", handle_api_custom)
 
     try:
         if webhook_base and (os.getenv("WEBHOOK_URL") or os.getenv("RAILWAY_PUBLIC_DOMAIN")):
