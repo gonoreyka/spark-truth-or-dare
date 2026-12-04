@@ -1341,7 +1341,10 @@ async def _send_offline_round(target_msg: Message, owner_id: int) -> None:
                 InlineKeyboardButton(text="🎯 Truth" if lang == "en" else "🎯 Правда", callback_data="offpick:truth"),
                 InlineKeyboardButton(text="🔥 Dare" if lang == "en" else "🔥 Действие", callback_data="offpick:dare"),
             ],
-            [InlineKeyboardButton(text="🏁 End Offline Game" if lang == "en" else "🏁 Закончить оффлайн-игру", callback_data="offline:stop")],
+            [
+                InlineKeyboardButton(text="📂 Categories" if lang == "en" else "📂 Категории", callback_data="offline:cats"),
+                InlineKeyboardButton(text="🏁 End Game" if lang == "en" else "🏁 Закончить", callback_data="offline:stop"),
+            ],
         ]
     )
     txt = (
@@ -1488,6 +1491,27 @@ async def cb_offline_result(callback: CallbackQuery) -> None:
     await _send_offline_round(callback.message, callback.from_user.id)
     await callback.answer()
 
+
+
+
+@router.callback_query(F.data == "offline:cats")
+async def cb_offline_cats(callback: CallbackQuery) -> None:
+    lang = lang_of(callback.from_user.id)
+    kb = categories_keyboard(callback.from_user.id, callback.message.chat.id, lang)
+    kb.inline_keyboard.append([InlineKeyboardButton(text="⬅️ Back to Offline Round" if lang == "en" else "⬅️ Вернуться в оффлайн-игру", callback_data="offline:back")])
+    await callback.message.edit_text(
+        "📂 <b>Выберите категории для оффлайн-игры:</b>" if lang != "en" else "📂 <b>Choose categories for offline game:</b>",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "offline:back")
+async def cb_offline_back(callback: CallbackQuery) -> None:
+    await safe_delete(callback.message)
+    await _send_offline_round(callback.message, callback.from_user.id)
+    await callback.answer()
 
 @router.callback_query(F.data == "offline:stop")
 async def cb_offline_stop(callback: CallbackQuery) -> None:
