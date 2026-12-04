@@ -72,6 +72,10 @@ class AdminGiveVipForm(StatesGroup):
     entering_user = State()
 
 
+class OfflineSetupForm(StatesGroup):
+    entering_players = State()
+
+
 def get_title(completed: int, is_vip: bool, custom_title: str | None, lang: str) -> str:
     if custom_title:
         return custom_title
@@ -148,82 +152,34 @@ def age_gate_keyboard(lang: str) -> InlineKeyboardMarkup:
 
 
 def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyboardMarkup:
-    if lang == "en":
-        rows = [
-            [
-                InlineKeyboardButton(text="🎯 Truth", callback_data="pick:truth"),
-                InlineKeyboardButton(text="🔥 Dare", callback_data="pick:dare"),
-            ],
-            [
-                InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"),
-                InlineKeyboardButton(text="⚔️ Duel", callback_data="duel:start"),
-            ],
-        ]
-        if is_group:
-            rows.append(
-                [
-                    InlineKeyboardButton(text="🏆 Chat Leaders", callback_data="menu:chat_leaders"),
-                    InlineKeyboardButton(text="🏁 Game Target", callback_data="game:menu"),
-                ]
-            )
-        else:
-            rows.append(
-                [
-                    InlineKeyboardButton(text="🌐 Find Match", callback_data="match:join"),
-                    InlineKeyboardButton(text="👤 Profile", callback_data="menu:profile"),
-                ]
-            )
-            rows.append(
-                [
-                    InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop"),
-                    InlineKeyboardButton(text="👥 Mode (2 / 3+)", callback_data="menu:mode"),
-                ]
-            )
-            rows.append(
-                [
-                    InlineKeyboardButton(text="💬 Players Chat", url=GROUP_INVITE_URL),
-                    InlineKeyboardButton(text="📢 News", url=NEWS_CHANNEL_URL),
-                ]
-            )
-        return InlineKeyboardMarkup(inline_keyboard=rows)
-
-    rows = [
-        [
-            InlineKeyboardButton(text="🎯 Правда", callback_data="pick:truth"),
-            InlineKeyboardButton(text="🔥 Действие", callback_data="pick:dare"),
-        ],
-        [
-            InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"),
-            InlineKeyboardButton(text="⚔️ Дуэль", callback_data="duel:start"),
-        ],
-    ]
     if is_group:
-        rows.append(
-            [
-                InlineKeyboardButton(text="🏆 Лидеры чата", callback_data="menu:chat_leaders"),
-                InlineKeyboardButton(text="🏁 Цель игры", callback_data="game:menu"),
-            ]
-        )
-    else:
-        rows.append(
-            [
-                InlineKeyboardButton(text="🌐 Найти пару", callback_data="match:join"),
-                InlineKeyboardButton(text="👤 Профиль", callback_data="menu:profile"),
-            ]
-        )
-        rows.append(
-            [
-                InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop"),
-                InlineKeyboardButton(text="👥 Состав (2 / 3+)", callback_data="menu:mode"),
-            ]
-        )
-        rows.append(
-            [
-                InlineKeyboardButton(text="💬 Чат игроков", url=GROUP_INVITE_URL),
-                InlineKeyboardButton(text="📢 Новости", url=NEWS_CHANNEL_URL),
-            ]
-        )
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+        if lang == "en":
+            return InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🎯 Truth", callback_data="pick:truth"), InlineKeyboardButton(text="🔥 Dare", callback_data="pick:dare")],
+                [InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"), InlineKeyboardButton(text="⚔️ Duel", callback_data="duel:start")],
+                [InlineKeyboardButton(text="🏆 Chat Leaders", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Game Target", callback_data="game:menu")],
+            ])
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🎯 Правда", callback_data="pick:truth"), InlineKeyboardButton(text="🔥 Действие", callback_data="pick:dare")],
+            [InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"), InlineKeyboardButton(text="⚔️ Дуэль", callback_data="duel:start")],
+            [InlineKeyboardButton(text="🏆 Лидеры чата", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Цель игры", callback_data="game:menu")],
+        ])
+
+    if lang == "en":
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📱 Offline Game (In Person)", callback_data="offline:start")],
+            [InlineKeyboardButton(text="🌐 Online Match (1v1)", callback_data="match:join")],
+            [InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"), InlineKeyboardButton(text="🎁 Daily Bonus", callback_data="menu:bonus")],
+            [InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop"), InlineKeyboardButton(text="👤 Profile", callback_data="menu:profile")],
+            [InlineKeyboardButton(text="💬 Players Chat", url=GROUP_INVITE_URL), InlineKeyboardButton(text="📢 News", url=NEWS_CHANNEL_URL)],
+        ])
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📱 Оффлайн-игра (вживую)", callback_data="offline:start")],
+        [InlineKeyboardButton(text="🌐 Онлайн-игра (Найти пару)", callback_data="match:join")],
+        [InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"), InlineKeyboardButton(text="🎁 Бонус дня", callback_data="menu:bonus")],
+        [InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop"), InlineKeyboardButton(text="👤 Профиль", callback_data="menu:profile")],
+        [InlineKeyboardButton(text="💬 Чат игроков", url=GROUP_INVITE_URL), InlineKeyboardButton(text="📢 Новости", url=NEWS_CHANNEL_URL)],
+    ])
 
 
 def categories_keyboard(user_id: int, chat_id: int, lang: str = "ru") -> InlineKeyboardMarkup:
@@ -1364,6 +1320,189 @@ async def cb_duel_vote(callback: CallbackQuery) -> None:
     await callback.message.edit_reply_markup(reply_markup=kb)
     await callback.answer("+3 🪙 победителю!")
 
+
+
+
+def _pick_offline_pair(players: list[str]) -> tuple[str, str]:
+    asker = random.choice(players)
+    candidates = [p for p in players if p != asker]
+    target = random.choice(candidates) if candidates else asker
+    return asker, target
+
+
+async def _send_offline_round(target_msg: Message, owner_id: int) -> None:
+    g = db.get_offline_game(owner_id)
+    if not g:
+        return
+    lang = lang_of(owner_id)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="🎯 Truth" if lang == "en" else "🎯 Правда", callback_data="offpick:truth"),
+                InlineKeyboardButton(text="🔥 Dare" if lang == "en" else "🔥 Действие", callback_data="offpick:dare"),
+            ],
+            [InlineKeyboardButton(text="🏁 End Offline Game" if lang == "en" else "🏁 Закончить оффлайн-игру", callback_data="offline:stop")],
+        ]
+    )
+    txt = (
+        f"📱 <b>Offline Mode</b>\n\n🎲 <b>{escape(g['asker'])}</b> asks → <b>{escape(g['target'])}</b>\n\n{escape(g['target'])}, choose Truth or Dare:"
+        if lang == "en"
+        else f"📱 <b>Оффлайн-игра</b>\n\n🎲 Задаёт: <b>{escape(g['asker'])}</b> → Выполняет: <b>{escape(g['target'])}</b>\n\n{escape(g['target'])}, выбирай Правду или Действие:"
+    )
+    await target_msg.answer(txt, parse_mode="HTML", reply_markup=kb)
+
+
+@router.callback_query(F.data == "offline:start")
+async def cb_offline_start(callback: CallbackQuery, state: FSMContext) -> None:
+    lang = lang_of(callback.from_user.id)
+    await safe_delete(callback.message)
+    await state.set_state(OfflineSetupForm.entering_players)
+    await callback.message.answer(
+        "📱 <b>Оффлайн-игра на одном телефоне</b>\n\nВведите имена игроков через запятую (минимум 2), например:\n<code>Аня, Дима, Максим</code>"
+        if lang != "en"
+        else "📱 <b>Offline Game</b>\n\nEnter player names separated by commas (at least 2), e.g.:\n<code>Alex, Kate, Max</code>",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="❌ Отмена / Cancel", callback_data="offline:cancel")]]),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "offline:cancel")
+async def cb_offline_cancel(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await safe_delete(callback.message)
+    await send_home(callback.message, callback.from_user.id, callback.from_user.full_name)
+    await callback.answer()
+
+
+@router.message(OfflineSetupForm.entering_players, F.text)
+async def on_offline_players(message: Message, state: FSMContext) -> None:
+    raw = message.text.strip()
+    players = [p.strip() for p in raw.replace("\n", ",").split(",") if p.strip()]
+    if len(players) < 2:
+        await message.answer("Введите хотя бы 2 имени через запятую (например: Аня, Дима).")
+        return
+    await state.clear()
+    stats = {p: {"done": 0, "fail": 0} for p in players}
+    asker, target = _pick_offline_pair(players)
+    db.save_offline_game(message.from_user.id, players, stats, asker, target, None)
+    await _send_offline_round(message, message.from_user.id)
+
+
+@router.callback_query(F.data.startswith("offpick:"))
+async def cb_offline_pick(callback: CallbackQuery) -> None:
+    kind = callback.data.split(":", 1)[1]
+    g = db.get_offline_game(callback.from_user.id)
+    if not g:
+        await callback.answer("Оффлайн-игра не активна.", show_alert=True)
+        return
+    db.save_offline_game(callback.from_user.id, g["players"], g["stats"], g["asker"], g["target"], kind)
+    lang = lang_of(callback.from_user.id)
+    await safe_delete(callback.message)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="🎲 Auto" if lang == "en" else "🎲 Автоматически", callback_data=f"offtask:auto:{kind}"),
+                InlineKeyboardButton(text="🗣 Own (say aloud)" if lang == "en" else "🗣 Своё (сказать вслух)", callback_data=f"offtask:own:{kind}"),
+            ]
+        ]
+    )
+    kind_ru = "Правду" if kind == "truth" else "Действие"
+    kind_en = "Truth" if kind == "truth" else "Dare"
+    await callback.message.answer(
+        f"📱 <b>{escape(g['target'])}</b> выбрал(а): <b>{kind_ru}</b>\n\n<b>{escape(g['asker'])}</b>, выберите задание:"
+        if lang != "en"
+        else f"📱 <b>{escape(g['target'])}</b> chose <b>{kind_en}</b>\n\n<b>{escape(g['asker'])}</b>, choose task mode:",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("offtask:"))
+async def cb_offline_task(callback: CallbackQuery) -> None:
+    _, mode_choice, kind = callback.data.split(":")
+    g = db.get_offline_game(callback.from_user.id)
+    if not g:
+        await callback.answer("Игра не найдена.", show_alert=True)
+        return
+    lang = lang_of(callback.from_user.id)
+    await safe_delete(callback.message)
+    if mode_choice == "own":
+        task_body = (
+            f"🗣 <b>{escape(g['asker'])}</b> говорит своё задание вслух для <b>{escape(g['target'])}</b>!"
+            if lang != "en"
+            else f"🗣 <b>{escape(g['asker'])}</b> says a custom task aloud for <b>{escape(g['target'])}</b>!"
+        )
+    else:
+        user_mode = "duo" if len(g["players"]) == 2 else "group"
+        vip_active = db.is_vip(callback.from_user.id)
+        selected = db.get_selected_categories(callback.from_user.id)
+        pool = []
+        for key in selected:
+            if key in CATEGORIES:
+                cat = CATEGORIES[key]
+                if not cat["vip"] or vip_active:
+                    for item in cat[kind]:
+                        if item["mode"] in ("both", user_mode):
+                            pool.append(item["text"])
+        if not pool:
+            pool = [i["text"] for i in CATEGORIES["classic"][kind]]
+        task_body = f"📋 <b>Задание:</b>\n{escape(random.choice(pool))}"
+
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="✅ Done" if lang == "en" else "✅ Выполнил(а)", callback_data="offres:done"),
+                InlineKeyboardButton(text="❌ Failed" if lang == "en" else "❌ Не выполнил(а)", callback_data="offres:fail"),
+            ],
+            [InlineKeyboardButton(text="🏁 End Game" if lang == "en" else "🏁 Закончить игру", callback_data="offline:stop")],
+        ]
+    )
+    await callback.message.answer(
+        f"🎲 <b>{escape(g['asker'])}</b> → <b>{escape(g['target'])}</b>\n\n{task_body}",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("offres:"))
+async def cb_offline_result(callback: CallbackQuery) -> None:
+    res = callback.data.split(":", 1)[1]
+    g = db.get_offline_game(callback.from_user.id)
+    if not g:
+        await callback.answer("Игра не найдена.", show_alert=True)
+        return
+    stats = g["stats"]
+    t = g["target"]
+    if t not in stats:
+        stats[t] = {"done": 0, "fail": 0}
+    if res == "done":
+        stats[t]["done"] += 1
+    else:
+        stats[t]["fail"] += 1
+    asker, target = _pick_offline_pair(g["players"])
+    db.save_offline_game(callback.from_user.id, g["players"], stats, asker, target, None)
+    await safe_delete(callback.message)
+    await _send_offline_round(callback.message, callback.from_user.id)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "offline:stop")
+async def cb_offline_stop(callback: CallbackQuery) -> None:
+    g = db.get_offline_game(callback.from_user.id)
+    db.delete_offline_game(callback.from_user.id)
+    await safe_delete(callback.message)
+    lang = lang_of(callback.from_user.id)
+    if g:
+        lines = ["🏁 <b>Итоги оффлайн-партии</b> (SCoins не начисляются):\n"]
+        for name, st in g["stats"].items():
+            lines.append(f"• <b>{escape(name)}</b>: ✅ {st['done']} | ❌ {st['fail']}")
+        await callback.message.answer("\n".join(lines), parse_mode="HTML", reply_markup=main_inline_keyboard(False, lang))
+    else:
+        await send_home(callback.message, callback.from_user.id, callback.from_user.full_name)
+    await callback.answer()
 
 @router.callback_query(F.data == "menu:home")
 async def cb_home(callback: CallbackQuery) -> None:

@@ -16,6 +16,15 @@ def init_db() -> None:
     with _connect() as conn:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS offline_games (
+                owner_id INTEGER PRIMARY KEY,
+                players_json TEXT NOT NULL,
+                stats_json TEXT NOT NULL,
+                asker TEXT NOT NULL,
+                target TEXT NOT NULL,
+                kind TEXT
+            );
+
             CREATE TABLE IF NOT EXISTS star_payments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL,
@@ -864,3 +873,41 @@ def get_stars_total() -> int:
     with _connect() as conn:
         row = conn.execute("SELECT COALESCE(SUM(amount), 0) AS s FROM star_payments").fetchone()
     return int(row["s"])
+
+
+def save_offline_game(owner_id: int, players: list[str], stats: dict, asker: str, target: str, kind: str | None = None) -> None:
+    import json
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO offline_games (owner_id, players_json, stats_json, asker, target, kind)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(owner_id) DO UPDATE SET
+                players_json = excluded.players_json,
+                stats_json = excluded.stats_json,
+                asker = excluded.asker,
+                target = excluded.target,
+                kind = excluded.kind
+            """,
+            (owner_id, json.dumps(players, ensure_ascii=False), json.dumps(stats, ensure_ascii=False), asker, target, kind),
+        )
+
+
+def get_offline_game(owner_id: int) -> dict | None:
+    import json
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM offline_games WHERE owner_id = ?", (owner_id,)).fetchone()
+    if not row:
+        return None
+    return {
+        "players": json.loads(row["players_json"]),
+        "stats": json.loads(row["stats_json"]),
+        "asker": row["asker"],
+        "target": row["target"],
+        "kind": row["kind"],
+    }
+
+
+def delete_offline_game(owner_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM offline_games WHERE owner_id = ?", (owner_id,))
