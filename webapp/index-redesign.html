@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d12" />
+  <title>Spark — игра, которая зажигает</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.128.0/three.min.js"></script>
+  <link rel="stylesheet" href="/spark.css" />
+</head>
+<body>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M13.1 2.8 5.7 13h5.1l-.2 8.2L18.3 10h-5.2V2.8Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></svg>
+        </div>
+        <span>spark</span>
+      </div>
+      <div class="coins-pill"><span class="coin-icon">✦</span><span id="coinsVal">0</span></div>
+    </header>
+
+    <main id="tab-game" class="stage">
+      <div class="decks-scroll" id="decksBar" aria-label="Категории игры">
+        <button class="deck-chip active" data-cat="classic" data-title="Классика">Классика</button>
+        <button class="deck-chip" data-cat="party" data-title="Вечеринка">Вечеринка</button>
+        <button class="deck-chip" data-cat="couples" data-title="Для пар">Для пар</button>
+        <button class="deck-chip" data-cat="hot" data-title="Горячее 18+">18+</button>
+        <button class="deck-chip" data-cat="extreme" data-title="Экстрим">Экстрим</button>
+        <button class="deck-chip" data-cat="deep" data-title="Откровенно">Откровенно</button>
+        <button class="deck-chip" data-cat="friends" data-title="Друзья">Друзья</button>
+        <button class="deck-chip" data-cat="work" data-title="Офис">Офис</button>
+        <button class="deck-chip" data-cat="travel" data-title="Поездка">Поездка</button>
+        <button class="deck-chip" data-cat="vip" data-title="VIP">VIP</button>
+      </div>
+
+      <section id="choiceView" class="choice-view">
+        <div class="mascot-stage" id="mascotStage">
+          <div class="mascot-glow"></div>
+          <canvas id="spark3d" aria-label="Анимированный 3D-персонаж Spark"></canvas>
+        </div>
+        <div class="hero-eyebrow">ТВОЙ ВЕЧЕР · ТВОИ ПРАВИЛА</div>
+        <h1 class="choice-title">Пора зажечь?</h1>
+        <p class="choice-sub">Выбирай настроение — дальше Spark всё подхватит.</p>
+        <div class="choice-deck"><span class="dot"></span><span>Колода:</span><strong id="choiceDeckPill">Классика</strong></div>
+        <div class="choice-buttons">
+          <button class="primary-btn" onclick="drawTask('truth')">Правда<span class="btn-sub">Узнай что-то новое</span></button>
+          <button class="secondary-btn" onclick="drawTask('dare')">Действие<span class="btn-sub">Добавь огня</span></button>
+        </div>
+        <p class="stage-note">18+ · играйте бережно и по взаимному согласию</p>
+      </section>
+
+      <section id="taskView" class="task-view hidden">
+        <div class="task-card" id="taskCard">
+          <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+          <div class="task-top"><span class="pill truth" id="taskPill">Правда</span><span class="timer-text" id="timerDisplay">00:60</span></div>
+          <div class="task-text" id="taskText">Подбираем задание…</div>
+          <div class="task-hint">Свайп вправо — выполнено · влево — пропуск</div>
+        </div>
+        <div class="task-actions">
+          <button class="act-btn act-skip" onclick="finishTask(false)">Пропустить</button>
+          <button class="act-btn act-done" onclick="finishTask(true)">Выполнено</button>
+        </div>
+      </section>
+    </main>
+
+    <section id="tab-roulette" class="panel hidden">
+      <div class="panel-kicker">Случай решит</div>
+      <h2 class="panel-title">Рулетка</h2>
+      <p class="panel-sub">Передай ход — пусть Spark выберет.</p>
+      <div class="wheel-box">
+        <div class="wheel-pointer"></div>
+        <div class="wheel" id="wheelEl"><div class="wheel-core"><span>✦</span></div></div>
+        <button class="act-btn act-done" onclick="spinRoulette()">Крутить рулетку</button>
+      </div>
+    </section>
+
+    <section id="tab-shop" class="panel hidden">
+      <div class="panel-kicker">Новые возможности</div>
+      <h2 class="panel-title">Магазин</h2>
+      <p class="panel-sub">Добавь немного искр в игру.</p>
+      <div class="shop-item">
+        <div class="shop-symbol">✦</div>
+        <div class="shop-info"><h4>VIP-колода</h4><p>Доступ к особым заданиям</p></div>
+        <button class="buy-btn" onclick="buyShop('vip',50,'VIP-колода')">50 ✦</button>
+      </div>
+      <div class="shop-item">
+        <div class="shop-symbol">↗</div>
+        <div class="shop-info"><h4>Анти-штраф</h4><p>Один пропуск без потери очков</p></div>
+        <button class="buy-btn" onclick="buyShop('skip',20,'Анти-штраф')">20 ✦</button>
+      </div>
+    </section>
+
+    <nav class="tabbar" aria-label="Основная навигация">
+      <button class="tab-btn active" onclick="switchTab('game',this)"><span class="tab-icon">◉</span>Игра</button>
+      <button class="tab-btn" onclick="switchTab('roulette',this)"><span class="tab-icon">◌</span>Рулетка</button>
+      <button class="tab-btn" onclick="switchTab('shop',this)"><span class="tab-icon">✧</span>Магазин</button>
+    </nav>
+  </div>
+  <script src="/spark.js"></script>
+</body>
+</html>
