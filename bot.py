@@ -76,6 +76,10 @@ class OfflineSetupForm(StatesGroup):
     entering_players = State()
 
 
+class AdminAdForm(StatesGroup):
+    entering_ad = State()
+
+
 def get_title(completed: int, is_vip: bool, custom_title: str | None, lang: str) -> str:
     if custom_title:
         return custom_title
@@ -450,8 +454,9 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
     if user_id == db.CREATOR_ID:
         rows.append(
             [
-                InlineKeyboardButton(text="📊 Статистика (Создатель)", callback_data="admin:stats"),
-                InlineKeyboardButton(text="👑 Выдать вечный VIP", callback_data="admin:give_vip"),
+                InlineKeyboardButton(text="📊 Статистика", callback_data="admin:stats"),
+                InlineKeyboardButton(text="👑 Вечный VIP", callback_data="admin:give_vip"),
+                InlineKeyboardButton(text="📢 Реклама", callback_data="admin:ads"),
             ]
         )
     rows.append([InlineKeyboardButton(text="⬅️ Menu" if lang == "en" else "⬅️ Главное меню", callback_data="menu:home")])
@@ -529,13 +534,18 @@ async def issue_task(target_message: Message, user_id: int, name: str, kind: str
         hint = "Напишите ответ или нажмите кнопку." if kind == "truth" else "Отправьте фото, видео, кружочек или голосовое!"
         player_lbl = "Игрок"
 
+    kb = task_action_keyboard(kind, lang)
+    if not vip_active:
+        ad = db.get_next_ad()
+        if ad:
+            kb.inline_keyboard.append([InlineKeyboardButton(text=f"📢 {ad['text']}", url=ad["url"])])
     await target_message.answer(
         f"<b>{kind_label}</b> • {cat_label}\n"
         f"{player_lbl}: <b>{escape(name)}</b>\n\n"
         f"{escape(task_text)}\n\n"
         f"<i>{hint}</i>",
         parse_mode="HTML",
-        reply_markup=task_action_keyboard(kind, lang),
+        reply_markup=kb,
     )
 
 
@@ -1138,6 +1148,61 @@ async def cb_profile_reset(callback: CallbackQuery) -> None:
     await callback.answer("Сброшено (VIP-подписка сохранена) ✅", show_alert=True)
     await ensure_ready(callback.message, callback.from_user.id, callback.from_user.full_name)
 
+
+
+
+@router.callback_query(F.data == "admin:ads")
+async def cb_admin_ads(callback: CallbackQuery) -> None:
+    if callback.from_user.id != db.CREATOR_ID:
+        await callback.answer("Только для создателя.", show_alert=True)
+        return
+    ads = db.list_ads()
+    lines = ["📢 <b>Рекламные/партнёрские слоты (показываются по очереди)</b>\n"]
+    rows = []
+    for a in ads:
+        st = "🟢" if a["is_active"] else "🔴"
+        lines.append(f"{st} #{a['id']} {escape(a['text'])} (показов: {a['views']})")
+        rows.append([InlineKeyboardButton(text=f"{st} Вкл/Выкл #{a['id']}", callback_data=f"adtoggle:{a['id']}")])
+    rows.append([InlineKeyboardButton(text="➕ Добавить рекламу", callback_data="adadd:start")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu:profile")])
+    await safe_delete(callback.message)
+    await callback.message.answer("\n".join(lines), parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("adtoggle:"))
+async def cb_ad_toggle(callback: CallbackQuery) -> None:
+    if callback.from_user.id != db.CREATOR_ID:
+        return
+    db.toggle_ad(int(callback.data.split(":")[1]))
+    await cb_admin_ads(callback)
+
+
+@router.callback_query(F.data == "adadd:start")
+async def cb_ad_add_start(callback: CallbackQuery, state: FSMContext) -> None:
+    if callback.from_user.id != db.CREATOR_ID:
+        return
+    await state.set_state(AdminAdForm.entering_ad)
+    await callback.message.edit_text(
+        "📢 Отправьте рекламный слот в формате:\n<code>Текст кнопки | https://ссылка</code>",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(AdminAdForm.entering_ad, F.text)
+async def on_admin_ad_text(message: Message, state: FSMContext) -> None:
+    if message.from_user.id != db.CREATOR_ID:
+        await state.clear()
+        return
+    raw = message.text.strip()
+    await state.clear()
+    if "|" not in raw:
+        await message.answer("❌ Формат: Текст | https://ссылка", reply_markup=reply_menu(lang_of(message.from_user.id)))
+        return
+    text_part, url_part = [x.strip() for x in raw.split("|", 1)]
+    ad_id = db.add_ad_slot(text_part, url_part)
+    await message.answer(f"✅ Реклама #{ad_id} добавлена в ротацию!", reply_markup=reply_menu(lang_of(message.from_user.id)))
 
 @router.callback_query(F.data == "admin:stats")
 async def cb_admin_stats(callback: CallbackQuery) -> None:

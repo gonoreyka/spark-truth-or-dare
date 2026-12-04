@@ -16,6 +16,14 @@ def init_db() -> None:
     with _connect() as conn:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS ad_slots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                text TEXT NOT NULL,
+                url TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                views INTEGER NOT NULL DEFAULT 0
+            );
+
             CREATE TABLE IF NOT EXISTS offline_games (
                 owner_id INTEGER PRIMARY KEY,
                 players_json TEXT NOT NULL,
@@ -919,3 +927,30 @@ def get_offline_game(owner_id: int) -> dict | None:
 def delete_offline_game(owner_id: int) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM offline_games WHERE owner_id = ?", (owner_id,))
+
+
+def add_ad_slot(text: str, url: str) -> int:
+    with _connect() as conn:
+        cur = conn.execute("INSERT INTO ad_slots (text, url, is_active, views) VALUES (?, ?, 1, 0)", (text, url))
+        return int(cur.lastrowid)
+
+
+def get_next_ad():
+    """Поочерёдно возвращает активный рекламный слот (round-robin по минимальному views)."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM ad_slots WHERE is_active = 1 ORDER BY views ASC, id ASC LIMIT 1"
+        ).fetchone()
+        if row:
+            conn.execute("UPDATE ad_slots SET views = views + 1 WHERE id = ?", (row["id"],))
+    return row
+
+
+def list_ads():
+    with _connect() as conn:
+        return conn.execute("SELECT * FROM ad_slots ORDER BY id DESC LIMIT 10").fetchall()
+
+
+def toggle_ad(ad_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE ad_slots SET is_active = 1 - is_active WHERE id = ?", (ad_id,))
