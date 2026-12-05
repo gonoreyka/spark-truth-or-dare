@@ -235,16 +235,22 @@ def init_db() -> None:
             conn.execute("ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0")
         if "last_bonus_date" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN last_bonus_date TEXT")
+        if "last_seen" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN last_seen TEXT")
 
 
 def ensure_user(user_id: int, name: str, username: str | None = None) -> None:
+    now_iso = datetime.now().isoformat()
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO users (user_id, name, username) VALUES (?, ?, ?)
-            ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, username = COALESCE(excluded.username, users.username)
+            INSERT INTO users (user_id, name, username, last_seen) VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                name = excluded.name,
+                username = COALESCE(excluded.username, users.username),
+                last_seen = excluded.last_seen
             """,
-            (user_id, name, username.lower() if username else None),
+            (user_id, name, username.lower() if username else None, now_iso),
         )
         rows = conn.execute(
             "SELECT category FROM user_categories WHERE user_id = ?", (user_id,)
@@ -1057,6 +1063,20 @@ def list_sponsor_channels(active_only: bool = False):
 def toggle_sponsor_channel(sp_id: int) -> None:
     with _connect() as conn:
         conn.execute("UPDATE sponsor_channels SET is_active = 1 - is_active WHERE id = ?", (sp_id,))
+
+
+def get_public_counts(online_minutes: int = 10) -> tuple[int, int]:
+    """Возвращает (всего_пользователей, онлайн_за_последние_N_минут)."""
+    cutoff = (datetime.now() - timedelta(minutes=online_minutes)).isoformat()
+    with _connect() as conn:
+        total = int(conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"])
+        online = int(
+            conn.execute(
+                "SELECT COUNT(*) AS c FROM users WHERE last_seen IS NOT NULL AND last_seen >= ?",
+                (cutoff,),
+            ).fetchone()["c"]
+        )
+    return total, max(online, 1 if total > 0 else 0)
 
 
 def find_user_by_username(username: str) -> int | None:

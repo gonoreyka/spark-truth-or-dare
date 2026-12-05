@@ -415,6 +415,7 @@ async def send_home(message: Message, user_id: int, name: str) -> None:
     is_group = message.chat.type in ("group", "supergroup")
     row = db.get_user_profile(user_id, name)
     vip_str = db.get_vip_until(user_id)
+    total_users, online_users = db.get_public_counts()
     mode_lbl = {"duo": "👥 2 игрока / Duo", "group": "🎉 Компания 3+ / Group", "both": "🎲 Любой / Any"}.get(row["game_mode"], "🎲 Any")
     if lang == "en":
         vip_line = f"👑 Status: <b>{vip_str}</b>" if vip_str else "🔒 VIP 18+: inactive"
@@ -422,7 +423,8 @@ async def send_home(message: Message, user_id: int, name: str) -> None:
             "🪙 <b>Spark: Truth or Dare</b>\n\n"
             f"Categories: {format_categories_summary(user_id, message.chat.id, lang)}\n"
             f"Mode: <b>{mode_lbl}</b> | SCoins: <b>{row['score']} 🪙</b>\n"
-            f"{vip_line}"
+            f"{vip_line}\n"
+            f"👥 Players: <b>{total_users}</b> | 🟢 Online: <b>{online_users}</b>"
         )
     else:
         vip_line = f"👑 Статус: <b>{vip_str}</b>" if vip_str else "🔒 VIP 18+: не активен"
@@ -430,7 +432,8 @@ async def send_home(message: Message, user_id: int, name: str) -> None:
             "🪙 <b>Spark: Правда или действие</b>\n\n"
             f"Категории: {format_categories_summary(user_id, message.chat.id, lang)}\n"
             f"Режим: <b>{mode_lbl}</b> | SCoins: <b>{row['score']} 🪙</b>\n"
-            f"{vip_line}"
+            f"{vip_line}\n"
+            f"👥 Всего игроков: <b>{total_users}</b> | 🟢 Онлайн: <b>{online_users}</b>"
         )
     if not is_group:
         await message.answer(text, parse_mode="HTML", reply_markup=reply_menu(lang))
@@ -1787,8 +1790,11 @@ async def cb_online_menu(callback: CallbackQuery) -> None:
             [InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "⬅️ Назад", callback_data="menu:home")],
         ]
     )
+    total_users, online_users = db.get_public_counts()
     await callback.message.edit_text(
-        "🌐 <b>Online Mode</b>" if lang == "en" else "🌐 <b>Онлайн-режим</b>\nВыберите формат игры:",
+        f"🌐 <b>Online Mode</b>\n🟢 Online now: <b>{online_users}</b> (total: <b>{total_users}</b>)"
+        if lang == "en"
+        else f"🌐 <b>Онлайн-режим</b>\n🟢 Сейчас онлайн: <b>{online_users}</b> (всего: <b>{total_users}</b>)\n\nВыберите формат игры:",
         parse_mode="HTML",
         reply_markup=kb,
     )
