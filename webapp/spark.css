@@ -87,3 +87,16 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 
 .mascot-fallback:after{content:"";position:absolute;z-index:1;width:138px;height:138px;border-radius:47% 53% 49% 51%/53% 46% 54% 47%;background:radial-gradient(circle at 33% 27%,#efffff 0 2%,#b3f1f1 9%,#8adfe3 31%,#4c929e 67%,#173c4b 100%);box-shadow:inset -13px -18px 34px rgba(9,32,43,.42),inset 8px 7px 18px rgba(255,255,255,.45),0 0 55px rgba(104,220,229,.28);animation:spark-fallback-float 3.4s ease-in-out infinite;pointer-events:none}
 @keyframes spark-fallback-float{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-9px) rotate(4deg)}}
+
+/* Компактный мини-Спарк у верхнего края между Правдой и Действием */
+.island-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:6px 10px;margin:2px 0 4px;border-radius:20px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.island-choice{border:0;border-radius:14px;padding:10px 8px;font-size:13px;font-weight:750;cursor:pointer;transition:transform .15s}
+.island-choice:active{transform:scale(.96)}
+.island-choice.truth{background:rgba(156,236,240,.13);color:var(--cyan)}
+.island-choice.dare{background:rgba(255,155,145,.13);color:var(--coral)}
+.island-spark-wrap{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;cursor:pointer}
+.island-spark{height:44px;width:auto;display:block;transition:transform .45s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+.island-spark.point-left{transform:rotate(-8deg) scaleX(1)}
+.island-spark.point-right{transform:rotate(8deg) scaleX(-1)}
+.island-pointer{position:absolute;bottom:-2px;left:-6px;font-size:13px;transition:transform .35s ease}
+.island-pointer.right{left:auto;right:-6px}

@@ -22,6 +22,16 @@
       <div class="coins-pill"><span class="coin-icon">✦</span><span id="coinsVal">0</span></div>
     </header>
 
+    <!-- Компактный верхний бар у Dynamic Island: Правда — мини-Спарк — Действие -->
+    <div class="island-bar" aria-label="Быстрый выбор">
+      <button class="island-choice truth" onclick="drawTask('truth')">Правда</button>
+      <div class="island-spark-wrap" title="Spark" onclick="drawTask(document.getElementById('islandSpark').dataset.side || 'truth')">
+        <img src="/spark-mascot.png" alt="Spark" id="islandSpark" class="island-spark point-left" data-side="truth" />
+        <span class="island-pointer" id="islandPointer">👈</span>
+      </div>
+      <button class="island-choice dare" onclick="drawTask('dare')">Действие</button>
+    </div>
+
     <main id="tab-game" class="stage">
       <div class="decks-scroll" id="decksBar" aria-label="Категории игры">
         <button class="deck-chip active" data-cat="classic" data-title="Классика">Классика</button>
@@ -100,5 +110,21 @@
     </nav>
   </div>
   <script src="/spark.js"></script>
+  <script>
+    (function () {
+      const sp = document.getElementById("islandSpark");
+      const ptr = document.getElementById("islandPointer");
+      if (!sp || !ptr) return;
+      let left = true;
+      setInterval(() => {
+        left = !left;
+        sp.dataset.side = left ? "truth" : "dare";
+        sp.classList.toggle("point-left", left);
+        sp.classList.toggle("point-right", !left);
+        ptr.textContent = left ? "👈" : "👉";
+        ptr.classList.toggle("right", !left);
+      }, 2200);
+    })();
+  </script>
 </body>
 </html>
