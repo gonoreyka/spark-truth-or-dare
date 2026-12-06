@@ -1073,6 +1073,36 @@ def toggle_sponsor_channel(sp_id: int) -> None:
         conn.execute("UPDATE sponsor_channels SET is_active = 1 - is_active WHERE id = ?", (sp_id,))
 
 
+def touch_user(user_id: int) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE users SET last_seen = ? WHERE user_id = ?",
+            (datetime.now().isoformat(), user_id),
+        )
+
+
+def get_live_pulse(online_minutes: int = 10) -> dict:
+    total, online = get_public_counts(online_minutes)
+    today_prefix = date.today().isoformat()
+    with _connect() as conn:
+        active_today = int(
+            conn.execute(
+                "SELECT COUNT(*) AS c FROM users WHERE last_seen IS NOT NULL AND last_seen >= ?",
+                (today_prefix,),
+            ).fetchone()["c"]
+        )
+        rows = conn.execute(
+            "SELECT target_size, COUNT(*) AS c FROM anon_lobbies WHERE status = 'waiting' GROUP BY target_size"
+        ).fetchall()
+        waiting_by_size = {int(r["target_size"]): int(r["c"]) for r in rows}
+    return {
+        "online_users": online,
+        "total_users": total,
+        "active_today": max(active_today, online),
+        "waiting_by_size": waiting_by_size,
+    }
+
+
 def get_public_counts(online_minutes: int = 10) -> tuple[int, int]:
     """Возвращает (всего_пользователей, онлайн_за_последние_N_минут)."""
     cutoff = (datetime.now() - timedelta(minutes=online_minutes)).isoformat()
