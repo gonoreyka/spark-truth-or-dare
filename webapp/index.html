@@ -1,130 +1,573 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#090d12" />
-  <title>Spark — игра, которая зажигает</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Spark — Правда или действие 18+</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.128.0/three.min.js"></script>
-  <link rel="stylesheet" href="/spark.css" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#07070b',
+            glass: 'rgba(20, 20, 28, 0.72)',
+            truth: '#38bdf8',
+            dare: '#fb7185',
+            indigoDepth: '#5b21b6',
+            emeraldLive: '#10b981',
+            amberVip: '#f59e0b'
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; background: #07070b; color: #f4f4f8;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased; overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(20, 20, 28, 0.74);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .screen { display: none; animation: fadeUp 0.2s ease-out; }
+    .screen.active { display: block; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .spark-float { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    .spark-left { transform: rotate(-7deg) scaleX(1); }
+    .spark-right { transform: rotate(7deg) scaleX(-1); }
+    .wheel-spin { transition: transform 2.8s cubic-bezier(0.14, 0.86, 0.2, 1); }
+    .radar-orbit { animation: spin 7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
-<body>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none"><path d="M13.1 2.8 5.7 13h5.1l-.2 8.2L18.3 10h-5.2V2.8Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></svg>
-        </div>
-        <span>spark</span>
+<body class="bg-obsidian text-[#f4f4f8] min-h-screen pb-28">
+  <!-- Ambient Glows -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div class="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-truth/10 blur-[90px]"></div>
+    <div class="absolute top-12 -right-20 w-72 h-72 rounded-full bg-dare/10 blur-[90px]"></div>
+    <div class="absolute bottom-10 left-1/3 w-80 h-80 rounded-full bg-indigoDepth/15 blur-[100px]"></div>
+  </div>
+
+  <div class="relative z-10 max-w-[430px] mx-auto px-4 pt-3">
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 mb-3">
+      <div class="glass-card rounded-full px-3 py-1.5 flex items-center gap-2 text-xs font-mono">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emeraldLive opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-emeraldLive"></span>
+        </span>
+        <span id="onlineCount" class="text-white font-semibold">1</span>
+        <span class="text-gray-400">онлайн ·</span>
+        <span id="totalCount" class="text-gray-200">1</span>
       </div>
-      <div class="coins-pill"><span class="coin-icon">✦</span><span id="coinsVal">0</span></div>
+      <button onclick="goScreen('store')" class="glass-card rounded-full px-3 py-1.5 flex items-center gap-2 text-xs font-mono">
+        <span id="coinsVal" class="font-semibold text-white">0</span>
+        <span class="text-truth">SCoins</span>
+        <span id="vipBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amberVip text-[#291500] text-[10px] font-bold">VIP</span>
+      </button>
     </header>
 
-    <!-- Компактный верхний бар у Dynamic Island: Правда — мини-Спарк — Действие -->
-    <div class="island-bar" aria-label="Быстрый выбор">
-      <button class="island-choice truth" onclick="drawTask('truth')">Правда</button>
-      <div class="island-spark-wrap" title="Spark" onclick="drawTask(document.getElementById('islandSpark').dataset.side || 'truth')">
-        <img src="/spark-mascot.png" alt="Spark" id="islandSpark" class="island-spark point-left" data-side="truth" />
-        <span class="island-pointer" id="islandPointer">👈</span>
-      </div>
-      <button class="island-choice dare" onclick="drawTask('dare')">Действие</button>
-    </div>
-
-    <main id="tab-game" class="stage">
-      <div class="decks-scroll" id="decksBar" aria-label="Категории игры">
-        <button class="deck-chip active" data-cat="classic" data-title="Классика">Классика</button>
-        <button class="deck-chip" data-cat="party" data-title="Вечеринка">Вечеринка</button>
-        <button class="deck-chip" data-cat="couples" data-title="Для пар">Для пар</button>
-        <button class="deck-chip" data-cat="hot" data-title="Горячее 18+">18+</button>
-        <button class="deck-chip" data-cat="extreme" data-title="Экстрим">Экстрим</button>
-        <button class="deck-chip" data-cat="deep" data-title="Откровенно">Откровенно</button>
-        <button class="deck-chip" data-cat="friends" data-title="Друзья">Друзья</button>
-        <button class="deck-chip" data-cat="work" data-title="Офис">Офис</button>
-        <button class="deck-chip" data-cat="travel" data-title="Поездка">Поездка</button>
-        <button class="deck-chip" data-cat="vip" data-title="VIP">VIP</button>
+    <!-- SCREEN 1: HOME / LOBBY -->
+    <section id="screen-lobby" class="screen active space-y-4">
+      <!-- Mode Switcher -->
+      <div class="glass-card rounded-2xl p-1 grid grid-cols-2 gap-1 text-xs font-semibold">
+        <button id="modeOfflineBtn" onclick="setPlayMode('offline')" class="py-2 rounded-xl bg-white/10 text-white transition">Оффлайн компания</button>
+        <button id="modeOnlineBtn" onclick="setPlayMode('online')" class="py-2 rounded-xl text-gray-400 transition">Онлайн 18+</button>
       </div>
 
-      <section id="choiceView" class="choice-view">
-        <div class="mascot-stage" id="mascotStage">
-          <div class="mascot-glow"></div>
-          <canvas id="spark3d" aria-label="Анимированный 3D-персонаж Spark"></canvas>
-        </div>
-        <div class="hero-eyebrow">ТВОЙ ВЕЧЕР · ТВОИ ПРАВИЛА</div>
-        <h1 class="choice-title">Пора зажечь?</h1>
-        <p class="choice-sub">Выбирай настроение — дальше Spark всё подхватит.</p>
-        <div class="choice-deck"><span class="dot"></span><span>Колода:</span><strong id="choiceDeckPill">Классика</strong></div>
-        <div class="choice-buttons">
-          <button class="primary-btn" onclick="drawTask('truth')">Правда<span class="btn-sub">Узнай что-то новое</span></button>
-          <button class="secondary-btn" onclick="drawTask('dare')">Действие<span class="btn-sub">Добавь огня</span></button>
-        </div>
-        <p class="stage-note">18+ · играйте бережно и по взаимному согласию</p>
-      </section>
+      <!-- Compact Spark Hero between TRUTH & DARE -->
+      <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+        <button onclick="drawTask('truth')" class="glass-card rounded-2xl p-3.5 text-left border-truth/30 bg-truth/[0.06] active:scale-95 transition">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-truth font-semibold">Truth</span>
+            <svg class="w-4 h-4 text-truth" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5"/><circle cx="12" cy="17" r=".8" fill="currentColor"/></svg>
+          </div>
+          <div class="text-base font-bold tracking-tight">Правда</div>
+          <div class="text-[11px] text-gray-400 mt-0.5">+10 SCoins</div>
+        </button>
 
-      <section id="taskView" class="task-view hidden">
-        <div class="task-card" id="taskCard">
-          <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
-          <div class="task-top"><span class="pill truth" id="taskPill">Правда</span><span class="timer-text" id="timerDisplay">00:60</span></div>
-          <div class="task-text" id="taskText">Подбираем задание…</div>
-          <div class="task-hint">Свайп вправо — выполнено · влево — пропуск</div>
-        </div>
-        <div class="task-actions">
-          <button class="act-btn act-skip" onclick="finishTask(false)">Пропустить</button>
-          <button class="act-btn act-done" onclick="finishTask(true)">Выполнено</button>
-        </div>
-      </section>
-    </main>
+        <button onclick="drawTask(sparkSide)" class="relative flex items-center justify-center w-16 h-20 focus:outline-none">
+          <img id="sparkMascot" src="/spark-mascot.png" alt="Spark" class="h-16 w-auto object-contain spark-float spark-left drop-shadow-[0_8px_18px_rgba(91,33,182,0.45)]" />
+        </button>
 
-    <section id="tab-roulette" class="panel hidden">
-      <div class="panel-kicker">Случай решит</div>
-      <h2 class="panel-title">Рулетка</h2>
-      <p class="panel-sub">Передай ход — пусть Spark выберет.</p>
-      <div class="wheel-box">
-        <div class="wheel-pointer"></div>
-        <div class="wheel" id="wheelEl"><div class="wheel-core"><span>✦</span></div></div>
-        <button class="act-btn act-done" onclick="spinRoulette()">Крутить рулетку</button>
+        <button onclick="drawTask('dare')" class="glass-card rounded-2xl p-3.5 text-right border-dare/30 bg-dare/[0.06] active:scale-95 transition">
+          <div class="flex items-center justify-between mb-1">
+            <svg class="w-4 h-4 text-dare" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v10"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>
+            <span class="text-[10px] font-mono uppercase tracking-wider text-dare font-semibold">Dare</span>
+          </div>
+          <div class="text-base font-bold tracking-tight">Действие</div>
+          <div class="text-[11px] text-gray-400 mt-0.5">+10 SCoins</div>
+        </button>
+      </div>
+
+      <!-- Categories -->
+      <div>
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Колоды (10)</span>
+          <span id="selectedDeckName" class="text-xs text-truth font-medium">Классика</span>
+        </div>
+        <div id="catGrid" class="grid grid-cols-2 gap-2.5"></div>
       </div>
     </section>
 
-    <section id="tab-shop" class="panel hidden">
-      <div class="panel-kicker">Новые возможности</div>
-      <h2 class="panel-title">Магазин</h2>
-      <p class="panel-sub">Добавь немного искр в игру.</p>
-      <div class="shop-item">
-        <div class="shop-symbol">✦</div>
-        <div class="shop-info"><h4>VIP на 24 часа</h4><p>Открывает VIP-категории на один день</p></div>
-        <button class="buy-btn" onclick="buyShop('vip_day',2500,'VIP на 24 часа')">2500 ✦</button>
+    <!-- SCREEN 2: ACTIVE TASK & 60s TIMER -->
+    <section id="screen-task" class="screen space-y-4">
+      <div class="flex items-center justify-between">
+        <button onclick="goScreen('lobby')" class="glass-card rounded-xl px-3 py-2 text-xs font-medium text-gray-300 flex items-center gap-1.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M15 18l-6-6 6-6"/></svg>
+          Назад
+        </button>
+        <div class="glass-card rounded-full px-3 py-1.5 text-xs font-mono text-gray-300">Пас: -5 SCoins</div>
       </div>
-      <div class="shop-item">
-        <div class="shop-symbol">↗</div>
-        <div class="shop-info"><h4>Снять штраф</h4><p>Убирает один ранее полученный штраф</p></div>
-        <button class="buy-btn" onclick="buyShop('unpenalty',20,'Снятие штрафа')">20 ✦</button>
+
+      <div class="glass-card rounded-3xl p-6 min-h-[280px] flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1 bg-white/10">
+          <div id="timerFill" class="h-full bg-truth transition-all duration-1000" style="width:100%"></div>
+        </div>
+        <div class="flex items-center justify-between">
+          <span id="taskBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-truth/15 text-truth">Правда</span>
+          <span id="timerDisplay" class="font-mono text-2xl font-bold tracking-tight">01:00</span>
+        </div>
+        <div id="taskText" class="text-xl font-semibold leading-snug my-6">Загрузка задания...</div>
+        <div class="flex items-center justify-between text-xs text-gray-400 pt-3 border-t border-white/10">
+          <span id="taskCatFoot">Классика</span>
+          <span class="font-mono text-truth">+10 SCoins</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-[1fr_1.6fr] gap-2.5">
+        <button onclick="finishTask(false)" class="glass-card rounded-2xl py-3.5 text-sm font-semibold text-gray-300 active:scale-95 transition">Пропустить</button>
+        <button id="taskDoneBtn" onclick="finishTask(true)" class="rounded-2xl py-3.5 text-sm font-bold bg-truth text-[#001e2c] active:scale-95 transition">Выполнено</button>
       </div>
     </section>
 
-    <nav class="tabbar" aria-label="Основная навигация">
-      <button class="tab-btn active" onclick="switchTab('game',this)"><span class="tab-icon">◉</span>Игра</button>
-      <button class="tab-btn" onclick="switchTab('roulette',this)"><span class="tab-icon">◌</span>Рулетка</button>
-      <button class="tab-btn" onclick="switchTab('shop',this)"><span class="tab-icon">✧</span>Магазин</button>
-    </nav>
+    <!-- SCREEN 3: SOCIAL DISCOVERY (RADAR + CONFESSIONS + COMPATIBILITY) -->
+    <section id="screen-social" class="screen space-y-4">
+      <!-- Radar -->
+      <div class="glass-card rounded-3xl p-5 text-center relative overflow-hidden">
+        <div class="relative h-36 flex items-center justify-center mb-2">
+          <div class="absolute w-24 h-24 rounded-full border border-white/10"></div>
+          <div class="absolute w-36 h-36 rounded-full border border-white/5"></div>
+          <div class="absolute w-36 h-36 radar-orbit">
+            <span class="absolute -top-1 left-1/2 w-2 h-2 rounded-full bg-truth"></span>
+            <span class="absolute -bottom-1 left-1/2 w-2 h-2 rounded-full bg-dare"></span>
+          </div>
+          <img src="/spark-mascot.png" alt="Spark" class="h-16 w-auto relative z-10" />
+        </div>
+        <h2 class="text-base font-bold">Анонимный подбор</h2>
+        <p class="text-xs text-gray-400 mt-1 mb-3">1 на 1 или группа 3–6 человек · @username скрыт</p>
+        <button onclick="tg ? tg.close() : showToast('Откройте поиск в чате бота')" class="w-full py-2.5 rounded-xl bg-white text-obsidian text-xs font-bold">Открыть поиск в боте</button>
+      </div>
+
+      <!-- Compatibility -->
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold">Совместимость</span>
+          <span id="compatScore" class="font-mono text-sm font-bold text-truth">—%</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="compatA" type="text" placeholder="Имя 1" class="rounded-xl bg-obsidian/80 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-truth" />
+          <input id="compatB" type="text" placeholder="Имя 2" class="rounded-xl bg-obsidian/80 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-dare" />
+        </div>
+        <button onclick="checkCompat()" class="w-full py-2.5 rounded-xl bg-indigoDepth/40 border border-indigoDepth/60 text-xs font-semibold text-purple-200">Проверить совместимость</button>
+        <div id="compatResult" class="hidden text-xs text-gray-300 bg-white/5 rounded-xl p-3"></div>
+      </div>
+
+      <!-- Confessions Wall -->
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold">Стена признаний</span>
+          <span class="text-[11px] text-gray-400">Анонимно</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="confessInput" type="text" placeholder="Напиши свой секрет..." class="flex-1 rounded-xl bg-obsidian/80 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-truth" />
+          <button onclick="postConfession()" class="px-3.5 py-2 rounded-xl bg-truth text-[#001e2c] text-xs font-bold">Отправить</button>
+        </div>
+        <div id="confessList" class="space-y-2 max-h-60 overflow-y-auto no-scrollbar"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: WHEEL & OFFLINE PARTY -->
+    <section id="screen-wheel" class="screen space-y-4">
+      <div class="glass-card rounded-3xl p-5 text-center space-y-4">
+        <div class="flex flex-col items-center">
+          <div class="w-0 h-0 border-l-[8px] border-r-[8px] border-t-[14px] border-l-transparent border-r-transparent border-t-white mb-1"></div>
+          <div id="wheelEl" class="w-44 h-44 rounded-full border border-white/15 flex items-center justify-center wheel-spin" style="background: conic-gradient(rgba(56,189,248,0.28) 0deg 90deg, #14141c 90deg 180deg, rgba(251,113,133,0.28) 180deg 270deg, #14141c 270deg 360deg);">
+            <div class="w-16 h-16 rounded-full bg-obsidian border border-white/15 flex items-center justify-center overflow-hidden">
+              <img src="/spark-mascot.png" alt="Spark" class="h-12 w-auto" />
+            </div>
+          </div>
+        </div>
+        <div id="wheelResult" class="text-xs text-gray-300 font-medium">Добавьте имена для игры вживую или крутите сразу</div>
+        <button onclick="spinRoulette()" class="w-full py-3 rounded-2xl bg-white text-obsidian text-sm font-bold active:scale-95 transition">Крутить рулетку</button>
+      </div>
+
+      <!-- Offline Party Players -->
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="text-sm font-bold">Игроки вживую</div>
+        <div class="flex gap-2">
+          <input id="playerInput" type="text" placeholder="Имя игрока..." class="flex-1 rounded-xl bg-obsidian/80 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-truth" />
+          <button onclick="addPartyPlayer()" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">+ Добавить</button>
+        </div>
+        <div id="partyChips" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 5: STORE & PROFILE -->
+    <section id="screen-store" class="screen space-y-4">
+      <div class="glass-card rounded-3xl p-5 border-amberVip/30 relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-truth via-indigoDepth to-dare"></div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-lg font-bold">Spark Pass · VIP 18+</span>
+          <span class="px-2 py-0.5 rounded-full bg-amberVip/20 text-amberVip text-[11px] font-mono font-semibold">ALL ACCESS</span>
+        </div>
+        <ul class="text-xs text-gray-300 space-y-1.5 mb-4">
+          <li>• Все 4 закрытые VIP-колоды (включая Интим 18+)</li>
+          <li>• Без обязательных спонсорских подписок и рекламы</li>
+        </ul>
+        <button onclick="buyShop('vip_day', 2500, 'VIP 1 день')" class="w-full py-3 rounded-2xl bg-amberVip text-[#291500] text-sm font-bold">Активировать 1 день · 2 500 SCoins</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="buyShop('title_spark', 500, 'Титул Огонёк')" class="glass-card rounded-2xl p-4 text-left">
+          <div class="text-sm font-bold">Титул «Огонёк»</div>
+          <div class="text-xs font-mono text-truth mt-2">500 SCoins</div>
+        </button>
+        <button onclick="buyShop('title_legend', 1500, 'Титул Легенда')" class="glass-card rounded-2xl p-4 text-left">
+          <div class="text-sm font-bold">Титул «Легенда»</div>
+          <div class="text-xs font-mono text-dare mt-2">1 500 SCoins</div>
+        </button>
+        <button onclick="buyShop('freeze', 250, 'Заморозка серии')" class="glass-card rounded-2xl p-4 text-left">
+          <div class="text-sm font-bold">Заморозка серии</div>
+          <div class="text-xs font-mono text-gray-300 mt-2">250 SCoins</div>
+        </button>
+        <button onclick="buyShop('unpenalty', 150, 'Снять 1 штраф')" class="glass-card rounded-2xl p-4 text-left">
+          <div class="text-sm font-bold">Снять 1 штраф</div>
+          <div class="text-xs font-mono text-gray-300 mt-2">150 SCoins</div>
+        </button>
+      </div>
+
+      <button onclick="shareInvite()" class="glass-card rounded-2xl p-4 w-full flex items-center justify-between text-left">
+        <div>
+          <div class="text-sm font-bold">Пригласить друзей</div>
+          <div class="text-xs text-gray-400">+100 SCoins за каждого друга</div>
+        </div>
+        <span class="px-3 py-1.5 rounded-full bg-white text-obsidian text-xs font-bold">Поделиться</span>
+      </button>
+    </section>
   </div>
-  <script src="/spark.js"></script>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 z-50 glass-card rounded-full px-4 py-2 text-xs font-semibold opacity-0 pointer-events-none transition"></div>
+
+  <!-- Floating Liquid Glass Bottom Tab Bar -->
+  <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[406px] z-40 glass-card rounded-[28px] p-1.5 grid grid-cols-4 gap-1">
+    <button class="tab-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-semibold text-white bg-white/10" data-tab="lobby" onclick="goScreen('lobby', this)">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/></svg>
+      Игра
+    </button>
+    <button class="tab-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-medium text-gray-400" data-tab="social" onclick="goScreen('social', this)">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+      Общение
+    </button>
+    <button class="tab-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-medium text-gray-400" data-tab="wheel" onclick="goScreen('wheel', this)">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+      Рулетка
+    </button>
+    <button class="tab-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-medium text-gray-400" data-tab="store" onclick="goScreen('store', this)">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+      Магазин
+    </button>
+  </nav>
+
   <script>
-    (function () {
-      const sp = document.getElementById("islandSpark");
-      const ptr = document.getElementById("islandPointer");
-      if (!sp || !ptr) return;
-      let left = true;
-      setInterval(() => {
-        left = !left;
-        sp.dataset.side = left ? "truth" : "dare";
-        sp.classList.toggle("point-left", left);
-        sp.classList.toggle("point-right", !left);
-        ptr.textContent = left ? "👈" : "👉";
-        ptr.classList.toggle("right", !left);
-      }, 2200);
-    })();
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#07070b'); tg.setBackgroundColor('#07070b'); }
+    const tgUser = tg?.initDataUnsafe?.user || null;
+    const userId = tgUser ? tgUser.id : 0;
+    const userName = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : 'Игрок';
+
+    const CATEGORIES_META = [
+      { key: 'classic', title: 'Классика', sub: 'База', vip: false },
+      { key: 'party', title: 'Вечеринка', sub: 'Компания', vip: false },
+      { key: 'confessions', title: 'Откровения', sub: 'Секреты', vip: false },
+      { key: 'romantic', title: 'Романтика', sub: 'Для пар', vip: false },
+      { key: 'philosophical', title: 'Философия', sub: 'Глубоко', vip: false },
+      { key: 'funny', title: 'Ржака', sub: 'Юмор', vip: false },
+      { key: 'voice_tasks', title: 'Голосовые', sub: 'VIP', vip: true },
+      { key: 'extreme', title: 'Экстрим', sub: 'VIP', vip: true },
+      { key: 'hardcore', title: 'Хардкор', sub: 'VIP', vip: true },
+      { key: 'intimate_18', title: 'Интим 18+', sub: '18+ VIP', vip: true },
+    ];
+
+    let currentCat = 'classic';
+    let currentCatTitle = 'Классика';
+    let userVip = false;
+    let sparkSide = 'truth';
+    let currentTaskId = '';
+    let currentLocked = false;
+    let timerInterval = null;
+    let wheelAngle = 0;
+    let partyPlayers = JSON.parse(localStorage.getItem('spark_party_players') || '[]');
+
+    function haptic(s) { tg?.HapticFeedback?.impactOccurred(s || 'light'); }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.remove('opacity-0'); t.classList.add('opacity-100');
+      setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }, 2200);
+    }
+
+    setInterval(() => {
+      sparkSide = sparkSide === 'truth' ? 'dare' : 'truth';
+      const el = document.getElementById('sparkMascot');
+      if (el) {
+        el.classList.toggle('spark-left', sparkSide === 'truth');
+        el.classList.toggle('spark-right', sparkSide === 'dare');
+      }
+    }, 2400);
+
+    function renderCategories() {
+      const grid = document.getElementById('catGrid');
+      grid.innerHTML = CATEGORIES_META.map((c, idx) => {
+        const active = c.key === currentCat;
+        const lockSvg = c.vip && !userVip
+          ? `<svg class="w-3.5 h-3.5 text-amberVip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`
+          : `<span class="text-[11px] font-mono text-gray-500">${String(idx + 1).padStart(2, '0')}</span>`;
+        return `<button onclick="selectCat('${c.key}','${c.title}')" class="glass-card rounded-2xl p-3.5 text-left transition ${active ? 'border-white/30 bg-white/[0.08]' : ''}">
+          <div class="flex items-center justify-between mb-2">${lockSvg}<span class="text-[10px] font-mono ${c.vip ? 'text-amberVip' : 'text-gray-500'}">${c.sub}</span></div>
+          <div class="text-sm font-semibold">${c.title}</div>
+        </button>`;
+      }).join('');
+    }
+
+    function selectCat(key, title) {
+      currentCat = key; currentCatTitle = title;
+      document.getElementById('selectedDeckName').textContent = title;
+      renderCategories(); haptic('light');
+    }
+
+    function setPlayMode(mode) {
+      document.getElementById('modeOfflineBtn').className = mode === 'offline' ? 'py-2 rounded-xl bg-white/10 text-white transition' : 'py-2 rounded-xl text-gray-400 transition';
+      document.getElementById('modeOnlineBtn').className = mode === 'online' ? 'py-2 rounded-xl bg-white/10 text-white transition' : 'py-2 rounded-xl text-gray-400 transition';
+      if (mode === 'online') goScreen('social');
+    }
+
+    function goScreen(id, btn) {
+      haptic('light');
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + id)?.classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const match = b.dataset.tab === id || (id === 'task' && b.dataset.tab === 'lobby');
+        b.className = match
+          ? 'tab-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-semibold text-white bg-white/10'
+          : 'tab-btn py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-medium text-gray-400';
+      });
+      if (id !== 'task' && timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      if (id === 'social') loadConfessions();
+    }
+
+    async function loadProfile() {
+      try {
+        const r = await fetch(`/api/profile?user_id=${userId}&name=${encodeURIComponent(userName)}`);
+        const d = await r.json();
+        document.getElementById('coinsVal').textContent = d.score ?? 0;
+        userVip = !!d.vip;
+        document.getElementById('vipBadge').classList.toggle('hidden', !userVip);
+        if (d.online_users !== undefined) document.getElementById('onlineCount').textContent = d.online_users;
+        if (d.total_users !== undefined) document.getElementById('totalCount').textContent = d.total_users;
+      } catch {}
+      renderCategories();
+    }
+
+    async function drawTask(kind, prefixText = '') {
+      haptic('medium');
+      const badge = document.getElementById('taskBadge');
+      const doneBtn = document.getElementById('taskDoneBtn');
+      const fill = document.getElementById('timerFill');
+      document.getElementById('taskCatFoot').textContent = currentCatTitle;
+
+      if (kind === 'truth') {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-truth/15 text-truth';
+        badge.textContent = 'Правда';
+        doneBtn.className = 'rounded-2xl py-3.5 text-sm font-bold bg-truth text-[#001e2c] active:scale-95 transition';
+        fill.className = 'h-full bg-truth transition-all duration-1000';
+      } else {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-dare/15 text-dare';
+        badge.textContent = 'Действие';
+        doneBtn.className = 'rounded-2xl py-3.5 text-sm font-bold bg-dare text-[#400010] active:scale-95 transition';
+        fill.className = 'h-full bg-dare transition-all duration-1000';
+      }
+
+      document.getElementById('taskText').textContent = 'Загрузка...';
+      goScreen('task');
+      try {
+        const r = await fetch(`/api/task?cat=${encodeURIComponent(currentCat)}&kind=${encodeURIComponent(kind)}&user_id=${userId}`);
+        const d = await r.json();
+        currentTaskId = d.task_id || '';
+        currentLocked = !!d.locked;
+        document.getElementById('taskText').textContent = (prefixText ? prefixText + '\n\n' : '') + d.text;
+        doneBtn.textContent = currentLocked ? 'Открыть Магазин' : 'Выполнено';
+      } catch {
+        currentLocked = false;
+        document.getElementById('taskText').textContent = 'Расскажите о самом спонтанном поступке этого года.';
+      }
+      startTimer(60);
+    }
+
+    function startTimer(sec) {
+      clearInterval(timerInterval);
+      let left = sec;
+      const disp = document.getElementById('timerDisplay');
+      const fill = document.getElementById('timerFill');
+      const tick = () => {
+        disp.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+        fill.style.width = `${(left / sec) * 100}%`;
+      };
+      tick();
+      timerInterval = setInterval(() => { if (left > 0) { left--; tick(); } else clearInterval(timerInterval); }, 1000);
+    }
+
+    async function finishTask(ok) {
+      if (currentLocked) { goScreen('store'); return; }
+      haptic(ok ? 'heavy' : 'light');
+      if (userId) {
+        try {
+          const r = await fetch('/api/complete', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId, name: userName, ok, task_id: currentTaskId }),
+          });
+          const d = await r.json();
+          if (d.score !== undefined) document.getElementById('coinsVal').textContent = d.score;
+        } catch {}
+      }
+      showToast(ok ? '+10 SCoins' : '-5 SCoins');
+      goScreen('lobby');
+    }
+
+    function renderParty() {
+      const box = document.getElementById('partyChips');
+      box.innerHTML = partyPlayers.map((p, i) =>
+        `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-xs">${p}<button onclick="removePartyPlayer(${i})" class="text-gray-400">×</button></span>`
+      ).join('');
+      localStorage.setItem('spark_party_players', JSON.stringify(partyPlayers));
+    }
+    function addPartyPlayer() {
+      const inp = document.getElementById('playerInput');
+      const name = inp.value.trim();
+      if (!name) return;
+      partyPlayers.push(name); inp.value = ''; renderParty();
+    }
+    function removePartyPlayer(i) { partyPlayers.splice(i, 1); renderParty(); }
+
+    function spinRoulette() {
+      haptic('medium');
+      wheelAngle += 1080 + Math.floor(Math.random() * 360);
+      document.getElementById('wheelEl').style.transform = `rotate(${wheelAngle}deg)`;
+      const kind = Math.random() < 0.5 ? 'truth' : 'dare';
+      let prefix = '';
+      if (partyPlayers.length >= 2) {
+        const asker = partyPlayers[Math.floor(Math.random() * partyPlayers.length)];
+        const others = partyPlayers.filter(x => x !== asker);
+        const target = others[Math.floor(Math.random() * others.length)] || asker;
+        prefix = `${asker} → ${target}`;
+      } else if (partyPlayers.length === 1) {
+        prefix = `Игрок: ${partyPlayers[0]}`;
+      }
+      document.getElementById('wheelResult').textContent = 'Колесо крутится...';
+      setTimeout(() => {
+        document.getElementById('wheelResult').textContent = prefix || 'Выбрано!';
+        drawTask(kind, prefix);
+      }, 2800);
+    }
+
+    async function loadConfessions() {
+      try {
+        const r = await fetch('/api/confessions');
+        const d = await r.json();
+        const items = d.items || d.confessions || [];
+        document.getElementById('confessList').innerHTML = items.map(it =>
+          `<div class="rounded-xl bg-white/5 p-3 text-xs flex items-start justify-between gap-2">
+            <span class="text-gray-200">${it.text}</span>
+            <button onclick="likeConfession(${it.id})" class="shrink-0 px-2 py-1 rounded-lg bg-white/10 text-dare font-mono">♥ ${it.likes || 0}</button>
+          </div>`
+        ).join('') || '<div class="text-xs text-gray-500">Пока нет признаний — будь первым</div>';
+      } catch {}
+    }
+
+    async function postConfession() {
+      const inp = document.getElementById('confessInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      await fetch('/api/confessions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId, text }),
+      });
+      inp.value = ''; showToast('Опубликовано анонимно'); loadConfessions();
+    }
+
+    async function likeConfession(id) {
+      await fetch('/api/confessions/react', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confession_id: id, user_id: userId }),
+      }).catch(() => {});
+      loadConfessions();
+    }
+
+    async function checkCompat() {
+      const a = document.getElementById('compatA').value.trim() || userName;
+      const b = document.getElementById('compatB').value.trim() || 'Собеседник';
+      try {
+        const r = await fetch('/api/compat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name_a: a, name_b: b, user_id: userId }),
+        });
+        const d = await r.json();
+        document.getElementById('compatScore').textContent = `${d.score ?? 87}%`;
+        const box = document.getElementById('compatResult');
+        box.textContent = d.prompt || d.verdict || `${a} + ${b}: отличная химия!`;
+        box.classList.remove('hidden');
+      } catch {}
+    }
+
+    async function buyShop(itemKey, cost, label) {
+      if (!userId) { showToast('Откройте внутри Telegram'); return; }
+      const r = await fetch('/api/shop', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId, name: userName, item_key: itemKey, cost }),
+      });
+      const d = await r.json();
+      if (!d.ok) { showToast(`Нужно ${cost} SCoins`); return; }
+      document.getElementById('coinsVal').textContent = d.score;
+      showToast(`Куплено: ${label}`); loadProfile();
+    }
+
+    function shareInvite() {
+      const link = `https://t.me/pravda_deistvie_game_bot?start=ref_${userId}`;
+      const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Заходи в Spark: Правда или действие 18+!')}`;
+      if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+      else window.open(shareUrl, '_blank');
+    }
+
+    renderCategories();
+    renderParty();
+    loadProfile();
   </script>
 </body>
 </html>
