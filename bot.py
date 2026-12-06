@@ -1,10 +1,14 @@
 import asyncio
+from collections import deque
 import logging
 import os
 import random
+import secrets
+import time
+from datetime import date
 from html import escape
 
-from aiogram import Bot, Dispatcher, F, Router
+from aiogram import BaseMiddleware, Bot, Dispatcher, F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -14,6 +18,9 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InlineQuery,
+    InlineQueryResultArticle,
+    InputTextMessageContent,
     KeyboardButton,
     LabeledPrice,
     MenuButtonWebApp,
@@ -27,17 +34,33 @@ from dotenv import load_dotenv
 import db
 from tasks import CATEGORIES
 from tasks_en import EN_CATEGORIES
+from tasks_social import CONVERSATION_TWISTS, CONVERSATION_TWISTS_EN
 
 load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 MOD_CHAT_ID = os.getenv("MOD_CHAT_ID", "-1005987835641").strip()
+BOT_USERNAME = "pravda_deistvie_game_bot"
 
-GROUP_CHAT_ID = -1005683839601
 GROUP_INVITE_URL = "https://t.me/+BOFcZVv8szhkYmVk"
 NEWS_CHANNEL_URL = "https://t.me/+iz0jBxU7rBE5ZmZk"
 
 logging.basicConfig(level=logging.INFO)
 router = Router()
+
+
+class ActivityMiddleware(BaseMiddleware):
+    async def __call__(self, handler, event, data):
+        user = getattr(event, "from_user", None)
+        if user and not getattr(user, "is_bot", False):
+            try:
+                db.touch_user(user.id, user.full_name, user.username)
+            except Exception:
+                pass
+        return await handler(event, data)
+
+
+router.message.outer_middleware(ActivityMiddleware())
+router.callback_query.outer_middleware(ActivityMiddleware())
 
 PENALTY_SPARKS = 5
 PUNISHMENTS = [
@@ -54,16 +77,119 @@ EN_CAT_TITLES = {
     "romantic": "Romantic",
     "philosophical": "Philosophy",
     "funny": "Funny",
+    "flags": "Red & Green Flags",
+    "late_night": "Late Night Talk",
+    "dilemmas": "Wild Dilemmas",
+    "flirt_chemistry": "Flirt & Chemistry",
     "voice_tasks": "Voice & Video Circles",
     "extreme": "Extreme",
     "hardcore": "Hardcore",
     "intimate_18": "Intimate 18+",
 }
 
+COMPAT_QUESTIONS = [
+    {
+        "q": "Идеальный вечер вдвоём — это…",
+        "q_en": "Your ideal evening together is…",
+        "a": "🍕 Уют дома, плед, кино и долгий разговор",
+        "b": "🌃 Ночной город, спонтанный бар и приключения",
+        "a_en": "🍕 Cozy night in with movies & deep talk",
+        "b_en": "🌃 Late-night city drive & spontaneous bar",
+        "bond": "Обсудите прямо сейчас: куда вы реально выберетесь или что устроите в ближайший свободный вечер?",
+    },
+    {
+        "q": "Когда между вами возникает напряжение или спор:",
+        "q_en": "When tension or an argument comes up:",
+        "a": "⚡ Сразу проговорить всё прямо и эмоционально",
+        "b": "🌙 Выдохнуть 20 минут в тишине и обсудить спокойно",
+        "a_en": "⚡ Say everything straight out right away",
+        "b_en": "🌙 Cool down for 20 minutes, then talk calmly",
+        "bond": "Договоритесь на берегу: какой сигнал вы будете подавать друг другу, если эмоции зашкаливают?",
+    },
+    {
+        "q": "Комфортный ритм общения в течение дня:",
+        "q_en": "Your ideal texting rhythm during the day:",
+        "a": "💬 На связи весь день: кружочки, мемы и голосовые",
+        "b": "🔥 Редко днём, но вечером 100% внимания друг другу",
+        "a_en": "💬 Texting, voice notes & memes all day",
+        "b_en": "🔥 Busy by day, 100% undivided focus at night",
+        "bond": "Признайтесь друг другу: что в переписке радует вас сильнее всего, а что быстро утомляет?",
+    },
+    {
+        "q": "Отношение к безумным идеям и авантюрам:",
+        "q_en": "How do you handle wild ideas & spontaneity:",
+        "a": "✈️ Собраться за 40 минут и сорваться без плана",
+        "b": "🗺 Продумать маршрут, детали и красивый комфорт",
+        "a_en": "✈️ Pack in 40 minutes and just go",
+        "b_en": "🗺 Plan the route, aesthetics & comfort",
+        "bond": "Придумайте за 1 минуту одну авантюру, где спонтанность одного соединится с комфортом другого!",
+    },
+    {
+        "q": "Что включает искру и притяжение быстрее всего:",
+        "q_en": "What sparks attraction fastest for you:",
+        "a": "🧠 Острый ум, дерзкий юмор и подколы",
+        "b": "❤️ Тёплая забота, взгляд и тактильная близость",
+        "a_en": "🧠 Sharp wit, banter & playful teasing",
+        "b_en": "❤️ Warm care, eye contact & closeness",
+        "bond": "Скажите друг другу честно: что именно первым зацепило ваше внимание в собеседнике?",
+    },
+]
+
+_RECENT_TASKS: dict[int, deque[str]] = {}
+_WEB_ISSUED_TASKS: dict[str, tuple[int, bool, float]] = {}
+
+
+def fmt_num(n: int) -> str:
+    return f"{int(n):,}".replace(",", " ")
+
+
+def pick_non_repeating(scope_id: int, pool: list, text_fn=lambda x: x):
+    """Выбирает карточку без повторов последних 28 заданий для данного игрока/чата."""
+    if not pool:
+        raise ValueError("Empty task pool")
+    if len(_RECENT_TASKS) > 2000:
+        _RECENT_TASKS.clear()
+    hist = _RECENT_TASKS.get(scope_id)
+    if hist is None:
+        hist = deque(maxlen=28)
+        _RECENT_TASKS[scope_id] = hist
+    fresh = [item for item in pool if text_fn(item) not in hist]
+    chosen = random.choice(fresh if fresh else pool)
+    hist.append(text_fn(chosen))
+    return chosen
+
+
+def pick_twist(kind: str, lang: str = "ru") -> str:
+    src = CONVERSATION_TWISTS_EN if lang == "en" else CONVERSATION_TWISTS
+    arr = src.get("truth" if kind == "truth" else "dare", src["truth"])
+    return random.choice(arr)
+
+
+def compat_verdict(pct: int, lang: str = "ru") -> str:
+    if lang == "en":
+        if pct >= 90:
+            return "💘 Soulmate Frequency"
+        if pct >= 78:
+            return "🔥 Magnetic Chemistry"
+        if pct >= 65:
+            return "✨ Explosive Balance"
+        return "⚡ Opposites Attract"
+    if pct >= 90:
+        return "💘 Редкий резонанс на одной волне"
+    if pct >= 78:
+        return "🔥 Магнитная химия и живой интерес"
+    if pct >= 65:
+        return "✨ Идеальный баланс сходств и контрастов"
+    return "⚡ Притяжение противоположностей"
+
 
 class CustomTaskForm(StatesGroup):
     choosing_scope = State()
     choosing_kind = State()
+    entering_text = State()
+
+
+class ConfessionForm(StatesGroup):
     entering_text = State()
 
 
@@ -194,17 +320,45 @@ def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyb
     webapp_url = get_webapp_url()
     if lang == "en":
         rows = [
-            [InlineKeyboardButton(text="📱 Offline Game (In Person)", callback_data="offline:start")],
-            [InlineKeyboardButton(text="🌐 Online Mode", callback_data="menu:online")],
-            [InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"), InlineKeyboardButton(text="🎁 Daily Bonus", callback_data="menu:bonus")],
+            [
+                InlineKeyboardButton(text="🎯 Truth", callback_data="pick:truth"),
+                InlineKeyboardButton(text="🎲 Random", callback_data="pick:random"),
+                InlineKeyboardButton(text="🔥 Dare", callback_data="pick:dare"),
+            ],
+            [
+                InlineKeyboardButton(text="📱 Offline Party", callback_data="offline:start"),
+                InlineKeyboardButton(text="🌐 Online Mode", callback_data="menu:online"),
+            ],
+            [
+                InlineKeyboardButton(text="💘 Compatibility", callback_data="menu:compat"),
+                InlineKeyboardButton(text="🎭 Confessions Wall", callback_data="menu:wall"),
+            ],
+            [
+                InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"),
+                InlineKeyboardButton(text="🎁 Daily Bonus", callback_data="menu:bonus"),
+            ],
         ]
         if webapp_url:
             rows.insert(0, [InlineKeyboardButton(text="🔥 Open Mini App", web_app=WebAppInfo(url=webapp_url))])
         return InlineKeyboardMarkup(inline_keyboard=rows)
     rows = [
-        [InlineKeyboardButton(text="📱 Оффлайн-игра (вживую)", callback_data="offline:start")],
-        [InlineKeyboardButton(text="🌐 Онлайн-режим", callback_data="menu:online")],
-        [InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"), InlineKeyboardButton(text="🎁 Бонус дня", callback_data="menu:bonus")],
+        [
+            InlineKeyboardButton(text="🎯 Правда", callback_data="pick:truth"),
+            InlineKeyboardButton(text="🎲 Случайно", callback_data="pick:random"),
+            InlineKeyboardButton(text="🔥 Действие", callback_data="pick:dare"),
+        ],
+        [
+            InlineKeyboardButton(text="📱 Оффлайн-компания", callback_data="offline:start"),
+            InlineKeyboardButton(text="🌐 Онлайн-режим", callback_data="menu:online"),
+        ],
+        [
+            InlineKeyboardButton(text="💘 Совместимость", callback_data="menu:compat"),
+            InlineKeyboardButton(text="🎭 Стена признаний", callback_data="menu:wall"),
+        ],
+        [
+            InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"),
+            InlineKeyboardButton(text="🎁 Бонус дня", callback_data="menu:bonus"),
+        ],
     ]
     if webapp_url:
         rows.insert(0, [InlineKeyboardButton(text="🔥 Открыть Mini App", web_app=WebAppInfo(url=webapp_url))])
@@ -248,7 +402,13 @@ def task_action_keyboard(kind: str, lang: str = "ru") -> InlineKeyboardMarkup:
         )
     row1.append(
         InlineKeyboardButton(
-            text=f"⚡ Skip (-{PENALTY_SPARKS} SCoins)" if lang == "en" else f"⚡ Отказаться (-{PENALTY_SPARKS} SCoins)",
+            text="🔄 Reroll" if lang == "en" else "🔄 Другая",
+            callback_data="task:reroll",
+        )
+    )
+    row1.append(
+        InlineKeyboardButton(
+            text=f"⚡ Skip (-{PENALTY_SPARKS})" if lang == "en" else f"⚡ Пас (-{PENALTY_SPARKS})",
             callback_data="task:penalty",
         )
     )
@@ -256,8 +416,15 @@ def task_action_keyboard(kind: str, lang: str = "ru") -> InlineKeyboardMarkup:
         inline_keyboard=[
             row1,
             [
-                InlineKeyboardButton(text="🎯 More Truth" if lang == "en" else "🎯 Ещё Правда", callback_data="pick:truth"),
-                InlineKeyboardButton(text="🔥 More Dare" if lang == "en" else "🔥 Ещё Действие", callback_data="pick:dare"),
+                InlineKeyboardButton(
+                    text="💬 Conversation Twist (2x Fun)" if lang == "en" else "💬 Поворот для двоих (на общение)",
+                    callback_data=f"task:twist:{kind}",
+                )
+            ],
+            [
+                InlineKeyboardButton(text="🎯 Truth" if lang == "en" else "🎯 Ещё Правда", callback_data="pick:truth"),
+                InlineKeyboardButton(text="🎲 Random" if lang == "en" else "🎲 Случайно", callback_data="pick:random"),
+                InlineKeyboardButton(text="🔥 Dare" if lang == "en" else "🔥 Ещё Действие", callback_data="pick:dare"),
             ],
             [InlineKeyboardButton(text="📂 Categories" if lang == "en" else "📂 Категории", callback_data="menu:categories")],
         ]
@@ -315,6 +482,10 @@ def match_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
                     InlineKeyboardButton(text="🔥 Dare", callback_data="match:ask:dare"),
                 ],
                 [
+                    InlineKeyboardButton(text="💘 Compatibility Test", callback_data="compat:start_pair"),
+                    InlineKeyboardButton(text="⚡ Icebreaker", callback_data="match:quick"),
+                ],
+                [
                     InlineKeyboardButton(text="🎁 Gift VIP", callback_data="match:gift_vip"),
                     InlineKeyboardButton(text="🤝 Exchange Contacts", callback_data="match:contacts"),
                 ],
@@ -326,6 +497,10 @@ def match_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton(text="🎯 Правда", callback_data="match:ask:truth"),
                 InlineKeyboardButton(text="🔥 Действие", callback_data="match:ask:dare"),
+            ],
+            [
+                InlineKeyboardButton(text="💘 Наша совместимость", callback_data="compat:start_pair"),
+                InlineKeyboardButton(text="⚡ Вопрос на сближение", callback_data="match:quick"),
             ],
             [
                 InlineKeyboardButton(text="🎁 Подарить VIP", callback_data="match:gift_vip"),
@@ -384,8 +559,11 @@ def format_categories_summary(user_id: int, chat_id: int, lang: str) -> str:
     return ", ".join(names) if names else ("🎲 Classic" if lang == "en" else "🎲 Классика")
 
 
-async def ensure_ready(message: Message, user_id: int, name: str) -> str | None:
-    db.ensure_user(user_id, name, getattr(message.from_user, "username", None) if hasattr(message, "from_user") and message.from_user else None)
+async def ensure_ready(message: Message, user_id: int, name: str, username: str | None = None) -> str | None:
+    if username is None and hasattr(message, "from_user") and message.from_user:
+        if not getattr(message.from_user, "is_bot", False) and message.from_user.id == user_id:
+            username = message.from_user.username
+    db.ensure_user(user_id, name, username)
     if db.is_banned(user_id):
         await message.answer("🚫 Доступ ограничен администратором.")
         return None
@@ -408,32 +586,47 @@ async def ensure_ready(message: Message, user_id: int, name: str) -> str | None:
     return lang
 
 
-async def send_home(message: Message, user_id: int, name: str) -> None:
-    lang = await ensure_ready(message, user_id, name)
+def format_pulse_banner(pulse: dict, lang: str = "ru") -> str:
+    online_s = fmt_num(pulse["online_users"])
+    total_s = fmt_num(pulse["total_users"])
+    live_waiting = pulse["waiting_1v1"] + sum(pulse["waiting_by_size"].values())
+    if lang == "en":
+        base = f"🟢 Online now: <b>{online_s}</b>  •  👥 Total players: <b>{total_s}</b>"
+        if live_waiting > 0:
+            base += f"\n🔎 Looking for game right now: <b>{live_waiting}</b>"
+        return base
+    base = f"🟢 Сейчас онлайн: <b>{online_s}</b>  •  👥 Всего в Spark: <b>{total_s}</b>"
+    if live_waiting > 0:
+        base += f"\n🔎 Ищут компанию прямо сейчас: <b>{live_waiting}</b>"
+    return base
+
+
+async def send_home(message: Message, user_id: int, name: str, username: str | None = None) -> None:
+    lang = await ensure_ready(message, user_id, name, username)
     if not lang:
         return
     is_group = message.chat.type in ("group", "supergroup")
     row = db.get_user_profile(user_id, name)
     vip_str = db.get_vip_until(user_id)
-    total_users, online_users = db.get_public_counts()
+    pulse = db.get_live_pulse()
     mode_lbl = {"duo": "👥 2 игрока / Duo", "group": "🎉 Компания 3+ / Group", "both": "🎲 Любой / Any"}.get(row["game_mode"], "🎲 Any")
     if lang == "en":
         vip_line = f"👑 Status: <b>{vip_str}</b>" if vip_str else "🔒 VIP 18+: inactive"
         text = (
-            "🪙 <b>Spark: Truth or Dare</b>\n\n"
-            f"Categories: {format_categories_summary(user_id, message.chat.id, lang)}\n"
-            f"Mode: <b>{mode_lbl}</b> | SCoins: <b>{row['score']} 🪙</b>\n"
-            f"{vip_line}\n"
-            f"👥 Players: <b>{total_users}</b> | 🟢 Online: <b>{online_users}</b>"
+            "✨ <b>Spark: Truth or Dare</b>\n"
+            f"{format_pulse_banner(pulse, lang)}\n\n"
+            f"📂 Decks: {format_categories_summary(user_id, message.chat.id, lang)}\n"
+            f"🎛 Mode: <b>{mode_lbl}</b> | 🪙 SCoins: <b>{row['score']}</b>\n"
+            f"{vip_line}"
         )
     else:
         vip_line = f"👑 Статус: <b>{vip_str}</b>" if vip_str else "🔒 VIP 18+: не активен"
         text = (
-            "🪙 <b>Spark: Правда или действие</b>\n\n"
-            f"Категории: {format_categories_summary(user_id, message.chat.id, lang)}\n"
-            f"Режим: <b>{mode_lbl}</b> | SCoins: <b>{row['score']} 🪙</b>\n"
-            f"{vip_line}\n"
-            f"👥 Всего игроков: <b>{total_users}</b> | 🟢 Онлайн: <b>{online_users}</b>"
+            "✨ <b>Spark: Правда или действие</b>\n"
+            f"{format_pulse_banner(pulse, lang)}\n\n"
+            f"📂 Колоды: {format_categories_summary(user_id, message.chat.id, lang)}\n"
+            f"🎛 Режим: <b>{mode_lbl}</b> | 🪙 SCoins: <b>{row['score']}</b>\n"
+            f"{vip_line}"
         )
     if not is_group:
         await message.answer(text, parse_mode="HTML", reply_markup=reply_menu(lang))
@@ -446,11 +639,13 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
     row = db.get_user_profile(user_id, name)
     vip_active = db.is_vip(user_id)
     vip_str = db.get_vip_until(user_id)
+    pulse = db.get_live_pulse()
     title = get_title(int(row["completed"]), vip_active, row["custom_title"], lang)
     if lang == "en":
         status = vip_str if vip_str else "Free"
         text = (
-            f"👤 <b>Profile: {escape(name)}</b>\n\n"
+            f"👤 <b>Profile: {escape(name)}</b>\n"
+            f"🟢 Online: <b>{fmt_num(pulse['online_users'])}</b> • 👥 Total: <b>{fmt_num(pulse['total_users'])}</b>\n\n"
             f"🆔 ID: <code>{user_id}</code>\n"
             f"🎖 Title: <b>{escape(title)}</b>\n"
             f"👑 Subscription: <b>{escape(status)}</b>\n"
@@ -461,15 +656,19 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
         rows = []
         if not vip_active:
             rows.append([InlineKeyboardButton(text="⭐ Buy VIP 18+", callback_data="menu:vip")])
-        rows.append([InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop")])
-        rows.append([InlineKeyboardButton(text="🤝 Referral / Partner", callback_data="profile:ref")])
+        rows.append([
+            InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop"),
+            InlineKeyboardButton(text="🏆 Top Players", callback_data="menu:leaders"),
+        ])
+        rows.append([InlineKeyboardButton(text="🤝 Invite Friends (+100 🪙)", callback_data="profile:ref")])
         rows.append([InlineKeyboardButton(text="💡 Support & Ideas", callback_data="support:start")])
         rows.append([InlineKeyboardButton(text="🌐 Switch Language (RU/EN)", callback_data="profile:lang")])
         rows.append([InlineKeyboardButton(text="🔄 Reset Settings", callback_data="profile:reset")])
     else:
         status = vip_str if vip_str else "Базовый (без VIP)"
         text = (
-            f"👤 <b>Профиль: {escape(name)}</b>\n\n"
+            f"👤 <b>Профиль: {escape(name)}</b>\n"
+            f"🟢 Онлайн: <b>{fmt_num(pulse['online_users'])}</b> • 👥 Всего: <b>{fmt_num(pulse['total_users'])}</b>\n\n"
             f"🆔 ID: <code>{user_id}</code>\n"
             f"🎖 Титул: <b>{escape(title)}</b>\n"
             f"👑 Подписка: <b>{escape(status)}</b>\n"
@@ -480,8 +679,11 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
         rows = []
         if not vip_active:
             rows.append([InlineKeyboardButton(text="⭐ Купить VIP 18+", callback_data="menu:vip")])
-        rows.append([InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop")])
-        rows.append([InlineKeyboardButton(text="🤝 Партнёрская программа", callback_data="profile:ref")])
+        rows.append([
+            InlineKeyboardButton(text="🛒 Spark Store", callback_data="menu:shop"),
+            InlineKeyboardButton(text="🏆 Топ игроков", callback_data="menu:leaders"),
+        ])
+        rows.append([InlineKeyboardButton(text="🤝 Пригласить друзей (+100 🪙)", callback_data="profile:ref")])
         rows.append([InlineKeyboardButton(text="💡 Поддержка / Идеи", callback_data="support:start")])
         rows.append([InlineKeyboardButton(text="🌐 Сменить язык (RU/EN)", callback_data="profile:lang")])
         rows.append([InlineKeyboardButton(text="🔄 Сбросить настройки", callback_data="profile:reset")])
@@ -490,7 +692,7 @@ async def send_profile(target: Message, user_id: int, name: str) -> None:
         rows.append(
             [
                 InlineKeyboardButton(text="📊 Статистика", callback_data="admin:stats"),
-                InlineKeyboardButton(text="🎁 Подарить VIP", callback_data="admin:give_vip"),
+                InlineKeyboardButton(text="🎁 Подарить", callback_data="admin:give_vip"),
                 InlineKeyboardButton(text="📢 Реклама", callback_data="admin:ads"),
             ]
         )
@@ -548,8 +750,10 @@ async def send_sponsor_gate(target_message: Message, missing: list, lang: str) -
     await target_message.answer(txt, parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
 
 
-async def issue_task(target_message: Message, user_id: int, name: str, kind: str) -> None:
-    lang = await ensure_ready(target_message, user_id, name)
+async def issue_task(target_message: Message, user_id: int, name: str, kind: str, username: str | None = None) -> None:
+    if kind == "random":
+        kind = random.choice(["truth", "dare"])
+    lang = await ensure_ready(target_message, user_id, name, username)
     if not lang:
         return
     if target_message.chat.type == "private":
@@ -586,7 +790,8 @@ async def issue_task(target_message: Message, user_id: int, name: str, kind: str
         for item in CATEGORIES["classic"][kind]:
             pool.append(("🎲 Classic" if lang == "en" else "🎲 Классика", item["text"], False))
 
-    cat_label, task_text, is_vip_task = random.choice(pool)
+    scope_id = target_message.chat.id if target_message.chat.type in ("group", "supergroup") else user_id
+    cat_label, task_text, is_vip_task = pick_non_repeating(scope_id, pool, text_fn=lambda x: x[1])
     db.set_active_task(
         user_id=user_id,
         chat_id=target_message.chat.id,
@@ -598,11 +803,11 @@ async def issue_task(target_message: Message, user_id: int, name: str, kind: str
 
     if lang == "en":
         kind_label = "🎯 TRUTH" if kind == "truth" else "🔥 DARE"
-        hint = "Reply in chat or tap Done." if kind == "truth" else "Send a photo, video, circle or voice message!"
+        hint = "Reply in chat, tap Twist for 2-way play, or tap Answered." if kind == "truth" else "Send a photo, video, circle or voice message!"
         player_lbl = "Player"
     else:
         kind_label = "🎯 ПРАВДА" if kind == "truth" else "🔥 ДЕЙСТВИЕ"
-        hint = "Напишите ответ или нажмите кнопку." if kind == "truth" else "Отправьте фото, видео, кружочек или голосовое!"
+        hint = "Ответьте в чате, нажмите «Поворот для двоих» или кнопку ниже." if kind == "truth" else "Отправьте фото, видео, кружочек или голосовое!"
         player_lbl = "Игрок"
 
     kb = task_action_keyboard(kind, lang)
@@ -624,18 +829,27 @@ async def issue_task(target_message: Message, user_id: int, name: str, kind: str
 async def cmd_start(message: Message, state: FSMContext, bot: Bot) -> None:
     await state.clear()
     parts = (message.text or "").split(maxsplit=1)
-    if len(parts) == 2 and parts[1].startswith("ref_"):
-        ref_raw = parts[1][4:]
-        if ref_raw.isdigit():
-            ok, lvl2 = db.apply_referral(message.from_user.id, message.from_user.full_name, int(ref_raw))
-            if ok:
-                try:
-                    await bot.send_message(int(ref_raw), f"🤝 По вашей партнёрской ссылке пришёл игрок! Вам начислено +100 SCoins 🪙.")
-                    if lvl2:
-                        await bot.send_message(lvl2, f"🤝 Бонус 2-го уровня партнёрки: +25 SCoins 🪙!")
-                except Exception:
-                    pass
-    await send_home(message, message.from_user.id, message.from_user.full_name)
+    if len(parts) == 2:
+        arg = parts[1].strip()
+        if arg.startswith("ref_"):
+            ref_raw = arg[4:]
+            if ref_raw.isdigit():
+                ok, lvl2 = db.apply_referral(message.from_user.id, message.from_user.full_name, int(ref_raw))
+                if ok:
+                    try:
+                        await bot.send_message(int(ref_raw), "🤝 По вашей партнёрской ссылке пришёл игрок! Вам начислено +100 SCoins 🪙.")
+                        if lvl2:
+                            await bot.send_message(lvl2, "🤝 Бонус 2-го уровня партнёрки: +25 SCoins 🪙!")
+                    except Exception:
+                        pass
+        elif arg.startswith("compat_"):
+            code = arg[7:].strip()
+            db.ensure_user(message.from_user.id, message.from_user.full_name, message.from_user.username)
+            sess = db.get_compat_session(code)
+            if sess:
+                await send_compat_step(message, message.from_user.id, code, 0, [])
+                return
+    await send_home(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
 
 
 @router.message(Command("stats"))
@@ -693,94 +907,59 @@ async def cb_age_deny(callback: CallbackQuery) -> None:
 
 
 
+@router.message(Command("online"))
+async def cmd_online(message: Message) -> None:
+    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
+    if not lang:
+        return
+    txt, kb = build_online_dashboard(lang)
+    await message.answer(txt, parse_mode="HTML", reply_markup=kb)
+
+
+@router.message(Command("top"))
+async def cmd_top(message: Message) -> None:
+    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
+    if not lang:
+        return
+    await send_global_leaders(message, message.from_user.id, lang)
+
+
+@router.message(Command("wall"))
+async def cmd_wall(message: Message) -> None:
+    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
+    if not lang:
+        return
+    await send_confession_card(message, message.from_user.id, 0, edit=False)
+
+
+@router.message(Command("compat"))
+async def cmd_compat(message: Message) -> None:
+    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
+    if not lang:
+        return
+    await send_compat_step(message, message.from_user.id, "new", 0, [])
+
+
 @router.message(F.text.in_({"🎮 Начать игру", "🎮 Start Game"}))
 async def btn_start_game(message: Message) -> None:
-    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name)
+    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
     if not lang:
         return
     is_group = message.chat.type in ("group", "supergroup")
+    pulse = db.get_live_pulse()
     kb = main_inline_keyboard(is_group, lang)
-    await message.answer(
-        "🎮 <b>Choose Truth or Dare, categories or mode:</b>" if lang == "en" else "🎮 <b>Выберите «Правда» или «Действие», категории или состав игроков:</b>",
-        parse_mode="HTML",
-        reply_markup=kb,
-    )
-
-
-@router.callback_query(F.data == "menu:add_custom")
-async def cb_menu_add_custom(callback: CallbackQuery, state: FSMContext) -> None:
-    await safe_delete(callback.message)
-    await btn_custom_start(callback.message, state)
-    await callback.answer()
-
-@router.message(F.text.in_({"🎯 Правда", "🎯 Truth"}))
-async def btn_truth(message: Message) -> None:
-    await issue_task(message, message.from_user.id, message.from_user.full_name, "truth")
-
-
-@router.message(F.text.in_({"🔥 Действие", "🔥 Dare"}))
-async def btn_dare(message: Message) -> None:
-    await issue_task(message, message.from_user.id, message.from_user.full_name, "dare")
-
-
-@router.message(F.text.in_({"📂 Категории", "📂 Categories"}))
-async def btn_categories(message: Message) -> None:
-    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name)
-    if not lang:
-        return
-    await message.answer(
-        "📂 <b>Select categories (multiple allowed):</b>" if lang == "en" else "📂 <b>Выберите категории (можно несколько сразу):</b>",
-        parse_mode="HTML",
-        reply_markup=categories_keyboard(message.from_user.id, message.chat.id, lang),
-    )
-
-
-@router.message(F.text.in_({"👤 Профиль", "👤 Profile"}))
-async def btn_profile(message: Message) -> None:
-    if not await ensure_ready(message, message.from_user.id, message.from_user.full_name):
-        return
-    await send_profile(message, message.from_user.id, message.from_user.full_name)
-
-
-@router.message(F.text.in_({"🎁 Бонус дня", "🎁 Daily Bonus"}))
-async def btn_bonus(message: Message) -> None:
-    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name)
-    if not lang:
-        return
-    ok, reward, streak, total = db.claim_daily_bonus(message.from_user.id, message.from_user.full_name)
-    if ok:
-        txt = (
-            f"🎁 <b>Daily bonus claimed!</b>\n+{reward} SCoins | Streak: <b>{streak}</b> d. | Balance: <b>{total} SCoins</b>"
-            if lang == "en"
-            else f"🎁 <b>Ежедневный бонус получен!</b>\n+{reward} SCoins | Серия: <b>{streak}</b> дн. | Баланс: <b>{total} SCoins</b>"
-        )
-        await message.answer(txt, parse_mode="HTML", reply_markup=reply_menu(lang))
-    else:
-        txt = (
-            f"⏳ Already claimed today. Streak: <b>{streak}</b> d., SCoins: <b>{total} SCoins</b>."
-            if lang == "en"
-            else f"⏳ Сегодня бонус уже получен. Серия: <b>{streak}</b> дн., SCoins: <b>{total} SCoins</b>."
-        )
-        await message.answer(txt, parse_mode="HTML")
-
-
-@router.message(F.text == "🛒 Spark Store")
-async def btn_shop(message: Message) -> None:
-    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name)
-    if not lang:
-        return
-    row = db.get_user_profile(message.from_user.id, message.from_user.full_name)
-    txt = (
-        f"🛒 <b>Spark Store</b> (Your balance: <b>{row['score']} SCoins</b>)\n\nExchange SCoins for VIP, titles and perks:"
+    header = (
+        f"🎮 <b>Choose mode, deck or challenge:</b>\n{format_pulse_banner(pulse, lang)}"
         if lang == "en"
-        else f"🛒 <b>Spark Store</b> (Ваш баланс: <b>{row['score']} SCoins</b>)\n\nОбменивайте SCoins на VIP-доступ, титулы и бонусы:"
+        else f"🎮 <b>Выберите формат общения или колоду:</b>\n{format_pulse_banner(pulse, lang)}"
     )
-    await message.answer(txt, parse_mode="HTML", reply_markup=shop_keyboard(lang))
+    await message.answer(header, parse_mode="HTML", reply_markup=kb)
 
 
-@router.message(F.text.in_({"➕ Свои задания", "➕ Add Task"}))
-async def btn_custom_start(message: Message, state: FSMContext) -> None:
-    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name)
+async def start_custom_task_flow(
+    target_msg: Message, user_id: int, name: str, username: str | None, state: FSMContext
+) -> None:
+    lang = await ensure_ready(target_msg, user_id, name, username)
     if not lang:
         return
     await state.set_state(CustomTaskForm.choosing_scope)
@@ -791,11 +970,84 @@ async def btn_custom_start(message: Message, state: FSMContext) -> None:
             [InlineKeyboardButton(text="Cancel" if lang == "en" else "Отмена", callback_data="cscope:cancel")],
         ]
     )
-    await message.answer(
-        f"📝 <b>{'Add custom task' if lang == 'en' else 'Добавление задания'}</b> ({db.count_local_custom_tasks(message.chat.id)}):",
+    await target_msg.answer(
+        f"📝 <b>{'Add custom task' if lang == 'en' else 'Добавление задания'}</b> ({db.count_local_custom_tasks(target_msg.chat.id)}):",
         parse_mode="HTML",
         reply_markup=kb,
     )
+
+
+@router.callback_query(F.data == "menu:add_custom")
+async def cb_menu_add_custom(callback: CallbackQuery, state: FSMContext) -> None:
+    await safe_delete(callback.message)
+    await start_custom_task_flow(
+        callback.message,
+        callback.from_user.id,
+        callback.from_user.full_name,
+        callback.from_user.username,
+        state,
+    )
+    await callback.answer()
+
+
+@router.message(F.text.in_({"👤 Профиль", "👤 Profile"}))
+async def btn_profile(message: Message) -> None:
+    if not await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username):
+        return
+    await send_profile(message, message.from_user.id, message.from_user.full_name)
+
+
+async def handle_claim_bonus(target_msg: Message, user_id: int, name: str, lang: str) -> None:
+    ok, reward, streak, total = db.claim_daily_bonus(user_id, name)
+    if ok:
+        txt = (
+            f"🎁 <b>Daily bonus claimed!</b>\n+{reward} SCoins | Streak: <b>{streak}</b> d. | Balance: <b>{total} SCoins</b>\n"
+            "<i>(Weekly streak resets every Monday)</i>"
+            if lang == "en"
+            else f"🎁 <b>Ежедневный бонус получен!</b>\n+{reward} SCoins | Серия: <b>{streak}</b> дн. | Баланс: <b>{total} SCoins</b>\n"
+            "<i>(Недельная серия обновляется каждый понедельник)</i>"
+        )
+    else:
+        txt = (
+            f"⏳ Already claimed today.\nStreak: <b>{streak}</b> d. | Balance: <b>{total} SCoins</b>."
+            if lang == "en"
+            else f"⏳ Сегодня бонус уже получен.\nСерия: <b>{streak}</b> дн. | Баланс: <b>{total} SCoins</b>."
+        )
+    await target_msg.answer(txt, parse_mode="HTML")
+
+
+@router.message(Command("bonus"))
+async def cmd_bonus(message: Message) -> None:
+    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
+    if not lang:
+        return
+    await handle_claim_bonus(message, message.from_user.id, message.from_user.full_name, lang)
+
+
+@router.callback_query(F.data == "menu:bonus")
+async def cb_menu_bonus(callback: CallbackQuery) -> None:
+    lang = await ensure_ready(
+        callback.message, callback.from_user.id, callback.from_user.full_name, callback.from_user.username
+    )
+    if not lang:
+        await callback.answer()
+        return
+    await handle_claim_bonus(callback.message, callback.from_user.id, callback.from_user.full_name, lang)
+    await callback.answer("🎁")
+
+
+@router.message(F.text == "🛒 Spark Store")
+async def btn_shop(message: Message) -> None:
+    lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
+    if not lang:
+        return
+    row = db.get_user_profile(message.from_user.id, message.from_user.full_name)
+    txt = (
+        f"🛒 <b>Spark Store</b> (Your balance: <b>{row['score']} SCoins</b>)\n\nExchange SCoins for VIP, titles and perks:"
+        if lang == "en"
+        else f"🛒 <b>Spark Store</b> (Ваш баланс: <b>{row['score']} SCoins</b>)\n\nОбменивайте SCoins на VIP-доступ, титулы и бонусы:"
+    )
+    await message.answer(txt, parse_mode="HTML", reply_markup=shop_keyboard(lang))
 
 
 @router.callback_query(F.data.startswith("cscope:"))
@@ -980,6 +1232,26 @@ async def cb_match_back(callback: CallbackQuery) -> None:
     await callback.answer()
 
 
+@router.callback_query(F.data == "match:quick")
+async def cb_match_quick(callback: CallbackQuery, bot: Bot) -> None:
+    partner = db.get_partner(callback.from_user.id)
+    if not partner:
+        await callback.answer("Сначала найдите соперника.", show_alert=True)
+        return
+    cat_key = random.choice(["flags", "late_night", "dilemmas", "romantic", "confessions"])
+    cat = CATEGORIES[cat_key]
+    item = pick_non_repeating(callback.from_user.id, [i for i in cat["truth"] if i["mode"] in ("duo", "both")], text_fn=lambda x: x["text"])
+    twist = pick_twist("truth", "ru")
+    msg_txt = (
+        f"⚡ <b>Вопрос на сближение ({cat['emoji']} {cat['title']}):</b>\n\n"
+        f"{escape(item['text'])}\n\n"
+        f"<i>{escape(twist)}</i>"
+    )
+    await callback.message.answer(msg_txt, parse_mode="HTML", reply_markup=match_keyboard(lang_of(callback.from_user.id)))
+    await bot.send_message(partner, msg_txt, parse_mode="HTML", reply_markup=match_keyboard(lang_of(partner)))
+    await callback.answer("⚡ Отправлено обоим!")
+
+
 @router.callback_query(F.data.startswith("match:auto:"))
 async def cb_match_auto(callback: CallbackQuery, bot: Bot) -> None:
     partner = db.get_partner(callback.from_user.id)
@@ -987,8 +1259,9 @@ async def cb_match_auto(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer("Сначала найдите соперника.", show_alert=True)
         return
     kind = callback.data.split(":")[2]
-    cat_key = random.choice(["classic", "party", "confessions", "funny", "romantic"])
-    task_text = random.choice([i["text"] for i in CATEGORIES[cat_key][kind] if i["mode"] in ("duo", "both")])
+    cat_key = random.choice(["classic", "party", "confessions", "funny", "romantic", "flags", "late_night", "dilemmas"])
+    candidates = [i["text"] for i in CATEGORIES[cat_key][kind] if i["mode"] in ("duo", "both")]
+    task_text = pick_non_repeating(callback.from_user.id, candidates)
     label = "🎯 ПРАВДА" if kind == "truth" else "🔥 ДЕЙСТВИЕ"
     db.add_score(callback.from_user.id, callback.from_user.full_name, 10, completed_inc=1)
     await bot.send_message(
@@ -1179,25 +1452,67 @@ async def cb_shop(callback: CallbackQuery) -> None:
 @router.callback_query(F.data.startswith("shop:"))
 async def cb_shop_buy(callback: CallbackQuery) -> None:
     _, item_key, cost_s = callback.data.split(":")
-    cost = int(cost_s)
-    ok, balance, bought = db.buy_shop_item(
+    cost = db.SHOP_PRICES.get(item_key, int(cost_s))
+    ok, balance, reason = db.buy_shop_item(
         callback.from_user.id, callback.from_user.full_name, item_key, cost
     )
     if not ok:
-        await callback.answer(f"Недостаточно SCoins! Нужно {cost} 🪙 (у вас {balance} 🪙).", show_alert=True)
+        if reason == "no_penalties":
+            await callback.answer("У вас сейчас 0 штрафов — снимать нечего! ✨", show_alert=True)
+        else:
+            await callback.answer(f"Недостаточно SCoins! Нужно {cost} 🪙 (у вас {balance} 🪙).", show_alert=True)
         return
     await safe_delete(callback.message)
     await callback.answer("Покупка успешна! 🪙", show_alert=True)
     await send_profile(callback.message, callback.from_user.id, callback.from_user.full_name)
 
 
+async def send_global_leaders(target_msg: Message, viewer_id: int, lang: str) -> None:
+    leaders = db.get_leaderboard(limit=10)
+    pulse = db.get_live_pulse()
+    medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+    lines = [
+        f"🏆 <b>{'Spark Global Top-10' if lang == 'en' else 'Глобальный Топ-10 Spark'}</b>",
+        f"🟢 {'Online' if lang == 'en' else 'Онлайн'}: <b>{fmt_num(pulse['online_users'])}</b> • 👥 {'Total' if lang == 'en' else 'Всего'}: <b>{fmt_num(pulse['total_users'])}</b>\n",
+    ]
+    for idx, r in enumerate(leaders, 1):
+        prefix = medals.get(idx, f"{idx}.")
+        me_tag = " 👈" if int(r["user_id"]) == viewer_id else ""
+        lines.append(
+            f"{prefix} <b>{escape(r['name'][:22])}</b> — <b>{r['score']} 🪙</b> (✅ {r['completed']}){me_tag}"
+        )
+    if not leaders:
+        lines.append("Пока пусто — станьте первым лидером!")
+    await target_msg.answer(
+        "\n".join(lines),
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="⬅️ Назад" if lang != "en" else "⬅️ Back", callback_data="menu:profile")]]
+        ),
+    )
+
+
+@router.callback_query(F.data == "menu:leaders")
+async def cb_menu_leaders(callback: CallbackQuery) -> None:
+    lang = lang_of(callback.from_user.id)
+    await safe_delete(callback.message)
+    await send_global_leaders(callback.message, callback.from_user.id, lang)
+    await callback.answer()
 
 
 @router.callback_query(F.data == "profile:ref")
 async def cb_profile_ref(callback: CallbackQuery) -> None:
+    from urllib.parse import quote
+
     lang = lang_of(callback.from_user.id)
     row = db.get_user_profile(callback.from_user.id, callback.from_user.full_name)
-    link = f"https://t.me/pravda_deistvie_game_bot?start=ref_{callback.from_user.id}"
+    link = f"https://t.me/{BOT_USERNAME}?start=ref_{callback.from_user.id}"
+    share_text = (
+        "🔥 Play Spark: Truth or Dare with me! Get +50 SCoins bonus:"
+        if lang == "en"
+        else "🔥 Залетай со мной в Spark: Правда или Действие! По моей ссылке тебе +50 SCoins:"
+    )
+    share_url = f"https://t.me/share/url?url={quote(link)}&text={quote(share_text)}"
     if lang == "en":
         txt = (
             f"🤝 <b>Partner Program (2 levels)</b>\n\n"
@@ -1214,8 +1529,14 @@ async def cb_profile_ref(callback: CallbackQuery) -> None:
             f"Приглашено вами: <b>{row['ref_count']}</b>\n"
             f"Ваша ссылка:\n<code>{link}</code>"
         )
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📤 Share Invite Link" if lang == "en" else "📤 Поделиться ссылкой с другом", url=share_url)],
+            [InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "⬅️ В профиль", callback_data="menu:profile")],
+        ]
+    )
     await safe_delete(callback.message)
-    await callback.message.answer(txt, parse_mode="HTML", reply_markup=main_inline_keyboard(False, lang))
+    await callback.message.answer(txt, parse_mode="HTML", reply_markup=kb)
     await callback.answer()
 
 @router.callback_query(F.data == "profile:lang")
@@ -1695,7 +2016,7 @@ async def cb_offline_task(callback: CallbackQuery) -> None:
         if not pool:
             ct = "Classic" if lang == "en" else "Классика"
             pool = [(f"🎲 {ct}", i["text"]) for i in CATEGORIES["classic"][kind]]
-        cat_lbl, chosen_txt = random.choice(pool)
+        cat_lbl, chosen_txt = pick_non_repeating(callback.from_user.id, pool, text_fn=lambda x: x[1])
         lbl_hdr = "Task" if lang == "en" else "Задание"
         task_body = f"📂 <i>{cat_lbl}</i>\n📋 <b>{lbl_hdr}:</b>\n{escape(chosen_txt)}"
 
@@ -1775,14 +2096,31 @@ async def cb_offline_stop(callback: CallbackQuery) -> None:
 
 
 
-@router.callback_query(F.data == "menu:online")
-async def cb_online_menu(callback: CallbackQuery) -> None:
-    lang = lang_of(callback.from_user.id)
+def build_online_dashboard(lang: str) -> tuple[str, InlineKeyboardMarkup]:
+    pulse = db.get_live_pulse()
+    online_s = fmt_num(pulse["online_users"])
+    total_s = fmt_num(pulse["total_users"])
+    day_s = fmt_num(pulse["active_today"])
+    q_1v1 = pulse["waiting_1v1"]
+    pairs = pulse["active_pairs"]
+    lobbies = pulse["active_lobbies"]
+    waiting_lobbies = sum(1 for v in pulse["waiting_by_size"].values() if v > 0)
+
+    q_tag = f" (⏳ {q_1v1})" if q_1v1 > 0 else ""
+    l_tag = f" (⏳ {waiting_lobbies})" if waiting_lobbies > 0 else ""
+
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="🔎 Find Match (1v1)" if lang == "en" else "🔎 Найти пару (1 на 1)", callback_data="match:join")],
-            [InlineKeyboardButton(text="🎭 Anonymous Group (3–6)" if lang == "en" else "🎭 Анонимная группа (3–6)", callback_data="anon:menu")],
-            [InlineKeyboardButton(text="👥 Player Count (2 / 3+)" if lang == "en" else "👥 Состав (2 / 3+)", callback_data="menu:mode")],
+            [InlineKeyboardButton(text=(f"🔎 Find Match 1v1{q_tag}" if lang == "en" else f"🔎 Найти пару 1 на 1{q_tag}"), callback_data="match:join")],
+            [InlineKeyboardButton(text=(f"🎭 Anonymous Group 3–6{l_tag}" if lang == "en" else f"🎭 Анонимная группа 3–6{l_tag}"), callback_data="anon:menu")],
+            [
+                InlineKeyboardButton(text="💘 Compatibility" if lang == "en" else "💘 Совместимость", callback_data="menu:compat"),
+                InlineKeyboardButton(text="🎭 Confessions" if lang == "en" else "🎭 Признания", callback_data="menu:wall"),
+            ],
+            [
+                InlineKeyboardButton(text="👥 Mode (2 / 3+)" if lang == "en" else "👥 Состав (2 / 3+)", callback_data="menu:mode"),
+                InlineKeyboardButton(text="🔄 Refresh" if lang == "en" else "🔄 Обновить онлайн", callback_data="online:refresh"),
+            ],
             [
                 InlineKeyboardButton(text="💬 Players Chat" if lang == "en" else "💬 Чат игроков", url=GROUP_INVITE_URL),
                 InlineKeyboardButton(text="📢 News" if lang == "en" else "📢 Новости", url=NEWS_CHANNEL_URL),
@@ -1790,15 +2128,41 @@ async def cb_online_menu(callback: CallbackQuery) -> None:
             [InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "⬅️ Назад", callback_data="menu:home")],
         ]
     )
-    total_users, online_users = db.get_public_counts()
-    await callback.message.edit_text(
-        f"🌐 <b>Online Mode</b>\n🟢 Online now: <b>{online_users}</b> (total: <b>{total_users}</b>)"
-        if lang == "en"
-        else f"🌐 <b>Онлайн-режим</b>\n🟢 Сейчас онлайн: <b>{online_users}</b> (всего: <b>{total_users}</b>)\n\nВыберите формат игры:",
-        parse_mode="HTML",
-        reply_markup=kb,
+    if lang == "en":
+        txt = (
+            "🌐 <b>Spark Live Online</b>\n\n"
+            f"🟢 Online right now: <b>{online_s}</b>\n"
+            f"👥 Total players: <b>{total_s}</b>  •  🔥 Active 24h: <b>{day_s}</b>\n"
+            f"🔎 Waiting 1v1: <b>{q_1v1}</b>  •  🎮 Active pairs: <b>{pairs}</b>\n"
+            f"🎭 Active groups: <b>{lobbies}</b>\n\n"
+            "Choose how you want to connect:"
+        )
+    else:
+        txt = (
+            "🌐 <b>Онлайн-пульс Spark</b>\n\n"
+            f"🟢 Сейчас онлайн: <b>{online_s}</b>\n"
+            f"👥 Всего игроков: <b>{total_s}</b>  •  🔥 За 24 часа: <b>{day_s}</b>\n"
+            f"🔎 Ждут пару 1 на 1: <b>{q_1v1}</b>  •  🎮 Играют в парах: <b>{pairs}</b>\n"
+            f"🎭 Активных групп (3–6): <b>{lobbies}</b>\n\n"
+            "Выберите формат живого общения:"
+        )
+    return txt, kb
+
+
+@router.callback_query(F.data.in_({"menu:online", "online:refresh"}))
+async def cb_online_menu(callback: CallbackQuery) -> None:
+    lang = lang_of(callback.from_user.id)
+    txt, kb = build_online_dashboard(lang)
+    try:
+        await callback.message.edit_text(txt, parse_mode="HTML", reply_markup=kb)
+    except Exception:
+        pass
+    pulse = db.get_live_pulse()
+    await callback.answer(
+        f"🟢 Онлайн: {pulse['online_users']} • 👥 Всего: {pulse['total_users']}"
+        if callback.data == "online:refresh"
+        else None
     )
-    await callback.answer()
 
 
 def group_ready_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
@@ -1911,15 +2275,22 @@ async def cb_anon_menu(callback: CallbackQuery) -> None:
         await callback.answer()
         return
 
+    pulse = db.get_live_pulse()
+    wmap = pulse["waiting_by_size"]
+
+    def sz_lbl(sz: int, word: str) -> str:
+        w = wmap.get(sz, 0)
+        return f"👥 {sz} {word} (⏳ {w}/{sz})" if w > 0 else f"👥 {sz} {word}"
+
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="👥 3 игрока", callback_data="anon:join:3"),
-                InlineKeyboardButton(text="👥 4 игрока", callback_data="anon:join:4"),
+                InlineKeyboardButton(text=sz_lbl(3, "игрока"), callback_data="anon:join:3"),
+                InlineKeyboardButton(text=sz_lbl(4, "игрока"), callback_data="anon:join:4"),
             ],
             [
-                InlineKeyboardButton(text="👥 5 игроков", callback_data="anon:join:5"),
-                InlineKeyboardButton(text="👥 6 игроков", callback_data="anon:join:6"),
+                InlineKeyboardButton(text=sz_lbl(5, "игроков"), callback_data="anon:join:5"),
+                InlineKeyboardButton(text=sz_lbl(6, "игроков"), callback_data="anon:join:6"),
             ],
             [InlineKeyboardButton(text="⬅️ Назад" if lang != "en" else "⬅️ Back", callback_data="menu:online")],
         ]
@@ -2183,8 +2554,37 @@ async def cb_toggle_category(callback: CallbackQuery) -> None:
 async def cb_pick(callback: CallbackQuery) -> None:
     kind = callback.data.split(":", 1)[1]
     await safe_delete(callback.message)
-    await issue_task(callback.message, callback.from_user.id, callback.from_user.full_name, kind)
+    await issue_task(
+        callback.message,
+        callback.from_user.id,
+        callback.from_user.full_name,
+        kind,
+        callback.from_user.username,
+    )
     await callback.answer()
+
+
+@router.callback_query(F.data == "task:reroll")
+async def cb_task_reroll(callback: CallbackQuery) -> None:
+    active = db.pop_active_task(callback.from_user.id, callback.message.chat.id)
+    kind = active["kind"] if active else random.choice(["truth", "dare"])
+    await safe_delete(callback.message)
+    await issue_task(
+        callback.message,
+        callback.from_user.id,
+        callback.from_user.full_name,
+        kind,
+        callback.from_user.username,
+    )
+    await callback.answer("🔄 Новая карточка!")
+
+
+@router.callback_query(F.data.startswith("task:twist:"))
+async def cb_task_twist(callback: CallbackQuery) -> None:
+    kind = callback.data.split(":", 2)[2]
+    lang = lang_of(callback.from_user.id)
+    twist = pick_twist(kind, lang)
+    await callback.answer(twist[:198], show_alert=True)
 
 
 @router.callback_query(F.data == "task:done_truth")
@@ -2328,13 +2728,417 @@ async def on_media(message: Message, bot: Bot) -> None:
     await apply_chat_score_update(message, message.from_user.id, message.from_user.full_name, bonus)
 
 
+# ==================== СТЕНА ПРИЗНАНИЙ (CONFESSIONS WALL) ====================
+
+def build_confession_markup(conf: dict | None, idx: int, total: int, lang: str) -> InlineKeyboardMarkup:
+    rows = []
+    if conf:
+        cid = conf["id"]
+        my = conf.get("my_reaction", "")
+        rows.append([
+            InlineKeyboardButton(
+                text=f"{'🔥•' if my == 'fire' else '🔥'} {conf['fire']}",
+                callback_data=f"wall:rx:{cid}:fire:{idx}",
+            ),
+            InlineKeyboardButton(
+                text=f"{'❤️•' if my == 'heart' else '❤️'} {conf['heart']}",
+                callback_data=f"wall:rx:{cid}:heart:{idx}",
+            ),
+            InlineKeyboardButton(
+                text=f"{'😱•' if my == 'shock' else '😱'} {conf['shock']}",
+                callback_data=f"wall:rx:{cid}:shock:{idx}",
+            ),
+            InlineKeyboardButton(
+                text="🚨",
+                callback_data=f"wall:rep:{cid}:{idx}",
+            ),
+        ])
+        if total > 1:
+            rows.append([
+                InlineKeyboardButton(text="⬅️ Пред." if lang != "en" else "⬅️ Prev", callback_data=f"wall:nav:{(idx - 1) % total}"),
+                InlineKeyboardButton(text=f"{idx + 1} / {total}", callback_data=f"wall:nav:{(idx + 1) % total}"),
+                InlineKeyboardButton(text="След. ➡️" if lang != "en" else "Next ➡️", callback_data=f"wall:nav:{(idx + 1) % total}"),
+            ])
+    rows.append([
+        InlineKeyboardButton(
+            text="✍️ Post Secret (+5 🪙)" if lang == "en" else "✍️ Написать анонимно (+5 🪙)",
+            callback_data="wall:write",
+        )
+    ])
+    rows.append([InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "⬅️ В меню", callback_data="menu:home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def send_confession_card(target_msg: Message, viewer_id: int, offset: int = 0, edit: bool = False) -> None:
+    lang = lang_of(viewer_id)
+    conf, real_idx, total = db.get_confession_by_offset(offset, viewer_id=viewer_id)
+    if not conf:
+        txt = (
+            "🎭 <b>Anonymous Confessions Wall</b>\n\nNo confessions yet — be the first to share an anonymous secret (+5 SCoins)!"
+            if lang == "en"
+            else "🎭 <b>Анонимная стена признаний</b>\n\nПока здесь пусто — станьте первым, кто анонимно поделится секретом или историей (+5 SCoins)!"
+        )
+    else:
+        txt = (
+            f"🎭 <b>Anonymous Confession #{conf['id']}</b>\n\n«{escape(conf['text'])}»\n\n<i>100% anonymous • React or share yours</i>"
+            if lang == "en"
+            else f"🎭 <b>Анонимное признание #{conf['id']}</b>\n\n«{escape(conf['text'])}»\n\n<i>Автор скрыт • Поддержите реакцией или оставьте своё</i>"
+        )
+    kb = build_confession_markup(conf, real_idx, total, lang)
+    if edit:
+        try:
+            await target_msg.edit_text(txt, parse_mode="HTML", reply_markup=kb)
+            return
+        except Exception:
+            pass
+    await target_msg.answer(txt, parse_mode="HTML", reply_markup=kb)
+
+
+@router.callback_query(F.data == "menu:wall")
+async def cb_menu_wall(callback: CallbackQuery) -> None:
+    await send_confession_card(callback.message, callback.from_user.id, 0, edit=True)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("wall:nav:"))
+async def cb_wall_nav(callback: CallbackQuery) -> None:
+    offset = int(callback.data.split(":")[2])
+    await send_confession_card(callback.message, callback.from_user.id, offset, edit=True)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("wall:rx:"))
+async def cb_wall_react(callback: CallbackQuery) -> None:
+    _, _, cid_s, rx, idx_s = callback.data.split(":")
+    updated = db.react_confession(int(cid_s), callback.from_user.id, rx)
+    if not updated:
+        await callback.answer("Признание недоступно.", show_alert=True)
+        return
+    await send_confession_card(callback.message, callback.from_user.id, int(idx_s), edit=True)
+    await callback.answer("Реакция учтена ✨")
+
+
+@router.callback_query(F.data.startswith("wall:rep:"))
+async def cb_wall_report(callback: CallbackQuery, bot: Bot) -> None:
+    _, _, cid_s, idx_s = callback.data.split(":")
+    added, conf_row, auto_hidden = db.report_confession(int(cid_s), callback.from_user.id)
+    if not added:
+        await callback.answer("Вы уже отправляли жалобу на это признание.", show_alert=True)
+        return
+    if conf_row:
+        dest = int(MOD_CHAT_ID) if MOD_CHAT_ID else db.CREATOR_ID
+        mod_kb = InlineKeyboardMarkup(
+            inline_keyboard=[[
+                InlineKeyboardButton(text="🗑 Скрыть", callback_data=f"modconf:hide:{conf_row['id']}"),
+                InlineKeyboardButton(text="🚫 Бан автора", callback_data=f"modban:{conf_row['author_id']}:1"),
+            ]]
+        )
+        note = " (АВТОСКРЫТО 3+ жалоб)" if auto_hidden else f" (жалоб: {conf_row['reports_count']}/3)"
+        try:
+            await bot.send_message(
+                dest,
+                f"🚨 <b>Жалоба на признание #{conf_row['id']}</b>{note}\nАвтор ID: <code>{conf_row['author_id']}</code>\n\n{escape(conf_row['text'])}",
+                parse_mode="HTML",
+                reply_markup=mod_kb,
+            )
+        except Exception:
+            pass
+    if auto_hidden:
+        await send_confession_card(callback.message, callback.from_user.id, int(idx_s), edit=True)
+    await callback.answer("Жалоба отправлена модераторам.", show_alert=True)
+
+
+@router.callback_query(F.data == "wall:write")
+async def cb_wall_write(callback: CallbackQuery, state: FSMContext) -> None:
+    lang = lang_of(callback.from_user.id)
+    await state.set_state(ConfessionForm.entering_text)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="❌ Отмена / Cancel", callback_data="wall:cancel")]]
+    )
+    await callback.message.answer(
+        "✍️ <b>Напишите своё анонимное признание</b> (от 10 до 400 символов, без ссылок и @тегов):\n\n"
+        "<i>Никто не увидит ваше имя или профиль, а за публикацию вы получите +5 SCoins 🪙.</i>"
+        if lang != "en"
+        else "✍️ <b>Send your anonymous confession</b> (10–400 chars, no links or @handles):",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "wall:cancel")
+async def cb_wall_cancel(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await safe_delete(callback.message)
+    await callback.answer()
+
+
+@router.message(ConfessionForm.entering_text, F.text)
+async def on_confession_text(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    ok, res = db.add_confession(message.from_user.id, message.text)
+    if not ok:
+        err_map = {
+            "too_short": "Слишком коротко — напишите хотя бы 10 символов.",
+            "links_forbidden": "На Стене признаний запрещены ссылки и @юзернеймы (для полной анонимности).",
+            "banned": "Доступ к публикациям ограничен.",
+        }
+        await message.answer(f"❌ {err_map.get(str(res), 'Не удалось опубликовать.')}")
+        return
+    db.add_score(message.from_user.id, message.from_user.full_name, 5)
+    await message.answer("✅ Ваше признание анонимно опубликовано на Стене! Начислено +5 SCoins 🪙.")
+    await send_confession_card(message, message.from_user.id, 0, edit=False)
+
+
+# ==================== ТЕСТ СОВМЕСТИМОСТИ (COMPATIBILITY CHECK) ====================
+
+async def send_compat_step(
+    target_msg: Message, user_id: int, code: str, step: int, answers: list[int], edit: bool = False
+) -> None:
+    lang = lang_of(user_id)
+    q = COMPAT_QUESTIONS[step]
+    ans_str = "".join(str(x) for x in answers)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=q["a_en"] if lang == "en" else q["a"], callback_data=f"compat:ans:{code}:{step}:{ans_str}0")],
+            [InlineKeyboardButton(text=q["b_en"] if lang == "en" else q["b"], callback_data=f"compat:ans:{code}:{step}:{ans_str}1")],
+            [InlineKeyboardButton(text="❌ Отмена / Cancel", callback_data="menu:home")],
+        ]
+    )
+    hdr = (
+        f"💘 <b>Compatibility Check ({step + 1}/{len(COMPAT_QUESTIONS)})</b>\n\n{escape(q['q_en'])}"
+        if lang == "en"
+        else f"💘 <b>Проверка совместимости ({step + 1}/{len(COMPAT_QUESTIONS)})</b>\n\n{escape(q['q'])}"
+    )
+    if edit:
+        try:
+            await target_msg.edit_text(hdr, parse_mode="HTML", reply_markup=kb)
+            return
+        except Exception:
+            pass
+    await target_msg.answer(hdr, parse_mode="HTML", reply_markup=kb)
+
+
+def format_compat_result(res: dict, lang: str = "ru") -> str:
+    pct = int(res["score_pct"])
+    verdict = compat_verdict(pct, lang)
+    a1 = res["creator_answers"]
+    a2 = res["partner_answers"]
+    diff_indices = [i for i in range(min(len(a1), len(a2))) if a1[i] != a2[i]]
+    bond_idx = diff_indices[0] if diff_indices else random.randrange(len(COMPAT_QUESTIONS))
+    bond_prompt = COMPAT_QUESTIONS[bond_idx]["bond"]
+    matches = sum(1 for x, y in zip(a1, a2) if x == y)
+    if lang == "en":
+        return (
+            f"💘 <b>Compatibility: {pct}%</b> — {verdict}\n"
+            f"👥 <b>{escape(res['creator_name'])}</b> × <b>{escape(res['partner_name'])}</b>\n"
+            f"✅ Direct matches: <b>{matches}/{len(COMPAT_QUESTIONS)}</b> (+15 🪙 bonus)\n\n"
+            f"💬 <b>Your Bonding Topic:</b>\n{escape(bond_prompt)}"
+        )
+    return (
+        f"💘 <b>Совместимость: {pct}%</b>\n"
+        f"✨ Вердикт: <b>{verdict}</b>\n"
+        f"👥 <b>{escape(res['creator_name'])}</b> × <b>{escape(res['partner_name'])}</b>\n"
+        f"✅ Точных совпадений вайба: <b>{matches} из {len(COMPAT_QUESTIONS)}</b> (+15 🪙)\n\n"
+        f"💬 <b>Ваш общий вопрос на сближение:</b>\n{escape(bond_prompt)}"
+    )
+
+
+@router.callback_query(F.data == "menu:compat")
+async def cb_menu_compat(callback: CallbackQuery) -> None:
+    await send_compat_step(callback.message, callback.from_user.id, "new", 0, [], edit=True)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "compat:start_pair")
+async def cb_compat_start_pair(callback: CallbackQuery) -> None:
+    await send_compat_step(callback.message, callback.from_user.id, "pair", 0, [], edit=False)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("compat:ans:"))
+async def cb_compat_ans(callback: CallbackQuery, bot: Bot) -> None:
+    from urllib.parse import quote
+
+    _, _, code, step_s, ans_s = callback.data.split(":")
+    step = int(step_s)
+    answers = [1 if ch == "1" else 0 for ch in ans_s]
+    if len(answers) < len(COMPAT_QUESTIONS):
+        await send_compat_step(callback.message, callback.from_user.id, code, step + 1, answers, edit=True)
+        await callback.answer()
+        return
+
+    lang = lang_of(callback.from_user.id)
+    if code in ("new", "pair"):
+        new_code = db.create_compat_session(callback.from_user.id, callback.from_user.full_name, answers)
+        link = f"https://t.me/{BOT_USERNAME}?start=compat_{new_code}"
+        partner = db.get_partner(callback.from_user.id) if code == "pair" else None
+        if partner:
+            pkb = InlineKeyboardMarkup(
+                inline_keyboard=[[InlineKeyboardButton(text="💘 Пройти тест совместимости", callback_data=f"compat:join:{new_code}")]]
+            )
+            await bot.send_message(
+                partner,
+                "💘 <b>Соперник прошёл тест совместимости и ждёт ваши 5 ответов!</b>\nУзнаем ваш процент химии и общий вопрос:",
+                parse_mode="HTML",
+                reply_markup=pkb,
+            )
+            await callback.message.edit_text(
+                "💘 <b>Ваши ответы сохранены!</b>\nПриглашение отправлено вашему собеседнику в паре — ждём его ответы ✨",
+                parse_mode="HTML",
+            )
+            await callback.answer("Отправлено собеседнику!")
+            return
+
+        share_txt = "💘 Проверим нашу совместимость в Spark за 15 секунд? Жми ссылку:"
+        share_url = f"https://t.me/share/url?url={quote(link)}&text={quote(share_txt)}"
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="📤 Отправить тест партнёру / другу", url=share_url)],
+                [InlineKeyboardButton(text="⬅️ В меню", callback_data="menu:home")],
+            ]
+        )
+        await callback.message.edit_text(
+            f"💘 <b>Ваши 5 ответов готовы!</b>\n\n"
+            f"Отправьте эту ссылку человеку, с которым хотите проверить химию (как только он ответит, результат придёт вам обоим + по 15 🪙):\n"
+            f"<code>{link}</code>",
+            parse_mode="HTML",
+            reply_markup=kb,
+        )
+        await callback.answer("✅ Ссылка создана!")
+        return
+
+    res = db.complete_compat_session(code, callback.from_user.id, callback.from_user.full_name, answers)
+    if not res:
+        await callback.answer("Сессия теста не найдена.", show_alert=True)
+        return
+    result_html = format_compat_result(res, lang)
+    res_kb = main_inline_keyboard(callback.message.chat.type in ("group", "supergroup"), lang)
+    await callback.message.edit_text(result_html, parse_mode="HTML", reply_markup=res_kb)
+    if res["creator_id"] and res["creator_id"] != callback.from_user.id:
+        try:
+            await bot.send_message(
+                res["creator_id"],
+                format_compat_result(res, lang_of(res["creator_id"])),
+                parse_mode="HTML",
+                reply_markup=match_keyboard(lang_of(res["creator_id"])) if db.get_partner(res["creator_id"]) else main_inline_keyboard(False, lang_of(res["creator_id"])),
+            )
+        except Exception:
+            pass
+    await callback.answer("💘 Готово!")
+
+
+@router.callback_query(F.data.startswith("compat:join:"))
+async def cb_compat_join(callback: CallbackQuery) -> None:
+    code = callback.data.split(":")[2]
+    await send_compat_step(callback.message, callback.from_user.id, code, 0, [], edit=True)
+    await callback.answer()
+
+
+# ==================== МОДЕРАЦИЯ И INLINE-РЕЖИМ ====================
+
+@router.callback_query(F.data.startswith("modban:"))
+async def cb_mod_ban(callback: CallbackQuery) -> None:
+    allowed_mod = callback.from_user.id == db.CREATOR_ID or (
+        MOD_CHAT_ID and str(callback.message.chat.id) == MOD_CHAT_ID
+    )
+    if not allowed_mod:
+        await callback.answer("Недостаточно прав.", show_alert=True)
+        return
+    _, uid_s, flag_s = callback.data.split(":")
+    uid, ban_flag = int(uid_s), flag_s == "1"
+    if ban_flag:
+        db.set_banned(uid, True)
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await callback.answer(f"Пользователь {uid} заблокирован 🚫" if ban_flag else "Проверено ✅")
+
+
+@router.callback_query(F.data.startswith("modconf:hide:"))
+async def cb_mod_conf_hide(callback: CallbackQuery) -> None:
+    allowed_mod = callback.from_user.id == db.CREATOR_ID or (
+        MOD_CHAT_ID and str(callback.message.chat.id) == MOD_CHAT_ID
+    )
+    if not allowed_mod:
+        await callback.answer("Недостаточно прав.", show_alert=True)
+        return
+    cid = int(callback.data.split(":")[2])
+    db.hide_confession(cid)
+    try:
+        await callback.message.edit_text(f"{callback.message.text}\n\n🗑 Скрыто модератором")
+    except Exception:
+        pass
+    await callback.answer("Признание скрыто 🗑")
+
+
+@router.inline_query()
+async def on_inline_query(inline_query: InlineQuery) -> None:
+    uid = inline_query.from_user.id
+    db.touch_user(uid, inline_query.from_user.full_name, inline_query.from_user.username)
+    ref_link = f"https://t.me/{BOT_USERNAME}?start=ref_{uid}"
+    play_kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="🔥 Открыть Spark | Сыграть в ответ", url=ref_link)]]
+    )
+
+    cards = [
+        ("truth_classic", "🎯 Случайная Правда", "Вопросы для яркого разговора", "classic", "truth"),
+        ("dare_party", "🔥 Случайное Действие", "Дерзкий вызов прямо в чат", "party", "dare"),
+        ("flags_card", "🚩 Ред или Грин флаг?", "Проверим ваши границы и триггеры", "flags", "truth"),
+        ("night_card", "🌙 Ночной разговор (на двоих)", "Глубокий вопрос для сближения", "late_night", "truth"),
+        ("dilemma_card", "⚖️ Дилемма «Что если»", "Спор без очевидного ответа", "dilemmas", "truth"),
+    ]
+    results = []
+    for slug, title, desc, cat_key, kind in cards:
+        cat = CATEGORIES[cat_key]
+        chosen = random.choice(cat[kind])["text"]
+        twist = pick_twist(kind, "ru")
+        badge = "🎯 ПРАВДА" if kind == "truth" else "🔥 ДЕЙСТВИЕ"
+        body = (
+            f"✨ <b>Spark • {badge}</b> ({cat['emoji']} {cat['title']})\n\n"
+            f"<b>{escape(chosen)}</b>\n\n"
+            f"<i>{escape(twist)}</i>"
+        )
+        results.append(
+            InlineQueryResultArticle(
+                id=f"{slug}_{secrets.token_hex(3)}",
+                title=title,
+                description=f"{desc}: {chosen[:60]}…",
+                input_message_content=InputTextMessageContent(message_text=body, parse_mode="HTML"),
+                reply_markup=play_kb,
+            )
+        )
+
+    results.append(
+        InlineQueryResultArticle(
+            id=f"invite_{uid}",
+            title="🤝 Пригласить в Spark (+50 SCoins другу)",
+            description="Отправить приглашение на игру, тест совместимости и 18+ колоды",
+            input_message_content=InputTextMessageContent(
+                message_text=(
+                    "✨ <b>Сыграем в Spark: Правда или действие?</b>\n"
+                    "14 разговорных и 18+ колод, тест совместимости и рулетка!\n"
+                    "Заходи по ссылке (+50 🪙 бонус на старт):"
+                ),
+                parse_mode="HTML",
+            ),
+            reply_markup=play_kb,
+        )
+    )
+    await inline_query.answer(results, cache_time=1, is_personal=True)
+
+
 @router.message(F.chat.type == "private", F.text)
 async def on_private_text(message: Message, bot: Bot) -> None:
+    prof = db.get_user_profile(message.from_user.id, message.from_user.full_name)
+    title_tag = f" [{escape(prof['custom_title'])}]" if prof and prof["custom_title"] else ""
     partner = db.get_partner(message.from_user.id)
     if partner:
         await bot.send_message(
             partner,
-            f"💬 Соперник: {message.text}",
+            f"💬 Соперник{title_tag}: {escape(message.text)}",
+            parse_mode="HTML",
             reply_markup=partner_msg_keyboard(message.from_user.id, message.message_id),
         )
         return
@@ -2347,7 +3151,7 @@ async def on_private_text(message: Message, bot: Bot) -> None:
                 try:
                     await bot.send_message(
                         uid,
-                        f"🎭 <b>{escape(message.from_user.full_name)}</b>: {escape(message.text)}",
+                        f"🎭 <b>{escape(message.from_user.full_name)}</b>{title_tag}: {escape(message.text)}",
                         parse_mode="HTML",
                         reply_markup=anon_lobby_keyboard(lobby_id, uid, lang_of(uid)),
                     )
@@ -2443,18 +3247,22 @@ async def on_payment_success(message: Message, bot: Bot) -> None:
 async def configure_bot_profile(bot: Bot) -> None:
     for coro in (
         bot.set_my_short_description(
-            "✨ Spark: Truth or Dare | Правда или действие 18+ — игра для компаний, чатов и знакомств!"
+            "✨ Spark: Правда или действие 18+ — живое общение, совместимость, признания и вечеринки!"
         ),
         bot.set_my_description(
-            "Spark: Truth or Dare — Правда или действие для компаний, групповых чатов и анонимного поиска пары (18+).\n\n"
-            "• 10 категорий (Классика, Вечеринка, Романтика, Философия, Ржака, Голосовые/Кружочки, Экстрим, Хардкор, Интим 18+)\n"
-            "• Выбор языка RU/EN, режим 2 игрока или компания 3+, Spark Store 🪙\n"
-            "• Партии на SCoins, дуэли, премодерация заданий и анонимный чат с реакциями"
+            "Spark: Truth or Dare — игра для настоящего общения, свиданий, компаний и анонимных знакомств (18+).\n\n"
+            "• 14 колод: Классика, Ред/Грин флаги, Ночной разговор, Дилеммы, Флирт и химия, Вечеринка, Интим 18+\n"
+            "• Проверка совместимости пары, Анонимная стена признаний, Рулетка на компанию\n"
+            "• Поиск пары 1v1, анонимные группы 3–6 чел., дуэли и обновлённый Mini App со Спарком"
         ),
         bot.set_my_commands(
             [
-                BotCommand(command="start", description="Меню и кнопки / Menu"),
-                BotCommand(command="play", description="Начать игру в чате / Play"),
+                BotCommand(command="start", description="Главное меню / Start"),
+                BotCommand(command="play", description="Играть в чате / Play"),
+                BotCommand(command="online", description="Кто онлайн и поиск игры / Online"),
+                BotCommand(command="compat", description="Тест совместимости / Compatibility"),
+                BotCommand(command="wall", description="Стена признаний / Confessions"),
+                BotCommand(command="top", description="Топ игроков / Leaderboard"),
             ]
         ),
         bot.set_chat_menu_button(
@@ -2496,107 +3304,479 @@ async def main() -> None:
     from aiohttp import web
     from pathlib import Path
 
-    webapp_file = Path(__file__).resolve().parent / "webapp" / "index.html"
-    spark_css_file = Path(__file__).resolve().parent / "webapp" / "spark.css"
-    spark_js_file = Path(__file__).resolve().parent / "webapp" / "spark.js"
-    mascot_file = Path(__file__).resolve().parent / "webapp" / "spark-mascot.jpg"
-    mascot_png = Path(__file__).resolve().parent / "webapp" / "spark-mascot.png"
+    webapp_dir = Path(__file__).resolve().parent / "webapp"
+    webapp_file = webapp_dir / "index.html"
+    spark_css_file = webapp_dir / "spark.css"
+    spark_js_file = webapp_dir / "spark.js"
+    mascot_png = webapp_dir / "spark-mascot.png"
+    spark_anim_webp = webapp_dir / "spark-anim.webp"
+
+    def _profile_payload(uid: int, name: str) -> dict:
+        pulse = db.get_live_pulse()
+        if uid <= 0:
+            return {
+                "score": 0,
+                "vip": False,
+                "vip_until": None,
+                "title": "🐣 Новичок",
+                "completed": 0,
+                "penalties": 0,
+                "streak": 0,
+                "freezes": 0,
+                "custom_count": 0,
+                "bonus_claimed_today": False,
+                "ref_count": 0,
+                "ref_link": f"https://t.me/{BOT_USERNAME}",
+                "pulse": {
+                    "total_users": pulse["total_users"],
+                    "online_users": pulse["online_users"],
+                    "active_today": pulse["active_today"],
+                    "waiting_1v1": pulse["waiting_1v1"],
+                    "active_pairs": pulse["active_pairs"],
+                    "active_lobbies": pulse["active_lobbies"],
+                },
+            }
+        row = db.get_user_profile(uid, name)
+        vip_flag = db.is_vip(uid)
+        lang = db.get_user_lang(uid) or "ru"
+        today_str = date.today().isoformat()
+        return {
+            "score": int(row["score"]),
+            "vip": vip_flag,
+            "vip_until": db.get_vip_until(uid),
+            "title": get_title(int(row["completed"]), vip_flag, row["custom_title"], lang),
+            "completed": int(row["completed"]),
+            "penalties": int(row["penalties"]),
+            "streak": int(row["streak"]),
+            "freezes": int(row["streak_freezes"]),
+            "custom_count": db.count_local_custom_tasks(uid),
+            "bonus_claimed_today": row["last_bonus_date"] == today_str,
+            "ref_count": int(row["ref_count"]),
+            "ref_link": f"https://t.me/{BOT_USERNAME}?start=ref_{uid}",
+            "pulse": {
+                "total_users": pulse["total_users"],
+                "online_users": pulse["online_users"],
+                "active_today": pulse["active_today"],
+                "waiting_1v1": pulse["waiting_1v1"],
+                "active_pairs": pulse["active_pairs"],
+                "active_lobbies": pulse["active_lobbies"],
+            },
+        }
 
     async def handle_index(request: web.Request) -> web.Response:
         if webapp_file.exists():
-            return web.FileResponse(webapp_file)
+            return web.FileResponse(webapp_file, headers={"Cache-Control": "no-cache"})
         return web.Response(text="Spark Mini App")
 
     async def handle_spark_css(request: web.Request) -> web.Response:
         if spark_css_file.exists():
-            return web.FileResponse(spark_css_file)
+            return web.FileResponse(spark_css_file, headers={"Cache-Control": "public, max-age=3600"})
         return web.Response(status=404)
 
     async def handle_spark_js(request: web.Request) -> web.Response:
         if spark_js_file.exists():
-            return web.FileResponse(spark_js_file)
-        return web.Response(status=404)
-
-    async def handle_mascot(request: web.Request) -> web.Response:
-        if mascot_file.exists():
-            return web.FileResponse(mascot_file)
+            return web.FileResponse(spark_js_file, headers={"Cache-Control": "public, max-age=3600"})
         return web.Response(status=404)
 
     async def handle_mascot_png(request: web.Request) -> web.Response:
         if mascot_png.exists():
-            return web.FileResponse(mascot_png)
+            return web.FileResponse(mascot_png, headers={"Cache-Control": "public, max-age=86400"})
         return web.Response(status=404)
+
+    async def handle_mascot_mp4(request: web.Request) -> web.Response:
+        mascot_mp4 = Path(__file__).resolve().parent / "webapp" / "spark-anim.mp4"
+        if mascot_mp4.exists():
+            return web.FileResponse(mascot_mp4, headers={"Cache-Control": "public, max-age=86400"})
+        return web.Response(status=404)
+
+    async def handle_spark_anim(request: web.Request) -> web.Response:
+        if spark_anim_webp.exists():
+            return web.FileResponse(spark_anim_webp, headers={"Cache-Control": "public, max-age=86400"})
+        return web.Response(status=404)
+
+    async def handle_api_categories(request: web.Request) -> web.Response:
+        uid = int(request.query.get("user_id", "0") or 0)
+        vip_active = db.is_vip(uid) if uid > 0 else False
+        cats = [
+            {
+                "key": key,
+                "title": cat["title"],
+                "emoji": cat["emoji"],
+                "vip": bool(cat["vip"]),
+                "locked": bool(cat["vip"] and not vip_active),
+                "count": len(cat["truth"]) + len(cat["dare"]),
+            }
+            for key, cat in CATEGORIES.items()
+        ]
+        return web.json_response({
+            "categories": cats,
+            "custom_count": db.count_local_custom_tasks(uid) if uid > 0 else 0,
+        })
+
+    async def handle_api_stats(request: web.Request) -> web.Response:
+        uid = int(request.query.get("user_id", "0") or 0)
+        if uid > 0:
+            db.touch_user(uid)
+        pulse = db.get_live_pulse()
+        leaders_raw = db.get_leaderboard(limit=15)
+        leaders = []
+        for r in leaders_raw:
+            lid = int(r["user_id"])
+            lvip = db.is_vip(lid)
+            leaders.append({
+                "user_id": lid,
+                "name": str(r["name"])[:26],
+                "score": int(r["score"]),
+                "completed": int(r["completed"]),
+                "streak": int(r["streak"]),
+                "title": get_title(int(r["completed"]), lvip, None, "ru"),
+                "is_me": lid == uid and uid > 0,
+            })
+        return web.json_response({
+            "pulse": {
+                "total_users": pulse["total_users"],
+                "online_users": pulse["online_users"],
+                "active_today": pulse["active_today"],
+                "waiting_1v1": pulse["waiting_1v1"],
+                "active_pairs": pulse["active_pairs"],
+                "active_lobbies": pulse["active_lobbies"],
+            },
+            "leaderboard": leaders,
+        })
 
     async def handle_api_task(request: web.Request) -> web.Response:
         cat = request.query.get("cat", "classic")
         kind = request.query.get("kind", "truth")
         uid = int(request.query.get("user_id", "0") or 0)
-        if cat not in CATEGORIES:
-            cat = "classic"
-        if kind not in ("truth", "dare"):
+        if uid > 0:
+            db.touch_user(uid)
+        if kind == "random":
+            kind = random.choice(["truth", "dare"])
+        elif kind not in ("truth", "dare"):
             kind = "truth"
-        if CATEGORIES[cat]["vip"] and not db.is_vip(uid):
+
+        vip_active = db.is_vip(uid) if uid > 0 else False
+
+        if cat == "custom" and uid > 0:
+            custom_list = db.get_local_custom_tasks(uid, kind)
+            if custom_list:
+                chosen_text = pick_non_repeating(uid, custom_list)
+                tid = secrets.token_hex(8)
+                if len(_WEB_ISSUED_TASKS) > 4000:
+                    _WEB_ISSUED_TASKS.clear()
+                _WEB_ISSUED_TASKS[tid] = (uid, False, time.monotonic())
+                return web.json_response({
+                    "id": tid,
+                    "category": "custom",
+                    "category_title": "Свои задания",
+                    "emoji": "📝",
+                    "kind": kind,
+                    "locked": False,
+                    "text": chosen_text,
+                    "twist": pick_twist(kind, "ru"),
+                })
+            cat = "classic"
+
+        if cat == "mix":
+            avail_keys = [k for k, c in CATEGORIES.items() if not c["vip"] or vip_active]
+            cat = random.choice(avail_keys) if avail_keys else "classic"
+        elif cat not in CATEGORIES:
+            cat = "classic"
+
+        cat_obj = CATEGORIES[cat]
+        if cat_obj["vip"] and not vip_active:
             return web.json_response({
+                "id": None,
                 "category": cat,
+                "category_title": cat_obj["title"],
+                "emoji": cat_obj["emoji"],
                 "kind": kind,
                 "locked": True,
-                "text": "🔒 Категория «" + CATEGORIES[cat]["title"] + "» открывается с VIP 18+. Активируйте VIP в Store за 2500 🪙 или в боте!",
+                "text": f"🔒 Колода «{cat_obj['emoji']} {cat_obj['title']}» доступна с VIP 18+. Откройте VIP за Stars или за 2500 SCoins в Магазине!",
+                "twist": "",
             })
-        item = random.choice(CATEGORIES[cat][kind])
-        return web.json_response({"category": cat, "kind": kind, "locked": False, "text": item["text"]})
+
+        chosen_item = pick_non_repeating(uid or 0, cat_obj[kind], text_fn=lambda x: x["text"])
+        tid = secrets.token_hex(8)
+        if len(_WEB_ISSUED_TASKS) > 4000:
+            _WEB_ISSUED_TASKS.clear()
+        _WEB_ISSUED_TASKS[tid] = (uid, bool(cat_obj["vip"]), time.monotonic())
+        return web.json_response({
+            "id": tid,
+            "category": cat,
+            "category_title": cat_obj["title"],
+            "emoji": cat_obj["emoji"],
+            "kind": kind,
+            "locked": False,
+            "text": chosen_item["text"],
+            "twist": pick_twist(kind, "ru"),
+        })
 
     async def handle_api_profile(request: web.Request) -> web.Response:
         uid = int(request.query.get("user_id", "0") or 0)
         name = request.query.get("name", "Player")
-        if not uid:
-            return web.json_response({"score": 0, "vip": False, "title": ""})
-        row = db.get_user_profile(uid, name)
-        return web.json_response({
-            "score": int(row["score"]),
-            "vip": db.is_vip(uid),
-            "title": row["custom_title"] or "",
-        })
+        username = request.query.get("username", "") or None
+        if uid > 0 and username:
+            db.ensure_user(uid, name, username)
+        return web.json_response(_profile_payload(uid, name))
 
     async def handle_api_complete(request: web.Request) -> web.Response:
         data = await request.json()
-        uid = int(data.get("user_id", 0))
+        uid = int(data.get("user_id", 0) or 0)
         name = str(data.get("name", "Player"))
         ok = bool(data.get("ok", True))
-        if not uid:
-            return web.json_response({"score": 0})
-        delta = 10 if ok else -PENALTY_SPARKS
-        score = db.add_score(uid, name, delta, completed_inc=(1 if ok else 0), penalty_inc=(0 if ok else 1))
-        return web.json_response({"score": score})
+        task_id = str(data.get("task_id") or "")
+        if uid <= 0:
+            return web.json_response({"score": 0, "delta": 0})
+        issued = _WEB_ISSUED_TASKS.pop(task_id, None) if task_id else None
+        if task_id and issued is None:
+            # Уже засчитано ранее — защита от повторного клика/накрутки
+            prof = _profile_payload(uid, name)
+            return web.json_response({"score": prof["score"], "delta": 0, "duplicate": True, "profile": prof})
+        is_vip_task = bool(issued[1]) if issued else False
+        reward = 15 if is_vip_task else 10
+        delta = reward if ok else -PENALTY_SPARKS
+        db.add_score(uid, name, delta, completed_inc=(1 if ok else 0), penalty_inc=(0 if ok else 1))
+        prof = _profile_payload(uid, name)
+        return web.json_response({"score": prof["score"], "delta": delta, "profile": prof})
+
+    async def handle_api_bonus(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0) or 0)
+        name = str(data.get("name", "Player"))
+        if uid <= 0:
+            return web.json_response({"ok": False, "error": "Откройте Spark внутри Telegram"})
+        ok, reward, streak, total = db.claim_daily_bonus(uid, name)
+        return web.json_response({
+            "ok": ok,
+            "reward": reward,
+            "streak": streak,
+            "score": total,
+            "profile": _profile_payload(uid, name),
+        })
 
     async def handle_api_shop(request: web.Request) -> web.Response:
         data = await request.json()
-        uid = int(data.get("user_id", 0))
+        uid = int(data.get("user_id", 0) or 0)
         name = str(data.get("name", "Player"))
         item_key = str(data.get("item_key", ""))
-        cost = int(data.get("cost", 0))
-        ok, balance, _ = db.buy_shop_item(uid, name, item_key, cost)
-        return web.json_response({"ok": ok, "score": balance})
+        ok, balance, reason = db.buy_shop_item(uid, name, item_key)
+        err_messages = {
+            "unauthorized": "Откройте Spark внутри Telegram",
+            "unknown_item": "Товар не найден",
+            "insufficient_funds": f"Не хватает SCoins (баланс: {balance})",
+            "no_penalties": "У вас сейчас 0 штрафов — списывать нечего!",
+        }
+        return web.json_response({
+            "ok": ok,
+            "score": balance,
+            "error": "" if ok else err_messages.get(reason, "Не удалось выполнить покупку"),
+            "profile": _profile_payload(uid, name) if uid > 0 else None,
+        })
+
+    async def handle_api_invoice(request: web.Request) -> web.Response:
+        data = await request.json()
+        plan = str(data.get("plan", "day"))
+        plans = {
+            "day": ("Spark VIP 18+ (1 день)", 25, "vip_day"),
+            "month": ("Spark VIP 18+ (1 месяц, -75%)", 188, "vip_month"),
+            "halfyear": ("Spark VIP 18+ (6 месяцев, -75%)", 1125, "vip_halfyear"),
+            "year": ("Spark VIP 18+ (1 год, -75%)", 2281, "vip_year"),
+        }
+        title, amount, payload = plans.get(plan, plans["day"])
+        try:
+            link = await bot.create_invoice_link(
+                title=title,
+                description="Открывает все 18+ и VIP-колоды Spark без рекламы и обязательных подписок",
+                payload=payload,
+                provider_token="",
+                currency="XTR",
+                prices=[LabeledPrice(label=title, amount=amount)],
+            )
+            return web.json_response({"ok": True, "url": link})
+        except Exception as e:
+            logging.warning(f"Invoice link error: {e}")
+            return web.json_response({"ok": False, "error": "Откройте покупку VIP в чате с ботом"})
 
     async def handle_api_custom(request: web.Request) -> web.Response:
         data = await request.json()
-        uid = int(data.get("user_id", 0))
+        uid = int(data.get("user_id", 0) or 0)
+        name = str(data.get("name", "Player"))
         kind = str(data.get("kind", "truth"))
-        text = str(data.get("text", "")).strip()
-        if uid and text and kind in ("truth", "dare"):
+        scope = str(data.get("scope", "local"))
+        text = " ".join(str(data.get("text", "")).strip().split())
+        if uid <= 0:
+            return web.json_response({"ok": False, "error": "Откройте приложение в Telegram"})
+        if len(text) < 5 or kind not in ("truth", "dare"):
+            return web.json_response({"ok": False, "error": "Введите текст задания (минимум 5 символов)"})
+        text = text[:280]
+        if scope == "public":
+            tid = db.add_public_task(uid, uid, kind, text)
+            kb = InlineKeyboardMarkup(
+                inline_keyboard=[[
+                    InlineKeyboardButton(text="✅ Одобрить", callback_data=f"modtask:approve:{tid}"),
+                    InlineKeyboardButton(text="❌ Отклонить", callback_data=f"modtask:reject:{tid}"),
+                ]]
+            )
+            try:
+                await bot.send_message(
+                    db.CREATOR_ID,
+                    f"📝 <b>Из Mini App на модерацию (#{tid})</b>\nОт: {escape(name)} (<code>{uid}</code>)\nТип: {'Правда' if kind == 'truth' else 'Действие'}\n\n{escape(text)}",
+                    parse_mode="HTML",
+                    reply_markup=kb,
+                )
+            except Exception:
+                pass
+        else:
             db.add_custom_task(uid, uid, kind, text)
-        return web.json_response({"ok": True})
+        return web.json_response({"ok": True, "custom_count": db.count_local_custom_tasks(uid)})
+
+    async def handle_api_confessions_get(request: web.Request) -> web.Response:
+        uid = int(request.query.get("user_id", "0") or 0)
+        items = db.get_confessions_feed(limit=20, viewer_id=uid)
+        return web.json_response({"items": items})
+
+    async def handle_api_confessions_post(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0) or 0)
+        name = str(data.get("name", "Player"))
+        text = str(data.get("text", ""))
+        if uid <= 0:
+            return web.json_response({"ok": False, "error": "Откройте приложение в Telegram"})
+        ok, res = db.add_confession(uid, text)
+        if not ok:
+            errs = {
+                "too_short": "Напишите хотя бы 10 символов",
+                "links_forbidden": "Без ссылок и @юзернеймов (полная анонимность)",
+                "banned": "Доступ ограничен",
+            }
+            return web.json_response({"ok": False, "error": errs.get(str(res), "Ошибка публикации")})
+        score = db.add_score(uid, name, 5)
+        return web.json_response({
+            "ok": True,
+            "id": res,
+            "score": score,
+            "items": db.get_confessions_feed(limit=20, viewer_id=uid),
+        })
+
+    async def handle_api_confessions_react(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0) or 0)
+        cid = int(data.get("id", 0) or 0)
+        rx = str(data.get("reaction", ""))
+        updated = db.react_confession(cid, uid, rx)
+        if not updated:
+            return web.json_response({"ok": False})
+        return web.json_response({"ok": True, "item": updated})
+
+    async def handle_api_confessions_report(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0) or 0)
+        cid = int(data.get("id", 0) or 0)
+        added, conf_row, auto_hidden = db.report_confession(cid, uid)
+        if added and conf_row:
+            dest = int(MOD_CHAT_ID) if MOD_CHAT_ID else db.CREATOR_ID
+            mod_kb = InlineKeyboardMarkup(
+                inline_keyboard=[[
+                    InlineKeyboardButton(text="🗑 Скрыть", callback_data=f"modconf:hide:{conf_row['id']}"),
+                    InlineKeyboardButton(text="🚫 Бан автора", callback_data=f"modban:{conf_row['author_id']}:1"),
+                ]]
+            )
+            try:
+                await bot.send_message(
+                    dest,
+                    f"🚨 <b>Жалоба из Mini App на признание #{conf_row['id']}</b>\nАвтор ID: <code>{conf_row['author_id']}</code>\n\n{escape(conf_row['text'])}",
+                    parse_mode="HTML",
+                    reply_markup=mod_kb,
+                )
+            except Exception:
+                pass
+        return web.json_response({"ok": True, "added": added, "hidden": auto_hidden})
+
+    async def handle_api_compat_get(request: web.Request) -> web.Response:
+        code = request.query.get("code", "").strip()
+        if code:
+            sess = db.get_compat_session(code)
+            return web.json_response({"questions": COMPAT_QUESTIONS, "session": sess})
+        return web.json_response({"questions": COMPAT_QUESTIONS, "session": None})
+
+    async def handle_api_compat_post(request: web.Request) -> web.Response:
+        data = await request.json()
+        mode = str(data.get("mode", "local"))
+        uid = int(data.get("user_id", 0) or 0)
+        name1 = str(data.get("name1", "Игрок 1")).strip() or "Игрок 1"
+        name2 = str(data.get("name2", "Игрок 2")).strip() or "Игрок 2"
+        ans1 = [int(x) for x in (data.get("answers1") or [])[:5]]
+        ans2 = [int(x) for x in (data.get("answers2") or [])[:5]]
+        code = str(data.get("code", "")).strip()
+
+        if mode == "create_link":
+            new_code = db.create_compat_session(uid, name1, ans1)
+            link = f"https://t.me/{BOT_USERNAME}?start=compat_{new_code}"
+            return web.json_response({"ok": True, "code": new_code, "link": link})
+
+        if mode == "complete_link" and code:
+            res = db.complete_compat_session(code, uid, name2, ans2)
+            if not res:
+                return web.json_response({"ok": False, "error": "Сессия не найдена"})
+            pct = int(res["score_pct"])
+            diff_idx = [i for i in range(5) if res["creator_answers"][i] != res["partner_answers"][i]]
+            bond = COMPAT_QUESTIONS[diff_idx[0] if diff_idx else 0]["bond"]
+            if res["creator_id"] and res["creator_id"] != uid:
+                try:
+                    await bot.send_message(
+                        res["creator_id"],
+                        format_compat_result(res, lang_of(res["creator_id"])),
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    pass
+            return web.json_response({
+                "ok": True,
+                "score_pct": pct,
+                "verdict": compat_verdict(pct, "ru"),
+                "matches": res.get("matches", 0),
+                "bond": bond,
+                "name1": res["creator_name"],
+                "name2": res["partner_name"],
+            })
+
+        # Локальный режим на одном телефоне (Pass & Play в Mini App)
+        pct, matches = db.compute_compatibility_score(ans1, ans2, seed=sum(ans1) * 7 + sum(ans2) * 13 + uid)
+        diff_idx = [i for i in range(min(len(ans1), len(ans2))) if ans1[i] != ans2[i]]
+        bond = COMPAT_QUESTIONS[diff_idx[0] if diff_idx else random.randrange(len(COMPAT_QUESTIONS))]["bond"]
+        return web.json_response({
+            "ok": True,
+            "score_pct": pct,
+            "verdict": compat_verdict(pct, "ru"),
+            "matches": matches,
+            "bond": bond,
+            "name1": name1,
+            "name2": name2,
+        })
 
     app = web.Application()
     app.router.add_get("/", handle_index)
     app.router.add_get("/spark.css", handle_spark_css)
     app.router.add_get("/spark.js", handle_spark_js)
-    app.router.add_get("/spark-mascot.jpg", handle_mascot)
     app.router.add_get("/spark-mascot.png", handle_mascot_png)
+    app.router.add_get("/spark-anim.mp4", handle_mascot_mp4)
+    app.router.add_get("/spark-anim.webp", handle_spark_anim)
+    app.router.add_get("/api/categories", handle_api_categories)
+    app.router.add_get("/api/stats", handle_api_stats)
     app.router.add_get("/api/task", handle_api_task)
     app.router.add_get("/api/profile", handle_api_profile)
     app.router.add_post("/api/complete", handle_api_complete)
+    app.router.add_post("/api/bonus", handle_api_bonus)
     app.router.add_post("/api/shop", handle_api_shop)
+    app.router.add_post("/api/invoice", handle_api_invoice)
     app.router.add_post("/api/custom", handle_api_custom)
+    app.router.add_get("/api/confessions", handle_api_confessions_get)
+    app.router.add_post("/api/confessions", handle_api_confessions_post)
+    app.router.add_post("/api/confessions/react", handle_api_confessions_react)
+    app.router.add_post("/api/confessions/report", handle_api_confessions_report)
+    app.router.add_get("/api/compat", handle_api_compat_get)
+    app.router.add_post("/api/compat", handle_api_compat_post)
 
     try:
         if webhook_base and (os.getenv("WEBHOOK_URL") or os.getenv("RAILWAY_PUBLIC_DOMAIN")):

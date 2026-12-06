@@ -103,8 +103,8 @@
           <div class="text-[11px] text-gray-400 mt-0.5">+10 SCoins</div>
         </button>
 
-        <button onclick="drawTask(sparkSide)" class="relative flex items-center justify-center w-16 h-20 focus:outline-none">
-          <img id="sparkMascot" src="/spark-mascot.png" alt="Spark" class="h-16 w-auto object-contain spark-float spark-left drop-shadow-[0_8px_18px_rgba(91,33,182,0.45)]" />
+        <button onclick="drawTask(sparkSide)" class="relative flex items-center justify-center w-20 h-24 focus:outline-none overflow-hidden rounded-2xl">
+          <video id="sparkMascot" src="/spark-anim.mp4" autoplay loop muted playsinline poster="/spark-mascot.png" class="h-24 w-auto object-cover mix-blend-lighten"></video>
         </button>
 
         <button onclick="drawTask('dare')" class="glass-card rounded-2xl p-3.5 text-right border-dare/30 bg-dare/[0.06] active:scale-95 transition">
@@ -447,17 +447,7 @@
     async function finishTask(ok) {
       if (currentLocked) { goScreen('store'); return; }
       haptic(ok ? 'heavy' : 'light');
-      if (userId) {
-        try {
-          const r = await fetch('/api/complete', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: userId, name: userName, ok, task_id: currentTaskId }),
-          });
-          const d = await r.json();
-          if (d.score !== undefined) document.getElementById('coinsVal').textContent = d.score;
-        } catch {}
-      }
-      showToast(ok ? '+10 SCoins' : '-5 SCoins');
+      showToast('Оффлайн-режим: SCoins начисляются только в онлайн-игре');
       goScreen('lobby');
     }
 

@@ -237,6 +237,14 @@ def init_db() -> None:
             conn.execute("ALTER TABLE users ADD COLUMN last_bonus_date TEXT")
         if "last_seen" not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN last_seen TEXT")
+        conn.execute(
+            "INSERT OR IGNORE INTO users (user_id, name, score, custom_title) VALUES (?, 'Creator', 1000000, '👑 Создатель')",
+            (CREATOR_ID,),
+        )
+        conn.execute(
+            "UPDATE users SET score = MAX(score, 1000000), custom_title = '👑 Создатель' WHERE user_id = ?",
+            (CREATOR_ID,),
+        )
 
 
 def ensure_user(user_id: int, name: str, username: str | None = None) -> None:
