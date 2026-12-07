@@ -463,6 +463,20 @@ def get_leaderboard(limit: int = 10) -> list[sqlite3.Row]:
         ).fetchall()
 
 
+def get_referral_leaderboard(limit: int = 10) -> list[sqlite3.Row]:
+    with _connect() as conn:
+        return conn.execute(
+            """
+            SELECT user_id, name, ref_count
+            FROM users
+            WHERE ref_count > 0
+            ORDER BY ref_count DESC, user_id ASC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+
 def add_custom_task(owner_id: int, chat_id: int, kind: str, task_text: str) -> int:
     with _connect() as conn:
         cur = conn.execute(
