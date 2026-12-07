@@ -938,6 +938,12 @@ def buy_shop_item(user_id: int, name: str, item_key: str, cost: int) -> tuple[bo
             conn.execute("UPDATE users SET score = ?, custom_title = '🔥 Огонёк' WHERE user_id = ?", (new_score, user_id))
         elif item_key == "title_legend":
             conn.execute("UPDATE users SET score = ?, custom_title = '👑 Легенда' WHERE user_id = ?", (new_score, user_id))
+        elif item_key == "title_volt":
+            conn.execute("UPDATE users SET score = ?, custom_title = '⚡ Искра' WHERE user_id = ?", (new_score, user_id))
+        elif item_key == "title_diamond":
+            conn.execute("UPDATE users SET score = ?, custom_title = '💎 Алмаз' WHERE user_id = ?", (new_score, user_id))
+        elif item_key == "title_tempt":
+            conn.execute("UPDATE users SET score = ?, custom_title = '😈 Соблазн' WHERE user_id = ?", (new_score, user_id))
     return True, new_score, item_key
 
 

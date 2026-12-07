@@ -457,8 +457,13 @@ def shop_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="👑 VIP 1 Day — 2500 🪙", callback_data="shop:vip_day:2500")],
             [InlineKeyboardButton(text="🧊 Streak Freeze — 250 🪙", callback_data="shop:freeze:250")],
             [InlineKeyboardButton(text="⚡ Remove 1 Penalty — 150 🪙", callback_data="shop:unpenalty:150")],
-            [InlineKeyboardButton(text="🔥 Title «Spark» — 500 🪙", callback_data="shop:title_spark:500")],
-            [InlineKeyboardButton(text="👑 Title «Legend» — 1500 🪙", callback_data="shop:title_legend:1500")],
+            [InlineKeyboardButton(text="🔥 Title «Spark» — 1500 🪙", callback_data="shop:title_spark:1500")],
+            [InlineKeyboardButton(text="⚡ Title «Volt» — 3000 🪙", callback_data="shop:title_volt:3000")],
+            [InlineKeyboardButton(text="👑 Title «Legend» — 4500 🪙", callback_data="shop:title_legend:4500")],
+            [InlineKeyboardButton(text="💎 Title «Diamond» — 7500 🪙", callback_data="shop:title_diamond:7500")],
+            [InlineKeyboardButton(text="😈 Title «Temptation» — 12000 🪙", callback_data="shop:title_tempt:12000")],
+            [InlineKeyboardButton(text="🪙 +500 SCoins — 10 ⭐", callback_data="buy:coins_500"), InlineKeyboardButton(text="🪙 +1500 SCoins — 30 ⭐", callback_data="buy:coins_1500")],
+            [InlineKeyboardButton(text="🪙 +5000 SCoins — 100 ⭐", callback_data="buy:coins_5000"), InlineKeyboardButton(text="🪙 +12000 SCoins — 240 ⭐", callback_data="buy:coins_12000")],
             [InlineKeyboardButton(text="⬅️ Menu", callback_data="menu:home")],
         ]
     else:
@@ -466,8 +471,13 @@ def shop_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="👑 VIP на 1 день — 2500 🪙", callback_data="shop:vip_day:2500")],
             [InlineKeyboardButton(text="🧊 Заморозка серии — 250 🪙", callback_data="shop:freeze:250")],
             [InlineKeyboardButton(text="⚡ Снять 1 штраф — 150 🪙", callback_data="shop:unpenalty:150")],
-            [InlineKeyboardButton(text="🔥 Титул «Огонёк» — 500 🪙", callback_data="shop:title_spark:500")],
-            [InlineKeyboardButton(text="👑 Титул «Легенда» — 1500 🪙", callback_data="shop:title_legend:1500")],
+            [InlineKeyboardButton(text="🔥 Титул «Огонёк» — 1500 🪙", callback_data="shop:title_spark:1500")],
+            [InlineKeyboardButton(text="⚡ Титул «Искра» — 3000 🪙", callback_data="shop:title_volt:3000")],
+            [InlineKeyboardButton(text="👑 Титул «Легенда» — 4500 🪙", callback_data="shop:title_legend:4500")],
+            [InlineKeyboardButton(text="💎 Титул «Алмаз» — 7500 🪙", callback_data="shop:title_diamond:7500")],
+            [InlineKeyboardButton(text="😈 Титул «Соблазн» — 12000 🪙", callback_data="shop:title_tempt:12000")],
+            [InlineKeyboardButton(text="🪙 +500 SCoins — 10 ⭐", callback_data="buy:coins_500"), InlineKeyboardButton(text="🪙 +1500 SCoins — 30 ⭐", callback_data="buy:coins_1500")],
+            [InlineKeyboardButton(text="🪙 +5000 SCoins — 100 ⭐", callback_data="buy:coins_5000"), InlineKeyboardButton(text="🪙 +12000 SCoins — 240 ⭐", callback_data="buy:coins_12000")],
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="menu:home")],
         ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -3189,7 +3199,15 @@ async def cb_report_msg(callback: CallbackQuery, bot: Bot) -> None:
 @router.callback_query(F.data.startswith("buy:"))
 async def cb_buy(callback: CallbackQuery) -> None:
     plan = callback.data.split(":", 1)[1]
-    if plan == "day":
+    coin_packs = {
+        "coins_500": ("500 SCoins", 10, "coins_500"),
+        "coins_1500": ("1500 SCoins", 30, "coins_1500"),
+        "coins_5000": ("5000 SCoins", 100, "coins_5000"),
+        "coins_12000": ("12000 SCoins", 240, "coins_12000"),
+    }
+    if plan in coin_packs:
+        title, amount, payload = coin_packs[plan]
+    elif plan == "day":
         title, amount, payload = "Spark VIP 18+ (1 день)", 25, "vip_day"
     elif plan == "month":
         title, amount, payload = "Spark VIP 18+ (1 мес: 188 ⭐ вместо 750 ⭐, -75%)", 188, "vip_month"
@@ -3232,6 +3250,16 @@ async def on_payment_success(message: Message, bot: Bot) -> None:
             )
         except Exception:
             pass
+        return
+
+    if payload.startswith("coins_"):
+        coins = int(payload.split("_", 1)[1])
+        new_bal = db.add_score(message.from_user.id, message.from_user.full_name, coins)
+        await message.answer(
+            f"🪙 <b>+{coins} SCoins зачислено!</b>\nТекущий баланс: <b>{new_bal} 🪙</b>",
+            parse_mode="HTML",
+            reply_markup=reply_menu(lang),
+        )
         return
 
     days = 365 if payload == "vip_year" else (180 if payload == "vip_halfyear" else (30 if payload == "vip_month" else 1))
