@@ -1523,6 +1523,18 @@ async def cb_profile_ref(callback: CallbackQuery) -> None:
         else "🔥 Залетай со мной в Spark: Правда или Действие! По моей ссылке тебе +50 SCoins:"
     )
     share_url = f"https://t.me/share/url?url={quote(link)}&text={quote(share_text)}"
+    leaders = db.get_referral_leaderboard(limit=5)
+    if leaders:
+        top_lines = "\n".join(
+            f"{idx}. {r['name'] or 'Player'} — <b>{r['ref_count']}</b>"
+            for idx, r in enumerate(leaders, 1)
+        )
+        top_block_en = f"\n\n🏆 <b>Top Inviters</b>\n{top_lines}"
+        top_block_ru = f"\n\n🏆 <b>Топ приглашений</b>\n{top_lines}"
+    else:
+        top_block_en = ""
+        top_block_ru = ""
+
     if lang == "en":
         txt = (
             f"🤝 <b>Partner Program (2 levels)</b>\n\n"
@@ -1530,6 +1542,7 @@ async def cb_profile_ref(callback: CallbackQuery) -> None:
             f"• Level 2: <b>+25 SCoins</b> when your friend invites someone\n\n"
             f"Invited: <b>{row['ref_count']}</b>\n"
             f"Your link:\n<code>{link}</code>"
+            f"{top_block_en}"
         )
     else:
         txt = (
@@ -1537,7 +1550,8 @@ async def cb_profile_ref(callback: CallbackQuery) -> None:
             f"• 1-й уровень: <b>+100 SCoins</b> за каждого приглашённого (ему +50 SCoins)\n"
             f"• 2-й уровень: <b>+25 SCoins</b>, когда ваш друг приглашает игрока\n\n"
             f"Приглашено вами: <b>{row['ref_count']}</b>\n"
-            f"Ваша ссылка:\n<code>{link}</code>"
+            f"Твоя ссылка:\n<code>{link}</code>"
+            f"{top_block_ru}"
         )
     kb = InlineKeyboardMarkup(
         inline_keyboard=[

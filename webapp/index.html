@@ -91,6 +91,10 @@
         <button id="modeOfflineBtn" onclick="setPlayMode('offline')" class="py-2 rounded-xl bg-white/10 text-white transition">Оффлайн компания</button>
         <button id="modeOnlineBtn" onclick="setPlayMode('online')" class="py-2 rounded-xl text-gray-400 transition">Онлайн 18+</button>
       </div>
+      <div id="offlineCompanyStrip" class="glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs">
+        <span class="text-gray-300">Игроки вживую: <strong id="lobbyPartyCount" class="text-white font-mono">0</strong></span>
+        <button onclick="goScreen('roulette')" class="text-truth font-semibold hover:underline">Рулетка →</button>
+      </div>
 
       <!-- Compact Spark Hero between TRUTH & DARE -->
       <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
