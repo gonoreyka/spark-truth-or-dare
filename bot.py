@@ -1379,8 +1379,8 @@ async def cb_match_gift_vip(callback: CallbackQuery) -> None:
         inline_keyboard=[
             [InlineKeyboardButton(text="🔥 1 день — 25 ⭐" if lang != "en" else "🔥 1 Day — 25 ⭐", callback_data=f"giftbuy:{partner}:1:25")],
             [InlineKeyboardButton(text="✨ 1 месяц — 188 ⭐ (-75%)" if lang != "en" else "✨ 1 Month — 188 ⭐ (-75%)", callback_data=f"giftbuy:{partner}:30:188")],
-            [InlineKeyboardButton(text="💎 6 месяцев — 1125 ⭐ (-75%)" if lang != "en" else "💎 6 Months — 1125 ⭐ (-75%)", callback_data=f"giftbuy:{partner}:180:1125")],
-            [InlineKeyboardButton(text="👑 1 год — 2281 ⭐ (-75%)" if lang != "en" else "👑 1 Year — 2281 ⭐ (-75%)", callback_data=f"giftbuy:{partner}:365:2281")],
+            [InlineKeyboardButton(text="💎 6 месяцев — 999 ⭐ (-78%)" if lang != "en" else "💎 6 Months — 999 ⭐ (-78%)", callback_data=f"giftbuy:{partner}:180:999")],
+            [InlineKeyboardButton(text="👑 1 год — 1499 ⭐ (-84%)" if lang != "en" else "👑 1 Year — 1499 ⭐ (-84%)", callback_data=f"giftbuy:{partner}:365:1499")],
             [InlineKeyboardButton(text="⬅️ Назад" if lang != "en" else "⬅️ Back", callback_data="match:back")],
         ]
     )
@@ -1388,14 +1388,14 @@ async def cb_match_gift_vip(callback: CallbackQuery) -> None:
         ("🎁 <b>Подарить VIP напарнику</b>\n"
      "• 1 день: <b>25 ⭐</b>\n"
      "• 1 мес: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
-     "• 6 мес: <s>4500 ⭐</s> → <b>1125 ⭐</b> (-75%)\n"
-     "• 1 год: <s>9125 ⭐</s> → <b>2281 ⭐</b> (-75%)")
+     "• 6 мес: <s>4500 ⭐</s> → <b>999 ⭐</b> (-78%)\n"
+     "• 1 год: <s>9125 ⭐</s> → <b>1499 ⭐</b> (-84%)")
     if lang != "en" else
     ("🎁 <b>Gift VIP to match</b>\n"
      "• 1 Day: <b>25 ⭐</b>\n"
      "• 1 Month: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
-     "• 6 Months: <s>4500 ⭐</s> → <b>1125 ⭐</b> (-75%)\n"
-     "• 1 Year: <s>9125 ⭐</s> → <b>2281 ⭐</b> (-75%)"),
+     "• 6 Months: <s>4500 ⭐</s> → <b>999 ⭐</b> (-78%)\n"
+     "• 1 Year: <s>9125 ⭐</s> → <b>1499 ⭐</b> (-84%)"),
         parse_mode="HTML",
         reply_markup=kb,
     )
@@ -2518,14 +2518,14 @@ async def cb_vip(callback: CallbackQuery) -> None:
         ("⭐ <b>VIP 18+</b>\n\n"
      "• 1 Day: <b>25 ⭐</b>\n"
      "• 1 Month: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
-     "• 6 Months: <s>4500 ⭐</s> → <b>1125 ⭐</b> (-75%)\n"
-     "• 1 Year: <s>9125 ⭐</s> → <b>2281 ⭐</b> (-75%)")
+     "• 6 Months: <s>4500 ⭐</s> → <b>999 ⭐</b> (-78%)\n"
+     "• 1 Year: <s>9125 ⭐</s> → <b>1499 ⭐</b> (-84%)")
     if lang == "en" else
     ("⭐ <b>VIP 18+</b>\n\n"
      "• 1 день: <b>25 ⭐</b>\n"
      "• 1 месяц: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
-     "• 6 месяцев: <s>4500 ⭐</s> → <b>1125 ⭐</b> (-75%)\n"
-     "• 1 год: <s>9125 ⭐</s> → <b>2281 ⭐</b> (-75%)"),
+     "• 6 месяцев: <s>4500 ⭐</s> → <b>999 ⭐</b> (-78%)\n"
+     "• 1 год: <s>9125 ⭐</s> → <b>1499 ⭐</b> (-84%)"),
         parse_mode="HTML",
         reply_markup=vip_keyboard(lang),
     )
