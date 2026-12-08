@@ -860,13 +860,25 @@
       currentTaskId = null;
     }
 
-    function speakTask() {
-      const text = document.getElementById('taskText').textContent;
-      if (!window.speechSynthesis || !text) return showToast('Озвучка недоступна');
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'ru-RU';
-      window.speechSynthesis.speak(u);
+    let currentTtsAudio = null;
+    async function speakTask() {
+      const text = (document.getElementById('taskText').textContent || '').trim();
+      if (!text) return showToast('Озвучка недоступна');
+      if (currentTtsAudio) { currentTtsAudio.pause(); currentTtsAudio = null; }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      const lang = /[а-яё]/i.test(text) ? 'ru' : 'en';
+      const url = `/api/tts?lang=${lang}&text=${encodeURIComponent(text)}`;
+      try {
+        const audio = new Audio(url);
+        currentTtsAudio = audio;
+        await audio.play();
+      } catch (_) {
+        if (window.speechSynthesis) {
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = lang === 'en' ? 'en-US' : 'ru-RU';
+          window.speechSynthesis.speak(u);
+        }
+      }
     }
 
     function toggleCustomForm() {

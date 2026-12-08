@@ -3812,6 +3812,31 @@ async def main() -> None:
     app.router.add_post("/api/bonus", handle_api_bonus)
     app.router.add_post("/api/shop", handle_api_shop)
     app.router.add_post("/api/invoice", handle_api_invoice)
+
+    async def handle_api_tts(request: web.Request) -> web.StreamResponse:
+        import hashlib
+        text = (request.query.get("text") or "").strip()[:400]
+        if not text:
+            return web.Response(status=400, text="empty text")
+        lang = (request.query.get("lang") or "ru").lower()
+        voice = "en-US-AndrewNeural" if lang.startswith("en") else "ru-RU-DmitryNeural"
+        cache_dir = Path("/tmp/spark_tts_cache")
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        key = hashlib.sha256(f"{voice}:{text}".encode("utf-8")).hexdigest()[:24]
+        mp3_path = cache_dir / f"{key}.mp3"
+        if not mp3_path.exists():
+            try:
+                import edge_tts
+                files = sorted(cache_dir.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
+                for old in files[:-200]:
+                    old.unlink(missing_ok=True)
+                comm = edge_tts.Communicate(text, voice)
+                await comm.save(str(mp3_path))
+            except Exception as exc:
+                return web.Response(status=503, text=f"tts unavailable: {exc}")
+        return web.FileResponse(mp3_path, headers={"Cache-Control": "public, max-age=86400"})
+
+    app.router.add_get("/api/tts", handle_api_tts)
     app.router.add_post("/api/custom", handle_api_custom)
     app.router.add_get("/api/confessions", handle_api_confessions_get)
     app.router.add_post("/api/confessions", handle_api_confessions_post)
