@@ -436,16 +436,16 @@ def vip_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
         rows = [
             [InlineKeyboardButton(text="🔥 1 Day — 25 ⭐ (base)", callback_data="buy:day")],
             [InlineKeyboardButton(text="🪙 1 Month — 188 ⭐ (was 750 ⭐, -75%)", callback_data="buy:month")],
-            [InlineKeyboardButton(text="💎 6 Months — 1125 ⭐ (was 4500 ⭐, -75%)", callback_data="buy:halfyear")],
-            [InlineKeyboardButton(text="👑 1 Year — 2281 ⭐ (was 9125 ⭐, -75%)", callback_data="buy:year")],
+            [InlineKeyboardButton(text="💎 6 Months — 999 ⭐ (was 4500 ⭐, -78%)", callback_data="buy:halfyear")],
+            [InlineKeyboardButton(text="👑 1 Year — 1499 ⭐ (was 9125 ⭐, -84%)", callback_data="buy:year")],
             [InlineKeyboardButton(text="⬅️ Back", callback_data="menu:home")],
         ]
     else:
         rows = [
             [InlineKeyboardButton(text="🔥 1 день — 25 ⭐ (базовая)", callback_data="buy:day")],
             [InlineKeyboardButton(text="🪙 1 месяц — 188 ⭐ (было 750 ⭐, -75%)", callback_data="buy:month")],
-            [InlineKeyboardButton(text="💎 6 месяцев — 1125 ⭐ (было 4500 ⭐, -75%)", callback_data="buy:halfyear")],
-            [InlineKeyboardButton(text="👑 1 год — 2281 ⭐ (было 9125 ⭐, -75%)", callback_data="buy:year")],
+            [InlineKeyboardButton(text="💎 6 месяцев — 999 ⭐ (было 4500 ⭐, -78%)", callback_data="buy:halfyear")],
+            [InlineKeyboardButton(text="👑 1 год — 1499 ⭐ (было 9125 ⭐, -84%)", callback_data="buy:year")],
             [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu:home")],
         ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -3226,9 +3226,9 @@ async def cb_buy(callback: CallbackQuery) -> None:
     elif plan == "month":
         title, amount, payload = "Spark VIP 18+ (1 мес: 188 ⭐ вместо 750 ⭐, -75%)", 188, "vip_month"
     elif plan == "halfyear":
-        title, amount, payload = "Spark VIP 18+ (6 мес: 1125 ⭐ вместо 4500 ⭐, -75%)", 1125, "vip_halfyear"
+        title, amount, payload = "Spark VIP 18+ (6 мес: 999 ⭐ вместо 4500 ⭐, -78%)", 999, "vip_halfyear"
     else:
-        title, amount, payload = "Spark VIP 18+ (1 год: 2281 ⭐ вместо 9125 ⭐, -75%)", 2281, "vip_year"
+        title, amount, payload = "Spark VIP 18+ (1 год: 1499 ⭐ вместо 9125 ⭐, -84%)", 1499, "vip_year"
 
     await callback.message.answer_invoice(
         title=title,
@@ -3622,8 +3622,8 @@ async def main() -> None:
         plans = {
             "day": ("Spark VIP 18+ (1 день)", 25, "vip_day"),
             "month": ("Spark VIP 18+ (1 месяц, -75%)", 188, "vip_month"),
-            "halfyear": ("Spark VIP 18+ (6 месяцев, -75%)", 1125, "vip_halfyear"),
-            "year": ("Spark VIP 18+ (1 год, -75%)", 2281, "vip_year"),
+            "halfyear": ("Spark VIP 18+ (6 месяцев, -78%)", 999, "vip_halfyear"),
+            "year": ("Spark VIP 18+ (1 год, -84%)", 1499, "vip_year"),
         }
         title, amount, payload = plans.get(plan, plans["day"])
         try:
