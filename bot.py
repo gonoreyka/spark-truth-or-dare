@@ -3525,17 +3525,17 @@ async def main() -> None:
 
     async def handle_index(request: web.Request) -> web.Response:
         if webapp_file.exists():
-            return web.FileResponse(webapp_file, headers={"Cache-Control": "no-cache"})
+            return web.FileResponse(webapp_file, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
         return web.Response(text="Spark Mini App")
 
     async def handle_spark_css(request: web.Request) -> web.Response:
         if spark_css_file.exists():
-            return web.FileResponse(spark_css_file, headers={"Cache-Control": "public, max-age=3600"})
+            return web.FileResponse(spark_css_file, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
         return web.Response(status=404)
 
     async def handle_spark_js(request: web.Request) -> web.Response:
         if spark_js_file.exists():
-            return web.FileResponse(spark_js_file, headers={"Cache-Control": "public, max-age=3600"})
+            return web.FileResponse(spark_js_file, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
         return web.Response(status=404)
 
     async def handle_mascot_png(request: web.Request) -> web.Response:

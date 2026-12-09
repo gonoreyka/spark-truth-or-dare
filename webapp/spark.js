@@ -138,21 +138,21 @@
 
   // --- Decks & Catalogs ---
   const DECKS = [
-    { id: 'classic', label: 'Классика' },
-    { id: 'romantic', label: 'Романтика' },
-    { id: 'party', label: 'Вечеринка' },
-    { id: 'funny', label: 'Ржака' },
-    { id: 'confessions', label: 'Откровения' },
-    { id: 'philosophical', label: 'Философия' },
-    { id: 'cringe_secrets', label: 'Кринж и Тайны', sc: 450 },
-    { id: 'prank_phone', label: 'Пранк и Телефон', sc: 700 },
-    { id: 'night_vibe', label: 'Ночной Вайб', sc: 1000 },
-    { id: 'blitz_madness', label: 'Блиц-Безумие', sc: 1500 },
-    { id: 'intimate_18', label: 'Интим 18+', vip: true },
-    { id: 'hardcore', label: 'Хардкор 18+', vip: true },
-    { id: 'extreme', label: 'Экстрим 18+', vip: true },
-    { id: 'voice_tasks', label: 'Кружочки 18+', vip: true },
-    { id: 'custom', label: 'Свои карты' },
+    { id: 'classic', label: 'Классика', icon: '🎯', desc: 'Лёгкие вопросы и задания для старта', heat: 1 },
+    { id: 'romantic', label: 'Романтика', icon: '💞', desc: 'Флирт, сближение и искренние признания', heat: 2 },
+    { id: 'party', label: 'Вечеринка', icon: '🎉', desc: 'Драйв и челленджи для компании', heat: 2 },
+    { id: 'funny', label: 'Ржака', icon: '😂', desc: 'Абсурдные и смешные ситуации', heat: 1 },
+    { id: 'confessions', label: 'Откровения', icon: '💬', desc: 'Честные разговоры без масок', heat: 2 },
+    { id: 'philosophical', label: 'Философия', icon: '🧠', desc: 'Глубокие дилеммы и выбор', heat: 1 },
+    { id: 'cringe_secrets', label: 'Кринж и Тайны', icon: '👀', desc: 'Неловкие истории из прошлого', heat: 3, sc: 450 },
+    { id: 'prank_phone', label: 'Пранк и Телефон', icon: '📱', desc: 'Смелые звонки и сообщения друзьям', heat: 3, sc: 700 },
+    { id: 'night_vibe', label: 'Ночной Вайб', icon: '🌙', desc: 'Атмосфера полуночи для двоих', heat: 3, sc: 1000 },
+    { id: 'blitz_madness', label: 'Блиц-Безумие', icon: '⚡', desc: '15 секунд на ответ без права паузы', heat: 4, sc: 1500 },
+    { id: 'intimate_18', label: 'Интим 18+', icon: '🌶️', desc: 'Смелые желания и горячие темы', heat: 4, vip: true },
+    { id: 'hardcore', label: 'Хардкор 18+', icon: '🔥', desc: 'Никаких тормозов — только накал', heat: 4, vip: true },
+    { id: 'extreme', label: 'Экстрим 18+', icon: '😈', desc: 'Максимально дерзкие испытания', heat: 4, vip: true },
+    { id: 'voice_tasks', label: 'Кружочки 18+', icon: '🎥', desc: 'Голосовые и видео-провокации', heat: 4, vip: true },
+    { id: 'custom', label: 'Свои карты', icon: '✏️', desc: 'Твои личные задания и вопросы', heat: 2 },
   ];
 
   function applyProfile(p) {
@@ -261,6 +261,8 @@
       renderPartyEditCloud();
       document.getElementById('partySheet').classList.remove('hidden');
     };
+    const tabOpen = document.getElementById('tab-play')?.classList.contains('has-active-card');
+    if (typeof setPlayCardVisible === 'function') setPlayCardVisible(tabOpen);
   }
 
   function renderPartyEditCloud() {
@@ -313,7 +315,16 @@
 
     strip.innerHTML = DECKS.map((d) => {
       const locked = (d.vip && !vip) || (d.sc && !vip && !unlocked.includes(d.id));
-      return `<button class="pill-chip ${state.activeDeck === d.id ? 'active' : ''}" data-deck="${d.id}" type="button">${d.label}${locked ? ' 🔒' : ''}</button>`;
+      const tag = d.vip ? `<span class="gold-pill">VIP</span>` : (d.sc ? `<span class="subtle-pill">${d.sc} SC</span>` : '');
+      const dots = [1, 2, 3, 4].map((n) => `<span class="heat-dot ${n <= (d.heat || 1) ? 'on' : ''}"></span>`).join('');
+      return `<button class="deck-mode-card ${state.activeDeck === d.id ? 'active' : ''}" data-deck="${d.id}" type="button">
+        <span class="deck-mode-icon" aria-hidden="true">${d.icon || '✨'}</span>
+        <span class="deck-mode-body">
+          <span class="deck-mode-title">${d.label} ${tag}${locked ? ' 🔒' : ''}</span>
+          <span class="deck-mode-desc">${d.desc || ''}</span>
+          <span class="heat-dots">${dots}</span>
+        </span>
+      </button>`;
     }).join('');
 
     strip.querySelectorAll('[data-deck]').forEach((c) => {
@@ -340,7 +351,9 @@
         state.activeDeck = deckId;
         document.getElementById('decksSheet').classList.add('hidden');
         renderDecks();
-        drawTask(state.currentTask?.kind || 'truth');
+        if (document.getElementById('tab-play')?.classList.contains('has-active-card')) {
+          drawTask(state.currentTask?.kind || 'truth');
+        }
       });
     });
   }
@@ -426,12 +439,19 @@
   function setPlayCardVisible(visible) {
     const tab = document.getElementById('tab-play');
     if (tab) tab.classList.toggle('has-active-card', !!visible);
+    const stage = document.getElementById('liveStage');
+    if (stage) {
+      stage.style.transition = '';
+      stage.style.transform = '';
+      stage.style.opacity = '1';
+    }
     const turnName = document.getElementById('turnPlayerName');
     const turnSub = document.getElementById('turnSubLabel');
     if (turnName) {
-      if (state.playMode === 'party' && state.partyPlayers.length) {
-        const cur = state.partyPlayers[state.partyTurnIdx % state.partyPlayers.length];
-        turnName.textContent = cur ? cur.name : (state.lang === 'en' ? 'Your turn' : 'Твой ход');
+      const players = state.party?.players || [];
+      if (state.playMode === 'party' && players.length) {
+        const cur = players[state.party.idx % players.length];
+        turnName.textContent = cur || (state.lang === 'en' ? 'Your turn' : 'Твой ход');
       } else {
         turnName.textContent = state.lang === 'en' ? 'Your turn' : 'Твой ход';
       }
@@ -529,10 +549,9 @@
     });
   }
 
-  // Kinetic Horizontal Swipe directly on Open Stage
+  // Kinetic Horizontal Swipe directly on #liveStage (iOS native touch feel)
   (() => {
     const stage = document.getElementById('liveStage');
-    const wrap = document.getElementById('stagePromptWrap');
     const stampDone = document.getElementById('stampDone');
     const stampSkip = document.getElementById('stampSkip');
     let startX = 0, curX = 0, dragging = false;
@@ -542,26 +561,54 @@
       dragging = true;
       startX = e.clientX;
       curX = 0;
-      wrap.style.transition = 'none';
+      stage.style.transition = 'none';
+      try { stage.setPointerCapture?.(e.pointerId); } catch {}
     });
-    window.addEventListener('pointermove', (e) => {
+
+    stage.addEventListener('pointermove', (e) => {
       if (!dragging) return;
       curX = e.clientX - startX;
-      wrap.style.transform = `translateX(${curX}px) rotate(${curX * 0.035}deg)`;
-      stampDone.style.opacity = curX > 25 ? Math.min(1, curX / 95) : 0;
-      stampSkip.style.opacity = curX < -25 ? Math.min(1, -curX / 95) : 0;
+      stage.style.transform = `translateX(${curX}px) rotate(${curX * 0.04}deg)`;
+      stampDone.style.opacity = curX > 20 ? Math.min(1, curX / 85) : 0;
+      stampSkip.style.opacity = curX < -20 ? Math.min(1, -curX / 85) : 0;
     });
-    window.addEventListener('pointerup', () => {
+
+    const releaseSwipe = (cancelled) => {
       if (!dragging) return;
       dragging = false;
-      wrap.style.transition = 'transform 220ms var(--ease-spring), opacity 180ms';
-      if (curX > 90) finishTask(true);
-      else if (curX < -90) finishTask(false);
-      else {
-        wrap.style.transform = '';
+      stage.style.transition = 'transform 200ms var(--ease-spring), opacity 180ms ease';
+      if (!cancelled && curX > 75) {
+        stage.style.transform = 'translateX(120%) rotate(15deg)';
+        stage.style.opacity = '0';
+        setTimeout(() => {
+          stage.style.transition = '';
+          stage.style.transform = '';
+          stage.style.opacity = '1';
+          finishTask(true);
+        }, 180);
+      } else if (!cancelled && curX < -75) {
+        stage.style.transform = 'translateX(-120%) rotate(-15deg)';
+        stage.style.opacity = '0';
+        setTimeout(() => {
+          stage.style.transition = '';
+          stage.style.transform = '';
+          stage.style.opacity = '1';
+          finishTask(false);
+        }, 180);
+      } else {
+        stage.style.transform = '';
         stampDone.style.opacity = '0';
         stampSkip.style.opacity = '0';
       }
+    };
+
+    stage.addEventListener('pointerup', (e) => {
+      try { stage.releasePointerCapture?.(e.pointerId); } catch {}
+      releaseSwipe(false);
+    });
+    stage.addEventListener('pointercancel', (e) => {
+      try { stage.releasePointerCapture?.(e.pointerId); } catch {}
+      releaseSwipe(true);
     });
   })();
 
@@ -595,7 +642,7 @@
     } else {
       showToast(ok ? '+15 SC' : 'Пропуск');
     }
-    drawTask('random');
+    setPlayCardVisible(false);
   }
 
   document.getElementById('btnTaskDone').addEventListener('click', () => finishTask(true));
@@ -1415,7 +1462,7 @@
           state.activeDeck = mode === 'party' ? 'party' : 'romantic';
           renderPartyBar();
           renderDecks();
-          drawTask('truth');
+          setPlayCardVisible(false);
         }
       });
     });
@@ -1433,5 +1480,5 @@
 
   trackEvent('app_open');
   loadProfile();
-  drawTask('truth');
+  setPlayCardVisible(false);
 })();
