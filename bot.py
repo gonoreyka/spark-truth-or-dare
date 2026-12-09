@@ -3683,6 +3683,9 @@ async def main() -> None:
         reward = 15 if is_vip_task else 10
         delta = reward if ok else -PENALTY_SPARKS
         db.add_score(uid, name, delta, completed_inc=(1 if ok else 0), penalty_inc=(0 if ok else 1))
+        if ok:
+            db.add_weekly_xp(uid, 20 if is_vip_task else 12)
+            db.update_couple_streak(uid)
         prof = _profile_payload(uid, name)
         return web.json_response({"score": prof["score"], "delta": delta, "profile": prof})
 
@@ -3745,7 +3748,31 @@ async def main() -> None:
             bal = db.add_score(uid, name, -600)
             db.grant_inventory_item(uid, "bailout_shields", 1)
             return web.json_response({"ok": True, "score": bal, "profile": _profile_payload(uid, name)})
-        ok, balance, reason = db.buy_shop_item(uid, name, item_key)
+        if item_key == "use_shield":
+            row = db.get_user_profile(uid, name)
+            shields = int(row["bailout_shields"] or 0)
+            if shields <= 0:
+                return web.json_response({"ok": False, "error": "Нет щитов в инвентаре"})
+            db.grant_inventory_item(uid, "bailout_shields", -1)
+            return web.json_response({"ok": True, "profile": _profile_payload(uid, name)})
+        legacy_costs = {
+            "vip_day": 2500,
+            "vip_24h": 2500,
+            "freeze": 200,
+            "unpenalty": 300,
+            "title_spark": 400,
+            "title_legend": 800,
+            "title_volt": 500,
+            "title_diamond": 1000,
+            "title_tempt": 1200,
+        }
+        mapped_key = "vip_day" if item_key == "vip_24h" else item_key
+        cost = legacy_costs.get(item_key)
+        if cost is None:
+            return web.json_response({"ok": False, "error": "Товар не найден", "score": int(db.get_user_profile(uid, name)["score"])})
+        ok, balance, reason = db.buy_shop_item(uid, name, mapped_key, cost)
+        if not ok and not reason:
+            reason = "insufficient_funds"
         err_messages = {
             "unauthorized": "Откройте Spark внутри Telegram",
             "unknown_item": "Товар не найден",
@@ -3998,6 +4025,7 @@ async def main() -> None:
     app.router.add_post("/api/confessions/report", handle_api_confessions_report)
     app.router.add_get("/api/compat", handle_api_compat_get)
     ROOMS: dict[str, dict] = {}
+    _WHEEL_LAST_DAY: dict[int, str] = {}
 
     def _prune_rooms() -> None:
         now = time.time()
@@ -4011,27 +4039,37 @@ async def main() -> None:
         cat_obj = CATEGORIES.get(deck) or CATEGORIES.get("classic")
         return random.choice(cat_obj["dare"]) if cat_obj and cat_obj.get("dare") else "Сделай комплимент сопернику!"
 
+    def _safe_room(room: dict) -> dict:
+        safe = dict(room)
+        if room.get("winner") is None:
+            safe["mine_indices"] = []
+        return safe
+
     async def handle_api_room_create(request: web.Request) -> web.Response:
         _prune_rooms()
         data = await request.json()
         uid = int(data.get("user_id", 0) or 0)
         name = str(data.get("name", "Игрок 1"))[:32]
-        game = str(data.get("game", "tictac"))
+        game = str(data.get("game", "mines"))
         deck = str(data.get("deck", "classic"))
         stake_sc = max(0, int(data.get("stake_sc", 0) or 0))
+        mines_count = min(3, max(1, int(data.get("mines_count", 1) or 1)))
         code = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
+        mines = sorted(random.sample(range(9), mines_count))
         ROOMS[code] = {
             "code": code,
             "game": game,
             "deck": deck,
             "stake_sc": stake_sc,
+            "mines_count": mines_count,
             "updated_at": time.time(),
             "players": [{"id": uid, "name": name}],
             "turn": 0,
+            "pot_sc": 0,
             "board": [""] * 9,
             "movesX": [],
             "movesO": [],
-            "mine_idx": random.randint(0, 8),
+            "mine_indices": mines,
             "revealed": [],
             "winner": None,
             "loser": None,
@@ -4039,7 +4077,7 @@ async def main() -> None:
             "desire": {},
             "traps": [],
         }
-        return web.json_response({"ok": True, "code": code, "room": ROOMS[code]})
+        return web.json_response({"ok": True, "code": code, "room": _safe_room(ROOMS[code])})
 
     async def handle_api_room_join(request: web.Request) -> web.Response:
         _prune_rooms()
@@ -4053,22 +4091,18 @@ async def main() -> None:
         if not any(p["id"] == uid for p in room["players"]):
             room["players"].append({"id": uid, "name": name})
         room["updated_at"] = time.time()
-        return web.json_response({"ok": True, "code": code, "room": room})
+        return web.json_response({"ok": True, "code": code, "room": _safe_room(room)})
 
     async def handle_api_room_state(request: web.Request) -> web.Response:
         code = str(request.query.get("code", "")).strip().upper()
         room = ROOMS.get(code)
         if not room:
             return web.json_response({"ok": False, "error": "Комната не найдена"})
-        safe = dict(room)
-        if room["winner"] is None:
-            safe["mine_idx"] = -1
-        return web.json_response({"ok": True, "room": safe})
+        return web.json_response({"ok": True, "room": _safe_room(room)})
 
     async def handle_api_room_action(request: web.Request) -> web.Response:
         data = await request.json()
         code = str(data.get("code", "")).strip().upper()
-        uid = int(data.get("user_id", 0) or 0)
         action = str(data.get("action", ""))
         room = ROOMS.get(code)
         if not room:
@@ -4095,23 +4129,52 @@ async def main() -> None:
             idx = int(data.get("index", -1))
             if 0 <= idx <= 8 and idx not in room["revealed"] and room["winner"] is None:
                 room["revealed"].append(idx)
-                if idx == room["mine_idx"]:
+                if idx in room["mine_indices"]:
                     room["loser"] = room["turn"]
                     room["winner"] = 1 - room["turn"]
                     room["punishment"] = _pick_dare(room["deck"])
                 else:
+                    room["pot_sc"] = int(room.get("pot_sc", 0)) + 15
                     room["turn"] = 1 - room["turn"]
         elif action == "reset":
+            mines_count = min(3, max(1, int(data.get("mines_count", room.get("mines_count", 1)) or 1)))
+            room["mines_count"] = mines_count
             room["board"] = [""] * 9
             room["movesX"] = []
             room["movesO"] = []
-            room["mine_idx"] = random.randint(0, 8)
+            room["pot_sc"] = 0
+            room["mine_indices"] = sorted(random.sample(range(9), mines_count))
             room["revealed"] = []
             room["winner"] = None
             room["loser"] = None
             room["punishment"] = None
             room["turn"] = 0
-        return web.json_response({"ok": True, "room": room})
+        return web.json_response({"ok": True, "room": _safe_room(room)})
+
+    async def handle_api_wheel(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0) or 0)
+        name = str(data.get("name", "Player"))
+        extra_paid = bool(data.get("extra_paid", False))
+        today_str = date.today().isoformat()
+        if uid > 0 and not extra_paid and _WHEEL_LAST_DAY.get(uid) == today_str:
+            return web.json_response({"ok": False, "error": "Сегодня бесплатное вращение уже использовано. Доп. вращение — 9 ⭐"})
+        wedges = [25, 50, 75, 100, 150, 250]
+        weights = [30, 28, 18, 13, 7, 4]
+        idx = random.choices(range(len(wedges)), weights=weights, k=1)[0]
+        prize = wedges[idx]
+        if uid > 0:
+            _WHEEL_LAST_DAY[uid] = today_str
+            new_bal = db.add_score(uid, name, prize)
+            db.add_weekly_xp(uid, 10)
+            prof = _profile_payload(uid, name)
+        else:
+            new_bal = prize
+            prof = None
+        return web.json_response({"ok": True, "prize": prize, "wedge_index": idx, "score": new_bal, "profile": prof})
+
+    async def handle_health(request: web.Request) -> web.Response:
+        return web.json_response({"ok": True})
 
     async def handle_api_league(request: web.Request) -> web.Response:
         return web.json_response({"ok": True, "league": db.get_weekly_league(20)})
@@ -4152,6 +4215,8 @@ async def main() -> None:
     app.router.add_post("/api/room/action", handle_api_room_action)
     app.router.add_get("/api/league", handle_api_league)
     app.router.add_post("/api/analytics", handle_api_analytics)
+    app.router.add_get("/health", handle_health)
+    app.router.add_post("/api/wheel", handle_api_wheel)
     app.router.add_get("/api/desire/cards", handle_api_desire_cards)
     app.router.add_get("/api/quiz/pack", handle_api_quiz_pack)
 

@@ -1,29 +1,32 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Spark — Правда или Действие</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
   <link rel="stylesheet" href="/spark.css" />
 </head>
 <body>
   <div id="toast" class="toast" aria-live="polite"></div>
 
-  <!-- Top Minimal Header (Max 2 elements) -->
+  <!-- Top Minimal Header -->
   <header class="topbar">
     <div class="topbar-left" id="profileBadge">
       <div class="avatar-dot" id="avatarInitial">S</div>
       <div class="user-meta">
         <span class="user-name" id="userName">Игрок</span>
-        <span class="user-sub" id="userSub">🔥 0 · ⚡ Искра</span>
+        <span class="user-sub" id="userSub">Серия 0 · Искра</span>
       </div>
     </div>
     <div class="topbar-right">
       <button class="pill-balance" id="btnBalance" type="button" aria-label="Баланс SCoins">
         <span class="coin-dot"></span>
         <span id="scBalance" class="tabular">0 SC</span>
+      </button>
+      <button class="icon-btn" id="btnTheme" type="button" aria-label="Сменить тему">
+        <svg id="themeIconSun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
       </button>
       <button class="icon-btn" id="btnSound" type="button" aria-label="Звук">
         <svg id="soundIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
@@ -41,35 +44,28 @@
         <button class="seg-btn" data-mode="online" type="button">Онлайн</button>
       </div>
 
-      <!-- 3D Animated Mascot Stage -->
-      <div class="mascot-hero" id="mascotHero">
+      <!-- Alive Mascot Stage -->
+      <div class="mascot-hero" id="mascotHero" role="button" tabindex="0" aria-label="Нажмите на Спарка">
+        <canvas id="sparkParticles" class="mascot-particles"></canvas>
         <div class="mascot-aura" id="mascotAura"></div>
-        <model-viewer
-          id="sparkModel"
-          class="mascot-media"
-          src="/spark.glb"
-          poster="/spark-mascot.png"
-          alt="Spark 3D Mascot"
-          autoplay
-          animation-name="Idle"
-          camera-controls
-          disable-zoom
-          interaction-prompt="none"
-          shadow-intensity="0.4"
-          exposure="1.15"
-        ></model-viewer>
+        <img id="sparkMascotImg" class="mascot-img" src="/spark-mascot.png" alt="Spark" />
+        <div id="mascotQuip" class="mascot-quip">Готовы зажечь?</div>
       </div>
 
-      <!-- Horizontal Snap Deck Selector -->
-      <div class="section-label">Колода</div>
+      <div class="row-between">
+        <div class="section-label">Колода</div>
+        <button class="chip-btn accent hidden" id="btnAddCustom" type="button">+ Своя карта</button>
+      </div>
       <div class="deck-strip" id="deckStrip"></div>
 
-      <!-- Primary Action Dock -->
       <div class="action-dock">
         <button class="btn-truth" id="btnTruth" type="button">Правда</button>
         <button class="btn-dare" id="btnDare" type="button">Действие</button>
       </div>
-      <button class="btn-ghost-full" id="btnRandom" type="button">Случайный выбор (+5 SC)</button>
+      <button class="btn-ghost-full" id="btnRandom" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+        Случайный выбор (+5 SC)
+      </button>
     </section>
 
     <!-- TAB 2: АРЕНА -->
@@ -96,21 +92,21 @@
       <div class="arena-setup-strip">
         <select id="arenaDeckSelect" class="clean-select" aria-label="Колода наказаний">
           <option value="classic">Классика</option>
-          <option value="romantic">Флирт</option>
+          <option value="romantic">Романтика</option>
           <option value="party">Вечеринка</option>
-          <option value="intimate">18+ Интим 🔒</option>
+          <option value="intimate_18">Интим 18+</option>
         </select>
         <select id="arenaStakeSelect" class="clean-select" aria-label="Ставка">
           <option value="0">Без ставки</option>
-          <option value="100">100 SC</option>
-          <option value="500">500 SC</option>
+          <option value="100">Банк 100 SC</option>
+          <option value="500">Банк 500 SC</option>
           <option value="gift15">Трофей 15 ⭐</option>
         </select>
       </div>
 
       <div class="game-pills" id="arenaGameTabs">
-        <button class="pill-chip active" data-game="tictac" type="button">Крестики 3×3</button>
-        <button class="pill-chip" data-game="mines" type="button">Искры-Мины</button>
+        <button class="pill-chip active" data-game="mines" type="button">Искры-Мины</button>
+        <button class="pill-chip" data-game="tictac" type="button">Крестики 3×3</button>
         <button class="pill-chip" data-game="reflex" type="button">Реакция</button>
         <button class="pill-chip" data-game="desire" type="button">Тайное совпадение</button>
         <button class="pill-chip" data-game="quiz" type="button">Правда или Ложь</button>
@@ -136,25 +132,13 @@
       </div>
 
       <div id="social-compat" class="sub-view">
-        <div class="compat-box">
-          <svg class="compat-ring" viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="52" class="ring-bg" />
-            <circle cx="60" cy="60" r="52" class="ring-fg" id="compatCircle" />
-          </svg>
-          <div class="compat-pct tabular" id="compatPct">0%</div>
-        </div>
-        <div class="compat-inputs">
-          <input id="compatName1" class="clean-input" placeholder="Твоё имя" />
-          <input id="compatName2" class="clean-input" placeholder="Имя партнёра" />
-        </div>
-        <button class="btn-primary-cta" id="btnCalcCompat" type="button">Проверить совместимость</button>
-        <p id="compatResultText" class="caption center-text"></p>
+        <div id="compatArea"></div>
       </div>
 
       <div id="social-league" class="sub-view">
         <div class="couple-streak-bar">
           <div>
-            <div class="row-title">Серия дней вдвоём: <span id="coupleStreakVal" class="tabular">0</span> 🔥</div>
+            <div class="row-title">Серия дней вдвоём: <span id="coupleStreakVal" class="tabular">0</span></div>
             <div class="caption">Играйте 3+ карты в день</div>
           </div>
           <button class="chip-btn" id="btnFreezeStreak" type="button">Заморозить · 12 ⭐</button>
@@ -168,13 +152,20 @@
     <section id="tab-bonus" class="tab-panel">
       <div class="wheel-wrap">
         <div class="wheel-pointer"></div>
-        <div class="wheel-disc" id="wheelDisc"></div>
+        <svg id="wheelSvg" class="wheel-svg" viewBox="0 0 200 200">
+          <g id="wheelSegments"></g>
+        </svg>
         <button class="wheel-center" id="btnSpinWheel" type="button">КРУТИТЬ</button>
       </div>
+
+      <div class="section-label">7-дневный стрик</div>
+      <div class="streak-strip" id="streakStrip"></div>
+
       <div class="bonus-actions">
         <button class="btn-primary-cta" id="btnDailyBonus" type="button">Забрать ежедневный бонус</button>
-        <button class="btn-ghost-full" id="btnExtraSpin" type="button">Доп. вращение · 9 ⭐</button>
+        <button class="btn-ghost-full" id="btnExtraSpin" type="button">Доп. вращение колеса · 9 ⭐</button>
       </div>
+
       <div class="section-label">Реферальная программа (+150 SC за друга)</div>
       <div class="grouped-list">
         <div class="list-row">
@@ -197,7 +188,6 @@
         <p class="caption">Все колоды 18+ (Интим, Хардкор, Экстрим), Тайные совпадения, ×2 SCoins и 0 рекламы.</p>
       </div>
 
-      <!-- Apple-style Grouped Vertical Radio-List -->
       <div class="grouped-list" id="vipPlansList">
         <button class="radio-row selected" data-plan="year" data-price="1499" type="button">
           <div class="radio-left">
@@ -248,7 +238,7 @@
         <button class="chip-btn" id="btnTrialVip" type="button">2 500 SC</button>
       </div>
 
-      <div class="section-label">Усиления и Эксклюзивные колоды</div>
+      <div class="section-label">Усиления, Колоды и Викторины</div>
       <div class="grouped-list" id="shopPowerupsList"></div>
 
       <div class="section-label">Статусные титулы</div>
@@ -259,6 +249,8 @@
   <!-- Active Task Overlay (Tinder-Physics Swipe) -->
   <div id="taskOverlay" class="overlay hidden">
     <div class="task-card" id="taskCard">
+      <div class="swipe-stamp done" id="stampDone">ВЫПОЛНЕНО</div>
+      <div class="swipe-stamp skip" id="stampSkip">ПРОПУСК</div>
       <div class="task-timer-bar"><div class="task-timer-fill" id="taskTimerFill"></div></div>
       <div class="task-meta-row">
         <span class="task-badge" id="taskBadge">ПРАВДА</span>
@@ -279,14 +271,79 @@
         <p class="task-twist" id="taskTwist"></p>
       </div>
       <div class="task-primary-row">
-        <button class="btn-complete" id="btnTaskDone" type="button">✓ Выполнено (+15 SC)</button>
+        <button class="btn-complete" id="btnTaskDone" type="button">Выполнено (+15 SC)</button>
         <button class="btn-skip" id="btnTaskSkip" type="button">Пропустить</button>
       </div>
       <div class="impulse-row">
-        <button class="impulse-chip" id="btnBailout" type="button">🛡 Откуп (15 ⭐)</button>
-        <button class="impulse-chip" id="btnMirror" type="button">🪞 Зеркало (25 ⭐)</button>
-        <button class="impulse-chip" id="btnTrap" type="button">🕵️‍♂️ Подстава (19 ⭐)</button>
+        <button class="impulse-chip" id="btnBailout" type="button">Щит · 15 ⭐</button>
+        <button class="impulse-chip" id="btnMirror" type="button">Зеркало · 25 ⭐</button>
+        <button class="impulse-chip" id="btnTrap" type="button">Подстава · 19 ⭐</button>
       </div>
+    </div>
+  </div>
+
+  <!-- VIP FOMO Bottom Sheet -->
+  <div id="vipFomoSheet" class="sheet-backdrop hidden">
+    <div class="bottom-sheet">
+      <div class="row-between">
+        <h2 class="screen-title" id="fomoDeckTitle">Колода 18+</h2>
+        <button class="icon-btn" id="btnCloseFomo" type="button" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="caption">Открой доступ к горячим картам без ограничений и рекламы.</p>
+      <div class="fomo-blur-card">
+        <div class="row-title blurred-sample">Расскажи самую смелую фантазию о человеке напротив...</div>
+        <div class="row-title blurred-sample">Выполни тайное задание на 30 секунд при выключенном свете...</div>
+      </div>
+      <button class="btn-primary-cta" id="btnFomoGoVip" type="button">Открыть доступ в VIP</button>
+    </div>
+  </div>
+
+  <!-- Confession Sheet -->
+  <div id="confessionSheet" class="sheet-backdrop hidden">
+    <div class="bottom-sheet">
+      <div class="row-between">
+        <h2 class="screen-title">Анонимное признание</h2>
+        <button class="icon-btn" id="btnCloseConf" type="button" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <textarea id="confessionInput" class="clean-textarea" placeholder="Напиши секрет без @имен и ссылок (минимум 10 символов)..."></textarea>
+      <button class="btn-primary-cta" id="btnSubmitConfession" type="button">Опубликовать анонимно (+5 SC)</button>
+    </div>
+  </div>
+
+  <!-- Custom Task Sheet -->
+  <div id="customTaskSheet" class="sheet-backdrop hidden">
+    <div class="bottom-sheet">
+      <div class="row-between">
+        <h2 class="screen-title">Своя карта</h2>
+        <button class="icon-btn" id="btnCloseCustom" type="button" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="segmented" id="customKindSwitch">
+        <button class="seg-btn active" data-kind="truth" type="button">Правда</button>
+        <button class="seg-btn" data-kind="dare" type="button">Действие</button>
+      </div>
+      <textarea id="customTaskInput" class="clean-textarea" placeholder="Введите текст задания (от 5 символов)..."></textarea>
+      <button class="btn-primary-cta" id="btnSubmitCustom" type="button">Добавить в колоду</button>
+    </div>
+  </div>
+
+  <!-- Secret Trap Sheet -->
+  <div id="trapSheet" class="sheet-backdrop hidden">
+    <div class="bottom-sheet">
+      <div class="row-between">
+        <h2 class="screen-title">Тайная подстава</h2>
+        <button class="icon-btn" id="btnCloseTrap" type="button" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="caption">Подкинь свой текст карты сопернику в следующий ход.</p>
+      <textarea id="trapTextInput" class="clean-textarea" placeholder="Например: Сделай комплимент каждому за столом..."></textarea>
+      <button class="btn-primary-cta" id="btnBuyTrapConfirm" type="button">Отправить подставу — 19 ⭐</button>
     </div>
   </div>
 
@@ -296,9 +353,9 @@
       <h2 class="screen-title">С кем играешь сейчас?</h2>
       <p class="caption">Выбери режим — подарим +100 SC и сразу откроем первую карту.</p>
       <div class="onboard-pills">
-        <button class="onboard-btn" data-ob="couple" type="button">❤️ С парой</button>
-        <button class="onboard-btn" data-ob="party" type="button">🥂 В компании</button>
-        <button class="onboard-btn" data-ob="online" type="button">🔥 Онлайн по ссылке</button>
+        <button class="onboard-btn" data-ob="couple" type="button">Вдвоём с парой</button>
+        <button class="onboard-btn" data-ob="party" type="button">В компании друзей</button>
+        <button class="onboard-btn" data-ob="online" type="button">Онлайн по ссылке</button>
       </div>
     </div>
   </div>
