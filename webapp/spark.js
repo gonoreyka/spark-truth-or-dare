@@ -80,6 +80,7 @@
     localStorage.setItem('spark_lang', state.lang);
     updateLangLabel();
     api('/api/lang', { method: 'POST', body: JSON.stringify({ user_id: UID, name: UNAME, lang: state.lang }) }).catch(() => {});
+    warmDeckBuffer();
     drawTask(state.currentTask?.kind || 'truth');
   });
 
@@ -430,6 +431,7 @@
         state.activeDeck = deckId;
         document.getElementById('decksSheet').classList.add('hidden');
         renderDecks();
+        warmDeckBuffer();
         if (document.getElementById('tab-play')?.classList.contains('has-active-card')) {
           drawTask(state.currentTask?.kind || 'truth');
         }
@@ -540,7 +542,59 @@
     }
   }
 
+  // --- Zero-Latency TTS Preload & Card Buffer ---
+  const ttsBlobCache = new Map();
+  let activeTtsAudio = null;
+  let taskBuffer = { key: '', truth: null, dare: null };
+
+  function stopVoiceReading() {
+    if (activeTtsAudio) {
+      try { activeTtsAudio.pause(); activeTtsAudio.currentTime = 0; } catch {}
+      activeTtsAudio = null;
+    }
+    try { window.speechSynthesis?.cancel?.(); } catch {}
+    document.getElementById('btnSpeakTask')?.classList.remove('speaking');
+  }
+
+  function warmTts(text) {
+    if (!text) return;
+    const k = `${state.lang}:${text}`;
+    if (ttsBlobCache.has(k)) return;
+    if (ttsBlobCache.size > 30) {
+      const first = ttsBlobCache.keys().next().value;
+      const old = ttsBlobCache.get(first);
+      if (typeof old === 'string') try { URL.revokeObjectURL(old); } catch {}
+      ttsBlobCache.delete(first);
+    }
+    const p = fetch(`/api/tts?lang=${state.lang}&text=${encodeURIComponent(text)}`)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((blob) => {
+        if (!blob) return null;
+        const url = URL.createObjectURL(blob);
+        ttsBlobCache.set(k, url);
+        return url;
+      })
+      .catch(() => null);
+    ttsBlobCache.set(k, p);
+  }
+
+  async function warmDeckBuffer() {
+    const k = `${state.activeDeck}:${state.lang}`;
+    taskBuffer.key = k;
+    for (const kind of ['truth', 'dare']) {
+      api(`/api/task?cat=${state.activeDeck}&kind=${kind}&user_id=${UID}&lang=${state.lang}`)
+        .then((res) => {
+          if (taskBuffer.key === k && !res.locked && res.text) {
+            taskBuffer[kind] = res;
+            warmTts(res.text);
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
   function renderTaskOnStage(taskObj) {
+    stopVoiceReading();
     setPlayCardVisible(true);
     state.currentTask = taskObj;
     const likeBtn = document.getElementById('btnTaskLike');
@@ -558,10 +612,11 @@
       document.getElementById('taskTwist').textContent = taskObj.twist || '';
       wrap.style.transform = '';
       wrap.style.opacity = '1';
-    }, 90);
+    }, 65);
     document.getElementById('stampDone').style.opacity = '0';
     document.getElementById('stampSkip').style.opacity = '0';
     startTaskTimer(state.activeDeck === 'blitz_madness' ? 15 : 0);
+    if (taskObj.text && !taskObj.locked) warmTts(taskObj.text);
   }
 
   async function drawTask(kind) {
@@ -572,19 +627,35 @@
       renderTaskOnStage({ id: null, kind: 'dare', text: txt, twist: 'Тайная карта-подстава активирована!' });
       return;
     }
+    const resolvedKind = kind === 'random' ? (Math.random() < 0.5 ? 'truth' : 'dare') : kind;
+    const k = `${state.activeDeck}:${state.lang}`;
+    if (taskBuffer.key === k && taskBuffer[resolvedKind]) {
+      const cached = taskBuffer[resolvedKind];
+      taskBuffer[resolvedKind] = null;
+      renderTaskOnStage(cached);
+      api(`/api/task?cat=${state.activeDeck}&kind=${resolvedKind}&user_id=${UID}&lang=${state.lang}`)
+        .then((nextRes) => {
+          if (taskBuffer.key === k && !nextRes.locked && nextRes.text) {
+            taskBuffer[resolvedKind] = nextRes;
+            warmTts(nextRes.text);
+          }
+        }).catch(() => {});
+      return;
+    }
     try {
-      const res = await api(`/api/task?cat=${state.activeDeck}&kind=${kind}&user_id=${UID}&lang=${state.lang}`);
+      const res = await api(`/api/task?cat=${state.activeDeck}&kind=${resolvedKind}&user_id=${UID}&lang=${state.lang}`);
       if (res.locked) {
         document.getElementById('fomoDeckTitle').textContent = res.category_title || 'Колода VIP';
         document.getElementById('vipFomoSheet').classList.remove('hidden');
         return;
       }
       renderTaskOnStage(res);
+      warmDeckBuffer();
     } catch {
       renderTaskOnStage({
         id: null,
-        kind: kind === 'random' ? 'truth' : kind,
-        text: kind === 'dare' ? 'Сделай неожиданный комплимент игроку напротив!' : 'Какой самый спонтанный поступок в этом году ты совершил(а)?',
+        kind: resolvedKind,
+        text: resolvedKind === 'dare' ? 'Сделай неожиданный комплимент игроку напротив!' : 'Какой самый спонтанный поступок в этом году ты совершил(а)?',
         twist: '',
       });
     }
@@ -594,7 +665,7 @@
   document.getElementById('btnDare').addEventListener('click', () => drawTask('dare'));
   document.getElementById('btnRandom').addEventListener('click', () => drawTask('random'));
   const btnBackToTurn = document.getElementById('btnBackToTurn');
-  if (btnBackToTurn) btnBackToTurn.addEventListener('click', () => setPlayCardVisible(false));
+  if (btnBackToTurn) btnBackToTurn.addEventListener('click', () => { stopVoiceReading(); setPlayCardVisible(false); });
   const btnTaskLike = document.getElementById('btnTaskLike');
   if (btnTaskLike) {
     btnTaskLike.addEventListener('click', async () => {
@@ -633,11 +704,12 @@
     const stage = document.getElementById('liveStage');
     const stampDone = document.getElementById('stampDone');
     const stampSkip = document.getElementById('stampSkip');
-    let startX = 0, curX = 0, dragging = false;
+    let startX = 0, curX = 0, dragging = false, snapped = false;
 
     stage.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
       dragging = true;
+      snapped = false;
       startX = e.clientX;
       curX = 0;
       stage.style.transition = 'none';
@@ -648,8 +720,13 @@
       if (!dragging) return;
       curX = e.clientX - startX;
       stage.style.transform = `translateX(${curX}px) rotate(${curX * 0.04}deg)`;
-      stampDone.style.opacity = curX > 20 ? Math.min(1, curX / 85) : 0;
-      stampSkip.style.opacity = curX < -20 ? Math.min(1, -curX / 85) : 0;
+      stampDone.style.opacity = curX > 20 ? Math.min(1, curX / 80) : 0;
+      stampSkip.style.opacity = curX < -20 ? Math.min(1, -curX / 80) : 0;
+      const crossed = Math.abs(curX) > 65;
+      if (crossed && !snapped) {
+        snapped = true;
+        tg?.HapticFeedback?.selectionChanged?.();
+      } else if (!crossed) snapped = false;
     });
 
     const releaseSwipe = (cancelled) => {
@@ -693,6 +770,8 @@
 
   async function finishTask(ok) {
     clearInterval(state.taskTimer);
+    stopVoiceReading();
+    setPlayCardVisible(false);
     if (ok) {
       SoundFX.win();
       trackEvent('aha_completed', { deck: state.activeDeck });
@@ -744,11 +823,52 @@
     }
   });
 
-  document.getElementById('btnSpeakTask').addEventListener('click', () => {
+  document.getElementById('btnSpeakTask').addEventListener('click', async () => {
     SoundFX.tap();
-    const txt = document.getElementById('taskText').textContent;
-    const audio = new Audio(`/api/tts?lang=${state.lang}&text=${encodeURIComponent(txt)}`);
-    audio.play().catch(() => showToast('Озвучка недоступна'));
+    const btn = document.getElementById('btnSpeakTask');
+    if (btn?.classList.contains('speaking')) {
+      stopVoiceReading();
+      return;
+    }
+    const txt = (document.getElementById('taskText').textContent || '').trim();
+    if (!txt) return;
+    stopVoiceReading();
+    btn?.classList.add('speaking');
+
+    const k = `${state.lang}:${txt}`;
+    const cached = ttsBlobCache.get(k);
+    let url = typeof cached === 'string' ? cached : null;
+    if (!url) {
+      warmTts(txt);
+      const entry = ttsBlobCache.get(k);
+      if (entry && typeof entry.then === 'function') {
+        url = await Promise.race([entry, new Promise((r) => setTimeout(() => r(null), 900))]);
+      }
+    }
+
+    if (url) {
+      try {
+        activeTtsAudio = new Audio(url);
+        activeTtsAudio.onended = () => btn?.classList.remove('speaking');
+        activeTtsAudio.onerror = () => btn?.classList.remove('speaking');
+        await activeTtsAudio.play();
+        return;
+      } catch {}
+    }
+
+    if (window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
+      try {
+        const u = new SpeechSynthesisUtterance(txt);
+        u.lang = state.lang === 'en' ? 'en-US' : 'ru-RU';
+        u.rate = 1.06;
+        u.onend = () => btn?.classList.remove('speaking');
+        u.onerror = () => btn?.classList.remove('speaking');
+        window.speechSynthesis.speak(u);
+        return;
+      } catch {}
+    }
+    btn?.classList.remove('speaking');
+    showToast('Озвучка недоступна');
   });
 
   document.getElementById('btnBailout').addEventListener('click', async () => {
@@ -1644,4 +1764,5 @@
   trackEvent('app_open');
   loadProfile();
   setPlayCardVisible(false);
+  warmDeckBuffer();
 })();

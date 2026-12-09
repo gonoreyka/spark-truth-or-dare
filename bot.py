@@ -4151,9 +4151,10 @@ async def main() -> None:
                 files = sorted(cache_dir.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
                 for old in files[:-200]:
                     old.unlink(missing_ok=True)
-                comm = edge_tts.Communicate(text, voice)
-                await comm.save(str(mp3_path))
+                comm = edge_tts.Communicate(text, voice, rate="+8%")
+                await asyncio.wait_for(comm.save(str(mp3_path)), timeout=4.5)
             except Exception as exc:
+                mp3_path.unlink(missing_ok=True)
                 return web.Response(status=503, text=f"tts unavailable: {exc}")
         return web.FileResponse(mp3_path, headers={"Cache-Control": "public, max-age=86400"})
 

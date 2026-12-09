@@ -1547,3 +1547,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid var(--accent-sky);
   outline-offset: 2px;
 }
+
+.tool-orb.speaking {
+  color: #38BDF8;
+  transform: scale(1.14);
+}
