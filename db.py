@@ -25,6 +25,8 @@ def _connect():
     conn = sqlite3.connect(DB_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA temp_store=MEMORY")
     conn.execute("PRAGMA busy_timeout=5000")
     try:
         yield conn
@@ -1161,7 +1163,14 @@ def touch_user(user_id: int) -> None:
         )
 
 
+_PULSE_CACHE: dict = {"ts": 0.0, "val": None}
+
+
 def get_live_pulse(online_minutes: int = 10) -> dict:
+    import time as _t
+    now = _t.monotonic()
+    if _PULSE_CACHE["val"] is not None and (now - _PULSE_CACHE["ts"]) < 5.0:
+        return dict(_PULSE_CACHE["val"])
     total, online = get_public_counts(online_minutes)
     today_prefix = date.today().isoformat()
     with _connect() as conn:
@@ -1187,7 +1196,7 @@ def get_live_pulse(online_minutes: int = 10) -> dict:
             active_lobbies = int(conn.execute("SELECT COUNT(*) AS c FROM anon_lobbies WHERE status IN ('waiting', 'active')").fetchone()["c"])
         except Exception:
             active_lobbies = 0
-    return {
+    res = {
         "online_users": online,
         "total_users": total,
         "active_today": max(active_today, online),
@@ -1196,6 +1205,9 @@ def get_live_pulse(online_minutes: int = 10) -> dict:
         "active_pairs": active_pairs,
         "active_lobbies": active_lobbies,
     }
+    _PULSE_CACHE["ts"] = now
+    _PULSE_CACHE["val"] = res
+    return dict(res)
 
 
 def get_public_counts(online_minutes: int = 10) -> tuple[int, int]:

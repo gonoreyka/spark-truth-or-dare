@@ -137,24 +137,35 @@
   }
 
   // --- Decks & Catalogs ---
+  const DECK_SVGS = {
+    spark: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+    crown: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h20l-2-11-5 4-3-6-3 6-5-4-2 11z"/></svg>`,
+    flame: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
+    heart: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
+    chat: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+    moon: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
+    eye: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+    pen: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+    star: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+  };
   const DECKS = [
-    { id: 'classic', label: 'Классика', icon: '🎯', desc: 'Лёгкие вопросы и задания для старта', heat: 1 },
-    { id: 'all_combo', label: 'Вся коллекция', icon: '👑', desc: 'Комбо абсолютно всех заданий и колод (1000+ карт)', heat: 4, vip: true },
-    { id: 'razvrat_21', label: 'Разврат 21+', icon: '🔞', desc: 'Максимально откровенная эротика для взрослых', heat: 4, vip: true },
-    { id: 'romantic', label: 'Романтика', icon: '💞', desc: 'Флирт, сближение и искренние признания', heat: 2 },
-    { id: 'party', label: 'Вечеринка', icon: '🎉', desc: 'Драйв и челленджи для компании', heat: 2 },
-    { id: 'funny', label: 'Ржака', icon: '😂', desc: 'Абсурдные и смешные ситуации', heat: 1 },
-    { id: 'confessions', label: 'Откровения', icon: '💬', desc: 'Честные разговоры без масок', heat: 2 },
-    { id: 'philosophical', label: 'Философия', icon: '🧠', desc: 'Глубокие дилеммы и выбор', heat: 1 },
-    { id: 'cringe_secrets', label: 'Кринж и Тайны', icon: '👀', desc: 'Неловкие истории из прошлого', heat: 3, sc: 450 },
-    { id: 'prank_phone', label: 'Пранк и Телефон', icon: '📱', desc: 'Смелые звонки и сообщения друзьям', heat: 3, sc: 700 },
-    { id: 'night_vibe', label: 'Ночной Вайб', icon: '🌙', desc: 'Атмосфера полуночи для двоих', heat: 3, sc: 1000 },
-    { id: 'blitz_madness', label: 'Блиц-Безумие', icon: '⚡', desc: '15 секунд на ответ без права паузы', heat: 4, sc: 1500 },
-    { id: 'intimate_18', label: 'Интим 18+', icon: '🌶️', desc: 'Смелые желания и горячие темы', heat: 4, vip: true },
-    { id: 'hardcore', label: 'Хардкор 18+', icon: '🔥', desc: 'Никаких тормозов — только накал', heat: 4, vip: true },
-    { id: 'extreme', label: 'Экстрим 18+', icon: '😈', desc: 'Максимально дерзкие испытания', heat: 4, vip: true },
-    { id: 'voice_tasks', label: 'Кружочки 18+', icon: '🎥', desc: 'Голосовые и видео-провокации', heat: 4, vip: true },
-    { id: 'custom', label: 'Свои карты', icon: '✏️', desc: 'Твои личные задания и вопросы', heat: 2 },
+    { id: 'classic', label: 'Классика', iconKey: 'star', desc: 'Лёгкие вопросы и задания для старта', heat: 1 },
+    { id: 'all_combo', label: 'Вся коллекция', iconKey: 'crown', desc: 'Комбо абсолютно всех заданий и колод (1700+ карт)', heat: 4, vip: true },
+    { id: 'razvrat_21', label: 'Разврат 21+', iconKey: 'flame', desc: 'Максимально откровенная эротика для взрослых', heat: 4, vip: true },
+    { id: 'romantic', label: 'Романтика', iconKey: 'heart', desc: 'Флирт, сближение и искренние признания', heat: 2 },
+    { id: 'party', label: 'Вечеринка', iconKey: 'spark', desc: 'Драйв и челленджи для компании', heat: 2 },
+    { id: 'funny', label: 'Ржака', iconKey: 'star', desc: 'Абсурдные и смешные ситуации', heat: 1 },
+    { id: 'confessions', label: 'Откровения', iconKey: 'chat', desc: 'Честные разговоры без масок', heat: 2 },
+    { id: 'philosophical', label: 'Философия', iconKey: 'moon', desc: 'Глубокие дилеммы и выбор', heat: 1 },
+    { id: 'cringe_secrets', label: 'Кринж и Тайны', iconKey: 'eye', desc: 'Неловкие истории из прошлого', heat: 3, sc: 450 },
+    { id: 'prank_phone', label: 'Пранк и Телефон', iconKey: 'chat', desc: 'Смелые звонки и сообщения друзьям', heat: 3, sc: 700 },
+    { id: 'night_vibe', label: 'Ночной Вайб', iconKey: 'moon', desc: 'Атмосфера полуночи для двоих', heat: 3, sc: 1000 },
+    { id: 'blitz_madness', label: 'Блиц-Безумие', iconKey: 'spark', desc: '15 секунд на ответ без права паузы', heat: 4, sc: 1500 },
+    { id: 'intimate_18', label: 'Интим 18+', iconKey: 'heart', desc: 'Смелые желания и горячие темы', heat: 4, vip: true },
+    { id: 'hardcore', label: 'Хардкор 18+', iconKey: 'flame', desc: 'Никаких тормозов — только накал', heat: 4, vip: true },
+    { id: 'extreme', label: 'Экстрим 18+', iconKey: 'flame', desc: 'Максимально дерзкие испытания', heat: 4, vip: true },
+    { id: 'voice_tasks', label: 'Кружочки 18+', iconKey: 'eye', desc: 'Голосовые и видео-провокации', heat: 4, vip: true },
+    { id: 'custom', label: 'Свои карты', iconKey: 'pen', desc: 'Твои личные задания и вопросы', heat: 2 },
   ];
 
   function applyProfile(p) {
@@ -215,11 +226,27 @@
     }, 1500);
   }
 
-  document.querySelectorAll('.dock-item').forEach((btn) => {
+  const dockItems = Array.from(document.querySelectorAll('.dock-item'));
+  function moveDockLens(idx, animate = true) {
+    const lens = document.getElementById('dockGlassLens');
+    if (!lens || idx < 0) return;
+    lens.style.transform = `translateX(${idx * 100}%)`;
+    if (animate) {
+      lens.classList.remove('morphing');
+      void lens.offsetWidth;
+      lens.classList.add('morphing');
+      clearTimeout(lens._mt);
+      lens._mt = setTimeout(() => lens.classList.remove('morphing'), 260);
+    }
+  }
+  moveDockLens(0, false);
+
+  dockItems.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
       SoundFX.select();
       const tab = btn.dataset.tab;
-      document.querySelectorAll('.dock-item').forEach((b) => b.classList.toggle('active', b === btn));
+      dockItems.forEach((b) => b.classList.toggle('active', b === btn));
+      moveDockLens(idx, true);
       document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
       if (tab === 'club') loadSocial();
       if (tab === 'arena') {
@@ -370,7 +397,7 @@
       const tag = d.vip ? `<span class="gold-pill">VIP</span>` : (d.sc ? `<span class="subtle-pill">${d.sc} SC</span>` : '');
       const dots = [1, 2, 3, 4].map((n) => `<span class="heat-dot ${n <= (d.heat || 1) ? 'on' : ''}"></span>`).join('');
       return `<button class="deck-mode-card ${state.activeDeck === d.id ? 'active' : ''}" data-deck="${d.id}" type="button">
-        <span class="deck-mode-icon" aria-hidden="true">${d.icon || '✨'}</span>
+        <span class="deck-mode-icon ${d.vip ? 'vip' : ''}" aria-hidden="true">${DECK_SVGS[d.iconKey] || DECK_SVGS.spark}</span>
         <span class="deck-mode-body">
           <span class="deck-mode-title">${d.label} ${tag}${locked ? ' 🔒' : ''}</span>
           <span class="deck-mode-desc">${d.desc || ''}</span>
@@ -856,10 +883,16 @@
   });
 
   document.querySelectorAll('#arenaGameTabs .pill-chip').forEach((b) => {
-    b.addEventListener('click', () => {
+    b.addEventListener('click', async () => {
       SoundFX.select();
       document.querySelectorAll('#arenaGameTabs .pill-chip').forEach((x) => x.classList.toggle('active', x === b));
       state.arenaGame = b.dataset.game;
+      if (state.roomCode && (state.arenaGame === 'mines' || state.arenaGame === 'tictac')) {
+        try {
+          const r = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'switch_game', game: state.arenaGame }) });
+          if (r.ok && r.room) state.localRoom = r.room;
+        } catch {}
+      }
       renderArenaGame();
     });
   });
@@ -914,29 +947,43 @@
     } else showToast(res.error || 'Ошибка входа');
   });
 
-  // 1v1 Matchmaking
+  // 1v1 Matchmaking (auto-connects into shared Online Arena Room)
+  function connectMatchedRoom(res) {
+    SoundFX.win();
+    document.getElementById('matchStatusLabel').textContent = `Напарник: ${res.partner_name || 'Соперник'} — в игре!`;
+    document.getElementById('btnMatchJoin').classList.add('hidden');
+    document.getElementById('btnMatchLeave').classList.remove('hidden');
+    if (res.room_code && res.room) {
+      state.roomCode = res.room_code;
+      state.localRoom = res.room;
+      state.arenaMode = 'online';
+      document.getElementById('roomCodeLabel').textContent = res.room_code;
+      document.getElementById('onlineRoomBar').classList.remove('hidden');
+      startRoomPolling();
+      renderArenaGame();
+    }
+  }
+
   document.getElementById('btnMatchJoin').onclick = async () => {
     SoundFX.tap();
     const res = await api('/api/match/join', { method: 'POST', body: JSON.stringify({ user_id: UID, name: UNAME }) });
     if (!res.ok) return showToast(res.error || 'Откройте в Telegram');
     if (res.matched) {
-      SoundFX.win();
-      document.getElementById('matchStatusLabel').textContent = `Напарник найден: ${res.partner_name || 'Игрок'}!`;
-      document.getElementById('btnMatchJoin').classList.add('hidden');
-      document.getElementById('btnMatchLeave').classList.remove('hidden');
+      connectMatchedRoom(res);
     } else {
-      document.getElementById('matchStatusLabel').textContent = 'Ищем напарника в очереди...';
+      document.getElementById('matchStatusLabel').textContent = 'Ищем соперника в очереди...';
       document.getElementById('btnMatchJoin').classList.add('hidden');
       document.getElementById('btnMatchLeave').classList.remove('hidden');
       stopMatchPolling();
       state.matchPoll = setInterval(async () => {
-        const st = await api(`/api/match/status?user_id=${UID}`);
-        if (st.matched) {
-          stopMatchPolling();
-          SoundFX.win();
-          document.getElementById('matchStatusLabel').textContent = 'Напарник найден! Играйте в Правду/Действие';
-        }
-      }, 2500);
+        try {
+          const st = await api(`/api/match/status?user_id=${UID}&name=${encodeURIComponent(UNAME)}`);
+          if (st.matched) {
+            stopMatchPolling();
+            connectMatchedRoom(st);
+          }
+        } catch {}
+      }, 2200);
     }
   };
   document.getElementById('btnMatchLeave').onclick = async () => {
@@ -990,12 +1037,18 @@
       const over = isOnline ? r.winner !== null : localMines.loser !== null;
       const mines = isOnline ? (r.mine_indices || []) : localMines.mines;
       const p1Name = isOnline ? (r.players?.[0]?.name || 'Игрок 1') : 'Игрок 1';
-      const p2Name = isOnline ? (r.players?.[1]?.name || 'Игрок 2') : 'Игрок 2';
+      const p2Name = isOnline ? (r.players?.[1]?.name || 'Ожидание...') : 'Игрок 2';
+      const totalMines = isOnline ? (r.mine_indices?.length || state.minesCount) : localMines.mines.length;
+      const safeLeft = Math.max(0, 9 - totalMines - revealed.length);
+      const waitBotBanner = isOnline && r.players?.length === 1
+        ? `<div class="row-between"><span class="caption">Ждём 2-го игрока...</span><button class="pill-chip accent" id="btnAddArenaBot" type="button">Сыграть с ботом</button></div>`
+        : '';
 
       stage.innerHTML = `
+        ${waitBotBanner}
         <div class="mines-hud">
           <span class="turn-pill ${turn === 0 ? 'p1' : 'p2'}">Ход: ${turn === 0 ? p1Name : p2Name}</span>
-          <span class="pot-pill tabular">Банк: +${pot} SC</span>
+          <span class="pot-pill tabular">Чистых: ${safeLeft} · +${pot} SC</span>
         </div>
         <div class="mines-diff-row">
           ${[1, 2, 3].map((n) => `<button class="diff-btn ${state.minesCount === n ? 'active' : ''}" data-m="${n}" type="button">${n} ${n === 1 ? 'мина' : 'мины'}</button>`).join('')}
@@ -1059,6 +1112,12 @@
         renderArenaGame();
       };
 
+      const addBotBtn = document.getElementById('btnAddArenaBot');
+      if (addBotBtn) addBotBtn.onclick = async () => {
+        SoundFX.tap();
+        const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'add_bot' }) });
+        if (res.ok && res.room) { state.localRoom = res.room; renderArenaGame(); }
+      };
       const openDare = document.getElementById('btnOpenArenaDare');
       if (openDare) openDare.onclick = () => {
         document.querySelector('.dock-item[data-tab="play"]').click();
@@ -1076,9 +1135,16 @@
       const over = isOnline ? r.winner !== null : localTT.over;
       const fading = !over && turn === 'X' && movesX.length === 3 ? movesX[0] : (!over && turn === 'O' && movesO.length === 3 ? movesO[0] : -1);
 
+      const ttP1 = isOnline ? (r.players?.[0]?.name || 'X') : 'Игрок X';
+      const ttP2 = isOnline ? (r.players?.[1]?.name || 'O') : 'Игрок O';
+      const ttBot = isOnline && r.players?.length === 1
+        ? `<div class="row-between"><span class="caption">Ждём 2-го игрока...</span><button class="pill-chip accent" id="btnAddArenaBotTT" type="button">Сыграть с ботом</button></div>`
+        : '';
+
       stage.innerHTML = `
+        ${ttBot}
         <div class="mines-hud">
-          <span class="turn-pill ${turn === 'X' ? 'p1' : 'p2'}">Ход: ${turn}</span>
+          <span class="turn-pill ${turn === 'X' ? 'p1' : 'p2'}">Ход: ${turn === 'X' ? ttP1 : ttP2} (${turn})</span>
           <span class="caption">4-й ход стирает 1-й</span>
         </div>
         <div class="grid-3x3">
@@ -1114,15 +1180,32 @@
         } else resetLocalTT();
         renderArenaGame();
       };
+      const addBotTT = document.getElementById('btnAddArenaBotTT');
+      if (addBotTT) addBotTT.onclick = async () => {
+        SoundFX.tap();
+        const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'add_bot' }) });
+        if (res.ok && res.room) { state.localRoom = res.room; renderArenaGame(); }
+      };
       const openDare = document.getElementById('btnOpenArenaDare');
-      if (openDare) openDare.onclick = () => { document.querySelector('.dock-item[data-tab="play"]').click(); drawTask('dare'); };
+      if (openDare) openDare.onclick = () => {
+        document.querySelector('.dock-item[data-tab="play"]').click();
+        if (isOnline && r.punishment) renderTaskOnStage({ id: null, kind: 'dare', text: r.punishment, twist: 'Наказание Арены' });
+        else drawTask('dare');
+      };
 
     } else if (state.arenaGame === 'reflex') {
+      if (!state.reflexScores) state.reflexScores = { p1: 0, p2: 0, best: null };
       let stateR = 'idle', t0 = 0, timer = null;
+      const sc = state.reflexScores;
       stage.innerHTML = `
+        <div class="mines-hud">
+          <span class="turn-pill p1">И1: ${sc.p1}</span>
+          <span class="caption tabular">${sc.best ? `Рекорд: ${sc.best} мс` : 'Реакция'}</span>
+          <span class="turn-pill p2">И2: ${sc.p2}</span>
+        </div>
         <div class="reflex-split">
           <button class="reflex-orb p1" id="refP1" type="button">Игрок 1</button>
-          <button class="pill-chip accent liquid-glass" id="btnStartReflex" type="button">Старт дуэли</button>
+          <button class="pill-chip accent" id="btnStartReflex" type="button">Старт дуэли</button>
           <button class="reflex-orb" id="refP2" type="button">Игрок 2</button>
         </div>`;
       const p1 = document.getElementById('refP1'), p2 = document.getElementById('refP2'), startBtn = document.getElementById('btnStartReflex');
@@ -1130,13 +1213,15 @@
         if (stateR === 'wait') {
           clearTimeout(timer); stateR = 'idle'; SoundFX.explosion();
           p1.className = 'reflex-orb p1'; p2.className = 'reflex-orb';
-          startBtn.textContent = `Фальстарт: Игрок ${who}! Тянет Действие`;
-          document.querySelector('.dock-item[data-tab="play"]').click();
-          drawTask('dare');
+          p1.textContent = 'Игрок 1'; p2.textContent = 'Игрок 2';
+          startBtn.textContent = `Фальстарт Игрок ${who}! Повторить`;
+          showToast(`Фальстарт Игрок ${who}! Тянет Действие`);
         } else if (stateR === 'go') {
           const ms = Math.round(performance.now() - t0); stateR = 'idle'; SoundFX.win();
-          p1.className = 'reflex-orb p1'; p2.className = 'reflex-orb';
-          startBtn.textContent = `Победил Игрок ${who} (${ms} мс) — Заново`;
+          if (who === 1) sc.p1 += 1; else sc.p2 += 1;
+          if (!sc.best || ms < sc.best) sc.best = ms;
+          startBtn.textContent = `Игрок ${who}: ${ms} мс! Ещё раунд`;
+          renderArenaGame();
         }
       };
       p1.onclick = () => handleTap(1);
@@ -1144,12 +1229,14 @@
       startBtn.onclick = () => {
         if (stateR === 'wait') return;
         SoundFX.tap(); stateR = 'wait';
-        startBtn.textContent = 'Ждите вспышку...';
+        p1.className = 'reflex-orb p1'; p2.className = 'reflex-orb';
+        p1.textContent = 'Жди...'; p2.textContent = 'Жди...';
+        startBtn.textContent = 'Не жми раньше вспышки!';
         timer = setTimeout(() => {
           stateR = 'go'; t0 = performance.now();
           p1.className = 'reflex-orb p1 flash'; p2.className = 'reflex-orb flash';
           p1.textContent = 'ЖМИ!'; p2.textContent = 'ЖМИ!'; SoundFX.tap();
-        }, 1600 + Math.random() * 2600);
+        }, 1400 + Math.random() * 2400);
       };
 
     } else if (state.arenaGame === 'desire') {

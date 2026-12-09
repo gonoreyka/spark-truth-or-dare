@@ -4334,6 +4334,49 @@ async def main() -> None:
             room["loser"] = None
             room["punishment"] = None
             room["turn"] = 0
+        elif action == "add_bot":
+            if len(room["players"]) == 1:
+                room["players"].append({"id": -1, "name": "Spark Bot"})
+        elif action == "switch_game":
+            gname = str(data.get("game", "mines"))
+            if gname in ("mines", "tictac"):
+                room["game"] = gname
+                room["winner"] = None
+                room["loser"] = None
+                room["punishment"] = None
+
+        # Auto-move if Player 2 is Spark Bot (-1)
+        if room["winner"] is None and len(room["players"]) == 2 and room["players"][room["turn"]]["id"] == -1:
+            if room["game"] == "tictac":
+                avail = [i for i, v in enumerate(room["board"]) if v == ""]
+                if avail:
+                    b_idx = random.choice(avail)
+                    if len(room["movesO"]) >= 3:
+                        old = room["movesO"].pop(0)
+                        room["board"][old] = ""
+                    room["movesO"].append(b_idx)
+                    room["board"][b_idx] = "O"
+                    wins = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
+                    if any(room["board"][a] == room["board"][b] == room["board"][c] == "O" for a,b,c in wins):
+                        room["winner"] = 1
+                        room["loser"] = 0
+                        room["punishment"] = _pick_dare(room["deck"])
+                        _settle_room_escrow(room)
+                    else:
+                        room["turn"] = 0
+            elif room["game"] == "mines":
+                unrev = [i for i in range(9) if i not in room["revealed"]]
+                if unrev:
+                    b_idx = random.choice(unrev)
+                    room["revealed"].append(b_idx)
+                    if b_idx in room["mine_indices"]:
+                        room["loser"] = 1
+                        room["winner"] = 0
+                        room["punishment"] = _pick_dare(room["deck"])
+                        _settle_room_escrow(room)
+                    else:
+                        room["pot_sc"] = int(room.get("pot_sc", 0)) + 15
+                        room["turn"] = 0
         return web.json_response({"ok": True, "room": _safe_room(room)})
 
     async def handle_api_wheel(request: web.Request) -> web.Response:
@@ -4375,6 +4418,40 @@ async def main() -> None:
         db.save_offline_game(uid, players, stats, str(data.get("asker", "")), str(data.get("target", "")), data.get("kind"))
         return web.json_response({"ok": True})
 
+    _PAIR_ROOMS: dict[tuple[int, int], str] = {}
+
+    def _get_or_create_pair_room(u1: int, n1: str, u2: int, n2: str) -> str:
+        pair = (min(u1, u2), max(u1, u2))
+        code = _PAIR_ROOMS.get(pair)
+        if code and code in ROOMS:
+            return code
+        code = "M" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(5))
+        ROOMS[code] = {
+            "code": code,
+            "game": "mines",
+            "deck": "classic",
+            "stake_sc": 0,
+            "escrow_pot": 0,
+            "escrow_paid": False,
+            "mines_count": 1,
+            "updated_at": time.time(),
+            "players": [{"id": u1, "name": n1[:32]}, {"id": u2, "name": n2[:32]}],
+            "turn": 0,
+            "pot_sc": 0,
+            "board": [""] * 9,
+            "movesX": [],
+            "movesO": [],
+            "mine_indices": sorted(random.sample(range(9), 1)),
+            "revealed": [],
+            "winner": None,
+            "loser": None,
+            "punishment": None,
+            "desire": {},
+            "traps": [],
+        }
+        _PAIR_ROOMS[pair] = code
+        return code
+
     async def handle_api_match_join(request: web.Request) -> web.Response:
         data = await request.json()
         uid, name = _verify_tma_user(request, int(data.get("user_id", 0) or 0), str(data.get("name", "Player")))
@@ -4382,19 +4459,25 @@ async def main() -> None:
             return web.json_response({"ok": False, "error": "Откройте Spark внутри Telegram"})
         partner_id, partner_name = db.enqueue_or_match(uid, name)
         if partner_id:
+            code = _get_or_create_pair_room(uid, name, partner_id, partner_name or "Игрок")
             try:
-                await bot.send_message(partner_id, f"🔥 Напарник найден: <b>{escape(name)}</b>! Заходи в Mini App → Арена/Онлайн.", parse_mode="HTML")
+                await bot.send_message(partner_id, f"🔥 Напарник найден: <b>{escape(name)}</b>! Заходи в Mini App → Арена.", parse_mode="HTML")
             except Exception:
                 pass
-            return web.json_response({"ok": True, "matched": True, "partner_id": partner_id, "partner_name": partner_name})
+            return web.json_response({"ok": True, "matched": True, "partner_id": partner_id, "partner_name": partner_name, "room_code": code, "room": _safe_room(ROOMS[code])})
         return web.json_response({"ok": True, "matched": False})
 
     async def handle_api_match_status(request: web.Request) -> web.Response:
-        uid, _ = _verify_tma_user(request, int(request.query.get("user_id", "0") or 0), "Player")
+        uid, name = _verify_tma_user(request, int(request.query.get("user_id", "0") or 0), "Player")
         if uid is None or uid <= 0:
             return web.json_response({"matched": False})
         pid = db.get_partner(uid)
-        return web.json_response({"matched": bool(pid), "partner_id": pid})
+        if not pid:
+            return web.json_response({"matched": False, "partner_id": None})
+        p_prof = db.get_user_profile(pid, "Соперник")
+        p_name = p_prof["name"] if p_prof else "Соперник"
+        code = _get_or_create_pair_room(uid, name, pid, p_name)
+        return web.json_response({"matched": True, "partner_id": pid, "partner_name": p_name, "room_code": code, "room": _safe_room(ROOMS[code])})
 
     async def handle_api_match_leave(request: web.Request) -> web.Response:
         data = await request.json()
