@@ -102,9 +102,11 @@
     const heroSlot = document.getElementById('heroImpMascot');
     const profSlot = document.getElementById('profImpMascot');
     const dareSlot = document.getElementById('dareSpriteSlot');
+    const topAvatar = document.getElementById('avatarInitial');
     if (heroSlot) heroSlot.innerHTML = renderPixelImpSvg(state.skin, vip, 84);
     if (profSlot) profSlot.innerHTML = renderPixelImpSvg(state.skin, vip, 94);
     if (dareSlot) dareSlot.innerHTML = renderPixelImpSvg('lava_hardcore', false, 64);
+    if (topAvatar) topAvatar.innerHTML = renderPixelImpSvg(state.skin, vip, 28);
   }
 
   // --- Fullscreen Canvas 2D Pixel Particle Engine ---
@@ -347,7 +349,6 @@
       updateLangLabel();
     }
     const cleanTitle = (p.active_title || p.title || 'Новичок').replace(/^🐣\s*/, '');
-    document.getElementById('avatarInitial').textContent = (UNAME[0] || 'S').toUpperCase();
     document.getElementById('avatarRing')?.classList.toggle('vip', !!p.vip);
     document.getElementById('userName').textContent = UNAME;
     document.getElementById('userSub').textContent = p.vip
@@ -511,7 +512,9 @@
   let impTapCount = 0, impTapReset = null;
   function handleImpEasterTap(e) {
     SoundFX.select();
-    const rect = e.currentTarget.getBoundingClientRect();
+    const el = e.currentTarget;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
     PixelFX.confetti(rect.left + rect.width / 2, rect.top + rect.height / 2, 14);
     impTapCount++;
     clearTimeout(impTapReset);
@@ -520,8 +523,8 @@
       impTapCount = 0;
       SoundFX.win();
       PixelFX.rave();
-      e.currentTarget.classList.add('rave');
-      setTimeout(() => e.currentTarget.classList.remove('rave'), 2200);
+      el.classList.add('rave');
+      setTimeout(() => el.classList.remove('rave'), 2200);
       showToast('Секрет открыт: ПИКСЕЛЬ-РЕЙВ!');
     }
   }

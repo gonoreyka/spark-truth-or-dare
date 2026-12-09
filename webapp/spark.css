@@ -211,12 +211,12 @@ body[data-vibe="vip"] .orb-c { opacity: 0.95; }
   image-rendering: pixelated;
 }
 
-/* Toast Notification */
+/* Toast Notification (floats cleanly above dock, never covers Imp or Header) */
 .toast {
   position: fixed;
-  top: calc(60px + var(--safe-top));
+  bottom: calc(86px + var(--safe-bottom));
   left: 50%;
-  transform: translate(-50%, -12px) scale(0.95);
+  transform: translate(-50%, 14px) scale(0.95);
   z-index: 95;
   max-width: calc(100vw - 36px);
   padding: 9px 16px;
@@ -395,9 +395,9 @@ body[data-vibe="vip"] .orb-c { opacity: 0.95; }
 .seg-btn {
   position: relative;
   padding: 9px 10px 10px;
-  font-family: "Pixelify Sans", "Onest", sans-serif;
-  font-size: 15px;
-  font-weight: 600;
+  font-family: "Onest", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--text-muted);
   white-space: nowrap;
   transition: color 160ms var(--ease-out), transform 140ms var(--ease-out);
@@ -1136,9 +1136,7 @@ html[data-theme="light"] .kind-pill.dare {
 
 .pill-select {
   width: 100%;
-  appearance: none;
-  -webkit-appearance: none;
-  padding: 8px 26px 8px 10px;
+  padding: 8px 12px;
   border-radius: 999px;
   border: 0;
   background: var(--surface-tint);
@@ -1864,9 +1862,9 @@ html[data-theme="light"] .gold-pill {
   gap: 3px;
   border-radius: 26px;
   color: var(--text-muted);
-  font-family: "Pixelify Sans", "Onest", sans-serif;
+  font-family: "Onest", sans-serif;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   transition: color 180ms var(--ease-out), transform 140ms var(--ease-out);
 }
 

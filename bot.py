@@ -4231,9 +4231,9 @@ async def main() -> None:
             return web.Response(status=400, text="empty text")
         lang = (request.query.get("lang") or "ru").lower()
         voices = (
-            [("en-US-EmmaMultilingualNeural", "+6%"), ("en-US-AvaNeural", "+6%")]
+            [("en-US-EmmaMultilingualNeural", "+8%")]
             if lang.startswith("en")
-            else [("ru-RU-DariyaNeural", "+8%"), ("ru-RU-SvetlanaNeural", "+6%")]
+            else [("ru-RU-SvetlanaNeural", "+10%")]
         )
         key = hashlib.sha256(f"{voices[0][0]}:{voices[0][1]}:{text}".encode("utf-8")).hexdigest()[:24]
         cached_bytes = _TTS_MEM_CACHE.get(key)
@@ -4259,7 +4259,6 @@ async def main() -> None:
 
         last_exc: Exception | None = None
         try:
-            import edge_tts
             async with _TTS_SEM:
                 if mp3_path.exists() and mp3_path.stat().st_size > 256:
                     data = mp3_path.read_bytes()
@@ -4268,17 +4267,28 @@ async def main() -> None:
                     for old in files[:-250]:
                         old.unlink(missing_ok=True)
                     data = b""
-                    for idx_v, (voice, rate) in enumerate(voices):
-                        try:
-                            comm = edge_tts.Communicate(text, voice, rate=rate)
-                            await asyncio.wait_for(comm.save(str(mp3_path)), timeout=4.2 if idx_v == 0 else 5.0)
-                            if mp3_path.exists() and mp3_path.stat().st_size > 256:
-                                data = mp3_path.read_bytes()
-                                break
-                        except Exception as v_exc:
-                            last_exc = v_exc
-                            mp3_path.unlink(missing_ok=True)
+                    try:
+                        import edge_tts
+                        voice, rate = voices[0]
+                        comm = edge_tts.Communicate(text, voice, rate=rate)
+                        await asyncio.wait_for(comm.save(str(mp3_path)), timeout=5.5)
+                        if mp3_path.exists() and mp3_path.stat().st_size > 256:
+                            data = mp3_path.read_bytes()
+                    except Exception as e_exc:
+                        last_exc = e_exc
+                        mp3_path.unlink(missing_ok=True)
                     if not data:
+                        import io
+                        from gtts import gTTS
+                        short_lang = "en" if lang.startswith("en") else "ru"
+                        def _gen_gtts() -> bytes:
+                            buf = io.BytesIO()
+                            gTTS(text=text, lang=short_lang, slow=False).write_to_fp(buf)
+                            return buf.getvalue()
+                        data = await asyncio.wait_for(asyncio.to_thread(_gen_gtts), timeout=6.0)
+                        if len(data) > 256:
+                            mp3_path.write_bytes(data)
+                    if not data or len(data) <= 256:
                         raise last_exc or RuntimeError("empty tts output")
                 if len(_TTS_MEM_CACHE) > 150:
                     _TTS_MEM_CACHE.pop(next(iter(_TTS_MEM_CACHE)), None)
