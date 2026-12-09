@@ -807,3 +807,15 @@ body {
   background: #FFFFFF;
   border-color: rgba(15, 23, 42, 0.08);
 }
+
+.tool-orb.liked {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #34D399;
+}
+
+.tool-orb.disliked {
+  background: rgba(244, 63, 94, 0.24);
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #FB7185;
+}

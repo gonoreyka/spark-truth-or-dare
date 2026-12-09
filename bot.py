@@ -3627,11 +3627,18 @@ async def main() -> None:
             kind = "truth"
 
         vip_active = db.is_vip(uid) if uid > 0 else False
+        disliked = db.get_disliked_task_hashes(uid) if uid > 0 else set()
+
+        def _filter_disliked(items, text_fn=lambda x: x):
+            if not disliked:
+                return items
+            filtered = [x for x in items if db._task_hash(text_fn(x)) not in disliked]
+            return filtered or items
 
         if cat == "custom" and uid > 0:
             custom_list = db.get_local_custom_tasks(uid, kind)
             if custom_list:
-                chosen_text = pick_non_repeating(uid, custom_list)
+                chosen_text = pick_non_repeating(uid, _filter_disliked(custom_list))
                 tid = _issue_web_task(uid, False)
                 return web.json_response({
                     "id": tid,
@@ -3665,7 +3672,7 @@ async def main() -> None:
                     "text": f"🔒 Колода «{deck['title']}» открывается за {deck['cost_sc']} SCoins в Магазине!",
                     "twist": "",
                 })
-            chosen_text = pick_non_repeating(uid, deck[kind])
+            chosen_text = pick_non_repeating(uid, _filter_disliked(deck[kind]))
             tid = _issue_web_task(uid, cat == "blitz_madness")
             return web.json_response({
                 "id": tid,
@@ -3698,7 +3705,7 @@ async def main() -> None:
                 "twist": "",
             })
 
-        chosen_item = pick_non_repeating(uid or 0, cat_obj[kind], text_fn=lambda x: x["text"])
+        chosen_item = pick_non_repeating(uid or 0, _filter_disliked(cat_obj[kind], text_fn=lambda x: x["text"]), text_fn=lambda x: x["text"])
         tid = _issue_web_task(uid, bool(cat_obj["vip"]))
         return web.json_response({
             "id": tid,
@@ -4046,7 +4053,25 @@ async def main() -> None:
         app.router.add_static("/assets", webapp_dir / "assets")
     app.router.add_get("/api/categories", handle_api_categories)
     app.router.add_get("/api/stats", handle_api_stats)
+    async def handle_api_task_feedback(request: web.Request) -> web.Response:
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+        raw_uid = int(data.get("user_id") or 0)
+        uid, _ = _verify_tma_user(request, raw_uid, "Player")
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
+        text = str(data.get("text") or "").strip()
+        vote = int(data.get("vote") or 0)
+        if not text or vote not in (1, -1):
+            return web.json_response({"ok": False, "error": "Invalid feedback"}, status=400)
+        if uid > 0:
+            db.set_task_feedback(uid, text, vote)
+        return web.json_response({"ok": True, "vote": vote})
+
     app.router.add_get("/api/task", handle_api_task)
+    app.router.add_post("/api/task/feedback", handle_api_task_feedback)
     app.router.add_get("/api/profile", handle_api_profile)
     app.router.add_post("/api/complete", handle_api_complete)
     app.router.add_post("/api/bonus", handle_api_bonus)

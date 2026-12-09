@@ -444,6 +444,10 @@
   function renderTaskOnStage(taskObj) {
     setPlayCardVisible(true);
     state.currentTask = taskObj;
+    const likeBtn = document.getElementById('btnTaskLike');
+    const dislikeBtn = document.getElementById('btnTaskDislike');
+    if (likeBtn) likeBtn.classList.remove('liked');
+    if (dislikeBtn) dislikeBtn.classList.remove('disliked');
     const badge = document.getElementById('taskBadge');
     badge.textContent = taskObj.kind === 'dare' ? (state.lang === 'en' ? 'DARE' : 'ДЕЙСТВИЕ') : (state.lang === 'en' ? 'TRUTH' : 'ПРАВДА');
     badge.classList.toggle('dare', taskObj.kind === 'dare');
@@ -492,6 +496,38 @@
   document.getElementById('btnRandom').addEventListener('click', () => drawTask('random'));
   const btnBackToTurn = document.getElementById('btnBackToTurn');
   if (btnBackToTurn) btnBackToTurn.addEventListener('click', () => setPlayCardVisible(false));
+  const btnTaskLike = document.getElementById('btnTaskLike');
+  if (btnTaskLike) {
+    btnTaskLike.addEventListener('click', async () => {
+      if (!state.currentTask?.text) return;
+      SoundFX.tap();
+      btnTaskLike.classList.toggle('liked');
+      document.getElementById('btnTaskDislike')?.classList.remove('disliked');
+      try {
+        await api('/api/task/feedback', {
+          method: 'POST',
+          body: JSON.stringify({ user_id: UID, text: state.currentTask.text, vote: 1 }),
+        });
+      } catch {}
+      showToast(state.lang === 'en' ? 'Liked!' : 'Понравилось!');
+    });
+  }
+  const btnTaskDislike = document.getElementById('btnTaskDislike');
+  if (btnTaskDislike) {
+    btnTaskDislike.addEventListener('click', async () => {
+      if (!state.currentTask?.text) return;
+      SoundFX.tap();
+      btnTaskDislike.classList.add('disliked');
+      try {
+        await api('/api/task/feedback', {
+          method: 'POST',
+          body: JSON.stringify({ user_id: UID, text: state.currentTask.text, vote: -1 }),
+        });
+      } catch {}
+      showToast(state.lang === 'en' ? 'Card hidden forever' : 'Карточка скрыта навсегда');
+      drawTask(state.currentTask.kind || 'random');
+    });
+  }
 
   // Kinetic Horizontal Swipe directly on Open Stage
   (() => {

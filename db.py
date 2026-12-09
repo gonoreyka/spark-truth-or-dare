@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import hashlib
 import json
 import os
 import sqlite3
@@ -1510,3 +1511,51 @@ def log_analytics(user_id: int, event: str, meta: dict | None = None) -> None:
             )
     except Exception:
         pass
+
+
+def _task_hash(text: str) -> str:
+    return hashlib.sha256(text.strip().lower().encode("utf-8")).hexdigest()[:16]
+
+
+def set_task_feedback(user_id: int, task_text: str, vote: int) -> None:
+    if not user_id or not task_text or vote not in (1, -1):
+        return
+    h = _task_hash(task_text)
+    with _connect() as conn:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS user_task_feedback (
+                user_id INTEGER NOT NULL,
+                task_hash TEXT NOT NULL,
+                vote INTEGER NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, task_hash)
+            )"""
+        )
+        conn.execute(
+            """INSERT INTO user_task_feedback (user_id, task_hash, vote, updated_at)
+               VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id, task_hash) DO UPDATE SET
+                 vote = excluded.vote,
+                 updated_at = CURRENT_TIMESTAMP""",
+            (user_id, h, vote),
+        )
+
+
+def get_disliked_task_hashes(user_id: int) -> set[str]:
+    if not user_id:
+        return set()
+    with _connect() as conn:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS user_task_feedback (
+                user_id INTEGER NOT NULL,
+                task_hash TEXT NOT NULL,
+                vote INTEGER NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, task_hash)
+            )"""
+        )
+        rows = conn.execute(
+            "SELECT task_hash FROM user_task_feedback WHERE user_id = ? AND vote = -1",
+            (user_id,),
+        ).fetchall()
+        return {r["task_hash"] for r in rows}
