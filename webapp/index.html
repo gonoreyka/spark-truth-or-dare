@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/spark.css?v=20261209g" />
+  <link rel="stylesheet" href="/spark.css?v=20261209h" />
 </head>
 <body>
   <div class="ambient-canvas" aria-hidden="true">
@@ -47,7 +47,7 @@
   </header>
 
   <main class="viewport" id="viewport">
-    <!-- TAB 1: ИГРА (Zero-Box Open Kinetic Canvas) -->
+    <!-- TAB 1: ОФФЛАЙН (Вдвоём / Компания / Локальные мини-игры на одном экране) -->
     <section id="tab-play" class="tab-panel active">
       <div class="play-controls-row">
         <button class="pill-deck-trigger liquid-glass" id="btnOpenDecks" type="button">
@@ -56,10 +56,10 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
 
-        <div class="segmented liquid-glass" id="playModeSwitch">
+        <div class="segmented" id="playModeSwitch">
           <button class="seg-btn active" data-mode="couple" type="button">Вдвоём</button>
           <button class="seg-btn" data-mode="party" type="button">Компания</button>
-          <button class="seg-btn" data-mode="online" type="button">Онлайн</button>
+          <button class="seg-btn" data-mode="games" type="button">Мини-игры</button>
         </div>
       </div>
 
@@ -69,136 +69,155 @@
         <div id="partyPlayersCloud" class="party-pills"></div>
       </div>
 
-      <!-- State A: Turn Choice View (TIID style) -->
-      <div class="play-turn-view" id="playTurnView">
-        <div class="turn-hero">
-          <div class="turn-player-name" id="turnPlayerName">Твой ход</div>
-          <p class="turn-sub" id="turnSubLabel">Выбери правду или действие</p>
+      <!-- Offline Mode A/B: Turn & Card Views -->
+      <div class="play-cards-root" id="playCardsRoot">
+        <!-- State A: Turn Choice View -->
+        <div class="play-turn-view" id="playTurnView">
+          <div class="turn-hero">
+            <div class="turn-player-name" id="turnPlayerName">Твой ход</div>
+            <p class="turn-sub" id="turnSubLabel">Выбери правду или действие</p>
+          </div>
+
+          <div class="turn-actions">
+            <button class="tiid-card truth" id="btnTruth" type="button">
+              <span class="tiid-card-left">
+                <span class="tiid-icon-badge" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </span>
+                <span class="tiid-label">Правда</span>
+              </span>
+              <span class="tiid-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button class="tiid-card dare" id="btnDare" type="button">
+              <span class="tiid-card-left">
+                <span class="tiid-icon-badge" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                </span>
+                <span class="tiid-label">Действие</span>
+              </span>
+              <span class="tiid-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button class="pill-random" id="btnRandom" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Случайный выбор</span>
+            </button>
+          </div>
         </div>
 
-        <div class="turn-actions">
-          <button class="tiid-card truth" id="btnTruth" type="button">
-            <span class="tiid-card-left">
-              <span class="tiid-icon-badge" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-              </span>
-              <span class="tiid-label">Правда</span>
-            </span>
-            <span class="tiid-arrow" aria-hidden="true">→</span>
+        <!-- State B: Active Card View -->
+        <div class="play-card-view" id="playCardView">
+          <div class="card-top-bar">
+            <button class="circle-btn" id="btnBackToTurn" type="button" aria-label="Назад к выбору">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span class="swipe-hint" id="swipeHint">свайп вправо / влево</span>
+          </div>
+
+          <div class="live-stage" id="liveStage">
+            <div class="timer-hairline"><div class="timer-fill" id="taskTimerFill"></div></div>
+            <div class="swipe-stamp done" id="stampDone">ВЫПОЛНЕНО</div>
+            <div class="swipe-stamp skip" id="stampSkip">ПРОПУСК</div>
+
+            <div class="stage-meta">
+              <span class="kind-pill" id="taskBadge">ПРАВДА</span>
+            </div>
+
+            <div class="stage-prompt-wrap" id="stagePromptWrap">
+              <h1 class="stage-prompt" id="taskText">Загрузка первой карты...</h1>
+              <p class="stage-twist" id="taskTwist"></p>
+            </div>
+          </div>
+
+          <button class="cta-done" id="btnTaskDone" type="button">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Выполнено</span>
           </button>
 
-          <button class="tiid-card dare" id="btnDare" type="button">
-            <span class="tiid-card-left">
-              <span class="tiid-icon-badge" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-              </span>
-              <span class="tiid-label">Действие</span>
-            </span>
-            <span class="tiid-arrow" aria-hidden="true">→</span>
-          </button>
+          <div class="orbit-tools">
+            <button class="tool-orb" id="btnTaskLike" type="button" aria-label="Нравится">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+            </button>
+            <button class="tool-orb" id="btnTaskDislike" type="button" aria-label="Убрать из моих заданий">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>
+            </button>
+            <button class="tool-orb" id="btnSpeakTask" type="button" aria-label="Озвучить">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            </button>
+            <button class="tool-orb" id="btnShareStory" type="button" aria-label="Поделиться в Stories">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            </button>
+            <button class="tool-orb" id="btnInlineChallenge" type="button" aria-label="Бросить вызов в чат">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            </button>
+          </div>
 
-          <button class="pill-random" id="btnRandom" type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <span>Случайный выбор</span>
-          </button>
+          <div class="impulse-row">
+            <button class="pill-impulse" id="btnBailout" type="button">Щит · 15 ⭐</button>
+            <button class="pill-impulse" id="btnMirror" type="button">Зеркало · 25 ⭐</button>
+            <button class="pill-impulse" id="btnTrap" type="button">Подстава · 19 ⭐</button>
+          </div>
         </div>
       </div>
 
-      <!-- State B: Active Card View (Reveal Questions style) -->
-      <div class="play-card-view" id="playCardView">
-        <div class="card-top-bar">
-          <button class="circle-btn liquid-glass" id="btnBackToTurn" type="button" aria-label="Назад к выбору">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-          </button>
-          <span class="swipe-hint" id="swipeHint">свайп вправо / влево</span>
+      <!-- Offline Mini-Games (1 phone Pass & Play) -->
+      <div id="offlineGamesWrap" class="hidden">
+        <div class="game-pills" id="offlineGameTabs">
+          <button class="pill-chip active" data-ogame="mines" type="button">Искры-Мины</button>
+          <button class="pill-chip" data-ogame="tictac" type="button">Крестики 3×3</button>
+          <button class="pill-chip" data-ogame="reflex" type="button">Реакция</button>
+          <button class="pill-chip" data-ogame="desire" type="button">Совпадения</button>
+          <button class="pill-chip" data-ogame="quiz" type="button">Правда/Ложь</button>
         </div>
-
-        <div class="live-stage" id="liveStage">
-          <div class="timer-hairline"><div class="timer-fill" id="taskTimerFill"></div></div>
-          <div class="swipe-stamp done" id="stampDone">ВЫПОЛНЕНО</div>
-          <div class="swipe-stamp skip" id="stampSkip">ПРОПУСК</div>
-
-          <div class="stage-meta">
-            <span class="kind-pill" id="taskBadge">ПРАВДА</span>
-          </div>
-
-          <div class="stage-prompt-wrap" id="stagePromptWrap">
-            <h1 class="stage-prompt" id="taskText">Загрузка первой карты...</h1>
-            <p class="stage-twist" id="taskTwist"></p>
-          </div>
-        </div>
-
-        <button class="cta-done" id="btnTaskDone" type="button">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          <span>Выполнено! +SC</span>
-        </button>
-
-        <div class="orbit-tools">
-          <button class="tool-orb liquid-glass" id="btnTaskLike" type="button" aria-label="Нравится">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
-          </button>
-          <button class="tool-orb liquid-glass" id="btnTaskDislike" type="button" aria-label="Убрать из моих заданий">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>
-          </button>
-          <button class="tool-orb liquid-glass" id="btnSpeakTask" type="button" aria-label="Озвучить">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-          </button>
-          <button class="tool-orb liquid-glass" id="btnShareStory" type="button" aria-label="Поделиться в Stories">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-          </button>
-          <button class="tool-orb liquid-glass" id="btnInlineChallenge" type="button" aria-label="Бросить вызов в чат">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-          </button>
-        </div>
-
-        <div class="impulse-row">
-          <button class="pill-impulse liquid-glass" id="btnBailout" type="button">Щит · 15 ⭐</button>
-          <button class="pill-impulse liquid-glass" id="btnMirror" type="button">Зеркало · 25 ⭐</button>
-          <button class="pill-impulse liquid-glass" id="btnTrap" type="button">Подстава · 19 ⭐</button>
-        </div>
+        <div id="offlineArenaStage" class="arena-stage"></div>
       </div>
     </section>
 
-    <!-- TAB 2: АРЕНА (Floating Sphere Games — Zero Boxes) -->
+    <!-- TAB 2: ОНЛАЙН (Живой подбор 1v1, комнаты по ссылке и игра с ботом) -->
     <section id="tab-arena" class="tab-panel">
-      <div class="segmented liquid-glass" id="arenaModeSwitch">
-        <button class="seg-btn active" data-amode="local" type="button">1 экран</button>
-        <button class="seg-btn" data-amode="online" type="button">Онлайн по коду</button>
-        <button class="seg-btn" data-amode="match1v1" type="button">Случайный 1v1</button>
+      <div class="row-between">
+        <span class="caption" id="onlinePulseLabel">Онлайн-арена · в реальном времени</span>
+        <span class="caption mono" id="roomCodeLabel">Нет комнаты</span>
       </div>
 
-      <div id="onlineRoomBar" class="online-strip hidden">
+      <div class="online-lobby-actions">
+        <button class="tiid-card truth" id="btnMatchJoin" type="button">
+          <span class="tiid-card-left">
+            <span class="tiid-icon-badge" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </span>
+            <span class="tiid-label">Найти игрока</span>
+          </span>
+          <span class="tiid-arrow" aria-hidden="true">→</span>
+        </button>
+
         <div class="row-between">
-          <span class="caption">Код: <strong id="roomCodeLabel" class="mono">—</strong></span>
-          <div class="row-gap">
-            <button class="pill-chip liquid-glass" id="btnCreateRoom" type="button">Создать</button>
-            <button class="pill-chip accent liquid-glass" id="btnInviteRoom" type="button">Позвать</button>
-          </div>
+          <span class="caption" id="matchStatusLabel">Случайный соперник 1 на 1</span>
+          <button class="pill-chip accent hidden" id="btnMatchLeave" type="button">Отменить</button>
         </div>
+
         <div class="row-gap">
-          <input id="joinCodeInput" class="pill-input" placeholder="Код комнаты (SP84K2)" maxlength="8" />
-          <button class="pill-chip liquid-glass" id="btnJoinRoom" type="button">Войти</button>
+          <button class="btn-ghost-pill" id="btnCreateRoom" type="button">Комната с другом</button>
+          <button class="btn-ghost-pill" id="btnQuickOnlineBot" type="button">Быстрый матч с ботом</button>
+          <button class="pill-chip accent hidden" id="btnInviteRoom" type="button">Позвать</button>
         </div>
-      </div>
 
-      <div id="match1v1Bar" class="online-strip hidden">
-        <div class="row-between">
-          <span class="caption" id="matchStatusLabel">Анонимная дуэль со случайным игроком</span>
-          <div class="row-gap">
-            <button class="pill-chip accent liquid-glass" id="btnMatchJoin" type="button">Найти пару</button>
-            <button class="pill-chip hidden" id="btnMatchLeave" type="button">Выйти</button>
-          </div>
+        <div class="row-gap">
+          <input id="joinCodeInput" class="pill-input" placeholder="Код друга (например SP84K2)" maxlength="8" />
+          <button class="pill-chip" id="btnJoinRoom" type="button">Войти</button>
         </div>
       </div>
 
       <div class="arena-pills-strip">
-        <select id="arenaDeckSelect" class="pill-select liquid-glass" aria-label="Колода наказаний">
+        <select id="arenaDeckSelect" class="pill-select" aria-label="Колода наказаний">
           <option value="classic">Классика</option>
           <option value="romantic">Романтика</option>
           <option value="party">Вечеринка</option>
           <option value="intimate_18">Интим 18+</option>
+          <option value="razvrat_21">Разврат 21+</option>
         </select>
-        <select id="arenaStakeSelect" class="pill-select liquid-glass" aria-label="Ставка">
+        <select id="arenaStakeSelect" class="pill-select" aria-label="Ставка">
           <option value="0">Без ставки</option>
           <option value="100">Ставка 100 SC</option>
           <option value="500">Ставка 500 SC</option>
@@ -207,14 +226,11 @@
       </div>
 
       <div class="game-pills" id="arenaGameTabs">
-        <button class="pill-chip active liquid-glass" data-game="mines" type="button">Искры-Мины</button>
-        <button class="pill-chip liquid-glass" data-game="tictac" type="button">Крестики 3×3</button>
-        <button class="pill-chip liquid-glass" data-game="reflex" type="button">Реакция</button>
-        <button class="pill-chip liquid-glass" data-game="desire" type="button">Совпадения</button>
-        <button class="pill-chip liquid-glass" data-game="quiz" type="button">Правда/Ложь</button>
+        <button class="pill-chip active" data-game="tod" type="button">Правда / Действие</button>
+        <button class="pill-chip" data-game="mines" type="button">Искры-Мины</button>
+        <button class="pill-chip" data-game="tictac" type="button">Крестики 3×3</button>
       </div>
 
-      <!-- Borderless Open Stage -->
       <div id="arenaStage" class="arena-stage"></div>
     </section>
 
@@ -500,11 +516,11 @@
     <div class="dock-lens" id="dockGlassLens" aria-hidden="true"></div>
     <button class="dock-item active" data-tab="play" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      <span>Игра</span>
+      <span>Оффлайн</span>
     </button>
     <button class="dock-item" data-tab="arena" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3.5"/><circle cx="16" cy="8" r="3.5"/><circle cx="8" cy="16" r="3.5"/><circle cx="16" cy="16" r="3.5"/></svg>
-      <span>Арена</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      <span>Онлайн</span>
     </button>
     <button class="dock-item" data-tab="club" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
@@ -516,6 +532,6 @@
     </button>
   </nav>
 
-  <script src="/spark.js?v=20261209g"></script>
+  <script src="/spark.js?v=20261209h"></script>
 </body>
 </html>

@@ -3785,18 +3785,30 @@ async def main() -> None:
             return web.json_response({"score": 0, "delta": 0})
         issued = _WEB_ISSUED_TASKS.pop(task_id, None) if task_id else None
         if task_id and issued is None:
-            # Уже засчитано ранее — защита от повторного клика/накрутки
             prof = _profile_payload(uid, name)
             return web.json_response({"score": prof["score"], "delta": 0, "duplicate": True, "profile": prof})
         is_vip_task = bool(issued[1]) if issued else False
-        reward = 15 if is_vip_task else 10
-        delta = reward if ok else -PENALTY_SPARKS
-        db.add_score(uid, name, delta, completed_inc=(1 if ok else 0), penalty_inc=(0 if ok else 1))
+        elapsed = (time.monotonic() - float(issued[2])) if (issued and len(issued) >= 3) else 99.0
+        reason = None
+        cap_reached = False
         if ok:
-            db.add_weekly_xp(uid, 20 if is_vip_task else 12)
-            db.update_couple_streak(uid)
+            if elapsed < 12.0:
+                db.add_score(uid, name, 0, completed_inc=1)
+                delta = 0
+                reason = "too_fast"
+            else:
+                reward = 8 if is_vip_task else 5
+                cap = 120 if db.is_vip(uid) else 60
+                delta, cap_reached = db.award_card_scoins(uid, name, reward, cap)
+                if cap_reached and delta == 0:
+                    reason = "daily_cap"
+                db.add_weekly_xp(uid, 16 if is_vip_task else 10)
+                db.update_couple_streak(uid)
+        else:
+            db.add_score(uid, name, 0, penalty_inc=1)
+            delta = 0
         prof = _profile_payload(uid, name)
-        return web.json_response({"score": prof["score"], "delta": delta, "profile": prof})
+        return web.json_response({"score": prof["score"], "delta": delta, "reason": reason, "cap_reached": cap_reached, "profile": prof})
 
     async def handle_api_bonus(request: web.Request) -> web.Response:
         data = await request.json()
@@ -4134,13 +4146,15 @@ async def main() -> None:
     app.router.add_post("/api/shop", handle_api_shop)
     app.router.add_post("/api/invoice", handle_api_invoice)
 
+    _TTS_SEM = asyncio.Semaphore(2)
+
     async def handle_api_tts(request: web.Request) -> web.StreamResponse:
         import hashlib
         text = (request.query.get("text") or "").strip()[:400]
         if not text:
             return web.Response(status=400, text="empty text")
         lang = (request.query.get("lang") or "ru").lower()
-        voice = "en-US-AndrewNeural" if lang.startswith("en") else "ru-RU-DmitryNeural"
+        voice = "en-US-EmmaMultilingualNeural" if lang.startswith("en") else "ru-RU-SvetlanaNeural"
         cache_dir = Path("/tmp/spark_tts_cache")
         cache_dir.mkdir(parents=True, exist_ok=True)
         key = hashlib.sha256(f"{voice}:{text}".encode("utf-8")).hexdigest()[:24]
@@ -4148,11 +4162,13 @@ async def main() -> None:
         if not mp3_path.exists():
             try:
                 import edge_tts
-                files = sorted(cache_dir.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
-                for old in files[:-200]:
-                    old.unlink(missing_ok=True)
-                comm = edge_tts.Communicate(text, voice, rate="+8%")
-                await asyncio.wait_for(comm.save(str(mp3_path)), timeout=4.5)
+                async with _TTS_SEM:
+                    if not mp3_path.exists():
+                        files = sorted(cache_dir.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
+                        for old in files[:-250]:
+                            old.unlink(missing_ok=True)
+                        comm = edge_tts.Communicate(text, voice, rate="+4%", pitch="+2Hz")
+                        await asyncio.wait_for(comm.save(str(mp3_path)), timeout=8.0)
             except Exception as exc:
                 mp3_path.unlink(missing_ok=True)
                 return web.Response(status=503, text=f"tts unavailable: {exc}")
@@ -4207,7 +4223,7 @@ async def main() -> None:
         uid, name = _verify_tma_user(request, int(data.get("user_id", 0) or 0), str(data.get("name", "Игрок 1"))[:32])
         if uid is None:
             return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
-        game = str(data.get("game", "mines"))
+        game = str(data.get("game", "tod"))
         deck = str(data.get("deck", "classic"))
         stake_sc = min(5000, max(0, int(data.get("stake_sc", 0) or 0)))
         mines_count = min(3, max(1, int(data.get("mines_count", 1) or 1)))
@@ -4239,6 +4255,7 @@ async def main() -> None:
             "winner": None,
             "loser": None,
             "punishment": None,
+            "card": None,
             "desire": {},
             "traps": [],
         }
@@ -4287,11 +4304,34 @@ async def main() -> None:
             return web.json_response({"ok": False, "error": "Комната не найдена"})
         room["updated_at"] = time.time()
         # Server-side turn guard when 2 distinct players are in an online room
-        if action in ("tictac_tap", "mines_tap") and len(room["players"]) >= 2:
+        if action in ("tictac_tap", "mines_tap", "tod_draw", "tod_done") and len(room["players"]) >= 2:
             cur_player = room["players"][room["turn"]]
             if cur_player["id"] > 0 and uid > 0 and cur_player["id"] != uid:
                 return web.json_response({"ok": False, "error": f"Сейчас ходит {cur_player['name']}", "room": _safe_room(room)})
-        if action == "tictac_tap":
+        if action == "tod_draw":
+            kind = str(data.get("kind", "random"))
+            if kind == "random":
+                kind = random.choice(["truth", "dare"])
+            elif kind not in ("truth", "dare"):
+                kind = "truth"
+            r_deck = str(data.get("deck") or room.get("deck") or "classic")
+            room["deck"] = r_deck
+            if r_deck in tasks_extended.SCOINS_DECKS:
+                pool = tasks_extended.SCOINS_DECKS[r_deck][kind]
+                chosen_text = random.choice(pool)
+            else:
+                c_obj = CATEGORIES.get(r_deck) or CATEGORIES.get("classic")
+                chosen_text = random.choice(c_obj[kind])["text"]
+            room["card"] = {
+                "kind": kind,
+                "text": chosen_text,
+                "twist": pick_twist(kind, "ru"),
+                "player_idx": room["turn"],
+            }
+        elif action == "tod_done":
+            room["card"] = None
+            room["turn"] = 1 - room["turn"]
+        elif action == "tictac_tap":
             idx = int(data.get("index", -1))
             if 0 <= idx <= 8 and room["board"][idx] == "" and room["winner"] is None:
                 mark = "X" if room["turn"] == 0 else "O"
@@ -4334,21 +4374,26 @@ async def main() -> None:
             room["winner"] = None
             room["loser"] = None
             room["punishment"] = None
+            room["card"] = None
             room["turn"] = 0
         elif action == "add_bot":
             if len(room["players"]) == 1:
                 room["players"].append({"id": -1, "name": "Spark Bot"})
         elif action == "switch_game":
-            gname = str(data.get("game", "mines"))
-            if gname in ("mines", "tictac"):
+            gname = str(data.get("game", "tod"))
+            if gname in ("tod", "mines", "tictac"):
                 room["game"] = gname
                 room["winner"] = None
                 room["loser"] = None
                 room["punishment"] = None
+                room["card"] = None
 
         # Auto-move if Player 2 is Spark Bot (-1)
         if room["winner"] is None and len(room["players"]) == 2 and room["players"][room["turn"]]["id"] == -1:
-            if room["game"] == "tictac":
+            if room["game"] == "tod":
+                room["card"] = None
+                room["turn"] = 0
+            elif room["game"] == "tictac":
                 avail = [i for i, v in enumerate(room["board"]) if v == ""]
                 if avail:
                     b_idx = random.choice(avail)
@@ -4429,7 +4474,7 @@ async def main() -> None:
         code = "M" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(5))
         ROOMS[code] = {
             "code": code,
-            "game": "mines",
+            "game": "tod",
             "deck": "classic",
             "stake_sc": 0,
             "escrow_pot": 0,
@@ -4447,6 +4492,7 @@ async def main() -> None:
             "winner": None,
             "loser": None,
             "punishment": None,
+            "card": None,
             "desire": {},
             "traps": [],
         }

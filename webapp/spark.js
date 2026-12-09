@@ -17,8 +17,9 @@
     profile: null,
     activeDeck: 'classic',
     playMode: 'couple',
-    arenaMode: 'local',
-    arenaGame: 'mines',
+    arenaMode: 'online',
+    arenaGame: 'tod',
+    offlineGame: 'mines',
     minesCount: 1,
     roomCode: null,
     roomPoll: null,
@@ -185,6 +186,10 @@
     if (vipBanner) {
       vipBanner.classList.toggle('hidden', !p.vip);
       if (p.vip) vipBanner.textContent = p.vip_until || 'VIP 18+ Активен 👑';
+    }
+    const pulseEl = document.getElementById('onlinePulseLabel');
+    if (pulseEl && p.pulse) {
+      pulseEl.textContent = `Онлайн: ${p.pulse.online_users ?? 1} · Очередь 1v1: ${p.pulse.waiting_1v1 ?? 0}`;
     }
     document.getElementById('scBalance').textContent = `${(p.score || 0).toLocaleString('ru-RU')} SC`;
     document.getElementById('coupleStreakVal').textContent = p.couple_streak || 0;
@@ -485,17 +490,28 @@
     } else showToast(res.error || 'Откройте приложение в Telegram');
   };
 
-  // Play Mode Switcher
+  // Offline Mode Switcher (Вдвоём | Компания | Мини-игры)
   document.querySelectorAll('#playModeSwitch .seg-btn').forEach((b) => {
     b.addEventListener('click', () => {
       SoundFX.select();
       document.querySelectorAll('#playModeSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
       state.playMode = b.dataset.mode;
+      const isGames = state.playMode === 'games';
+      document.getElementById('playCardsRoot')?.classList.toggle('hidden', isGames);
+      document.getElementById('offlineGamesWrap')?.classList.toggle('hidden', !isGames);
+      document.getElementById('btnOpenDecks')?.classList.toggle('hidden', isGames);
       renderPartyBar();
-      if (state.playMode === 'online') {
-        document.querySelector('.dock-item[data-tab="arena"]').click();
-        document.querySelector('#arenaModeSwitch .seg-btn[data-amode="online"]').click();
-      }
+      if (isGames) renderOfflineGame();
+      else setPlayCardVisible(false);
+    });
+  });
+
+  document.querySelectorAll('#offlineGameTabs .pill-chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      SoundFX.select();
+      document.querySelectorAll('#offlineGameTabs .pill-chip').forEach((x) => x.classList.toggle('active', x === b));
+      state.offlineGame = b.dataset.ogame;
+      renderOfflineGame();
     });
   });
 
@@ -586,7 +602,6 @@
         .then((res) => {
           if (taskBuffer.key === k && !res.locked && res.text) {
             taskBuffer[kind] = res;
-            warmTts(res.text);
           }
         })
         .catch(() => {});
@@ -637,7 +652,6 @@
         .then((nextRes) => {
           if (taskBuffer.key === k && !nextRes.locked && nextRes.text) {
             taskBuffer[resolvedKind] = nextRes;
-            warmTts(nextRes.text);
           }
         }).catch(() => {});
       return;
@@ -799,12 +813,16 @@
           body: JSON.stringify({ user_id: UID, name: UNAME, ok, task_id: state.currentTask.id }),
         });
         if (res.profile) applyProfile(res.profile);
-        showToast(ok ? `+${res.delta || 10} SC` : 'Пропуск (-5 SC)');
+        if (!ok) showToast('Пропуск');
+        else if (res.reason === 'too_fast') showToast('Выполнено (без SC: < 12 сек)');
+        else if (res.reason === 'daily_cap') showToast('Выполнено (дневной лимит SC)');
+        else if (res.delta > 0) showToast(`+${res.delta} SC`);
+        else showToast('Выполнено');
       } catch {
-        showToast(ok ? '+10 SC' : 'Пропуск');
+        showToast(ok ? 'Выполнено' : 'Пропуск');
       }
     } else {
-      showToast(ok ? '+15 SC' : 'Пропуск');
+      showToast(ok ? 'Выполнено' : 'Пропуск');
     }
   }
 
@@ -842,7 +860,7 @@
       warmTts(txt);
       const entry = ttsBlobCache.get(k);
       if (entry && typeof entry.then === 'function') {
-        url = await Promise.race([entry, new Promise((r) => setTimeout(() => r(null), 900))]);
+        url = await Promise.race([entry, new Promise((r) => setTimeout(() => r(null), 2600))]);
       }
     }
 
@@ -990,24 +1008,21 @@
     } else window.open(res.url, '_blank');
   }
 
-  // --- Arena: Spheres & Pills (Online Rooms + 1v1 Matchmaking + Escrow) ---
-  document.querySelectorAll('#arenaModeSwitch .seg-btn').forEach((b) => {
-    b.addEventListener('click', () => {
-      SoundFX.select();
-      document.querySelectorAll('#arenaModeSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
-      state.arenaMode = b.dataset.amode;
-      document.getElementById('onlineRoomBar').classList.toggle('hidden', state.arenaMode !== 'online');
-      document.getElementById('match1v1Bar').classList.toggle('hidden', state.arenaMode !== 'match1v1');
-      renderArenaGame();
-    });
-  });
+  // --- Online Room Controls & Matchmaking + Offline Local Games ---
+  function updateOnlineHeader() {
+    const lbl = document.getElementById('roomCodeLabel');
+    const inv = document.getElementById('btnInviteRoom');
+    if (lbl) lbl.textContent = state.roomCode ? `Комната ${state.roomCode}` : 'Нет комнаты';
+    if (inv) inv.classList.toggle('hidden', !state.roomCode);
+  }
+  updateOnlineHeader();
 
   document.querySelectorAll('#arenaGameTabs .pill-chip').forEach((b) => {
     b.addEventListener('click', async () => {
       SoundFX.select();
       document.querySelectorAll('#arenaGameTabs .pill-chip').forEach((x) => x.classList.toggle('active', x === b));
       state.arenaGame = b.dataset.game;
-      if (state.roomCode && (state.arenaGame === 'mines' || state.arenaGame === 'tictac')) {
+      if (state.roomCode) {
         try {
           const r = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'switch_game', game: state.arenaGame }) });
           if (r.ok && r.room) state.localRoom = r.room;
@@ -1017,7 +1032,7 @@
     });
   });
 
-  document.getElementById('btnCreateRoom').addEventListener('click', async () => {
+  async function createOnlineRoom(withBot = false) {
     SoundFX.tap();
     const stakeRaw = document.getElementById('arenaStakeSelect').value;
     const stake_sc = stakeRaw === '100' || stakeRaw === '500' ? +stakeRaw : 0;
@@ -1032,26 +1047,32 @@
         mines_count: state.minesCount,
       }),
     });
-    if (res.ok) {
-      state.roomCode = res.code;
-      state.localRoom = res.room;
-      document.getElementById('roomCodeLabel').textContent = res.code;
-      startRoomPolling();
-      loadProfile();
-      renderArenaGame();
-      showToast(`Комната ${res.code} создана`);
-    } else showToast(res.error || 'Не удалось создать комнату');
-  });
+    if (!res.ok) return showToast(res.error || 'Не удалось создать комнату');
+    state.roomCode = res.code;
+    state.localRoom = res.room;
+    if (withBot) {
+      const r2 = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: res.code, user_id: UID, action: 'add_bot' }) });
+      if (r2.ok && r2.room) state.localRoom = r2.room;
+    }
+    updateOnlineHeader();
+    startRoomPolling();
+    loadProfile();
+    renderArenaGame();
+    showToast(withBot ? `Матч с ботом (${res.code})` : `Комната ${res.code} создана`);
+  }
 
-  document.getElementById('btnInviteRoom').addEventListener('click', () => {
+  document.getElementById('btnCreateRoom')?.addEventListener('click', () => createOnlineRoom(false));
+  document.getElementById('btnQuickOnlineBot')?.addEventListener('click', () => createOnlineRoom(true));
+
+  document.getElementById('btnInviteRoom')?.addEventListener('click', () => {
     if (!state.roomCode) return showToast('Сначала создайте комнату');
     const botUser = state.profile?.bot_username || 'pravda_deistvie_game_bot';
     const link = `https://t.me/${botUser}?startapp=room_${state.roomCode}`;
-    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Сыграем в Искры-Мины на желание в Spark?')}`;
+    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Заходи в онлайн-комнату Spark!')}`;
     if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl); else window.open(shareUrl, '_blank');
   });
 
-  document.getElementById('btnJoinRoom').addEventListener('click', async () => {
+  document.getElementById('btnJoinRoom')?.addEventListener('click', async () => {
     const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
     if (!code) return;
     const res = await api('/api/room/join', { method: 'POST', body: JSON.stringify({ code, user_id: UID, name: UNAME }) });
@@ -1059,7 +1080,8 @@
       state.roomCode = code;
       state.localRoom = res.room;
       state.arenaGame = res.room.game || state.arenaGame;
-      document.getElementById('roomCodeLabel').textContent = code;
+      document.querySelectorAll('#arenaGameTabs .pill-chip').forEach((x) => x.classList.toggle('active', x.dataset.game === state.arenaGame));
+      updateOnlineHeader();
       startRoomPolling();
       loadProfile();
       renderArenaGame();
@@ -1067,18 +1089,17 @@
     } else showToast(res.error || 'Ошибка входа');
   });
 
-  // 1v1 Matchmaking (auto-connects into shared Online Arena Room)
   function connectMatchedRoom(res) {
     SoundFX.win();
-    document.getElementById('matchStatusLabel').textContent = `Напарник: ${res.partner_name || 'Соперник'} — в игре!`;
+    document.getElementById('matchStatusLabel').textContent = `Соперник: ${res.partner_name || 'Игрок'} — в игре!`;
     document.getElementById('btnMatchJoin').classList.add('hidden');
     document.getElementById('btnMatchLeave').classList.remove('hidden');
     if (res.room_code && res.room) {
       state.roomCode = res.room_code;
       state.localRoom = res.room;
-      state.arenaMode = 'online';
-      document.getElementById('roomCodeLabel').textContent = res.room_code;
-      document.getElementById('onlineRoomBar').classList.remove('hidden');
+      state.arenaGame = res.room.game || 'tod';
+      document.querySelectorAll('#arenaGameTabs .pill-chip').forEach((x) => x.classList.toggle('active', x.dataset.game === state.arenaGame));
+      updateOnlineHeader();
       startRoomPolling();
       renderArenaGame();
     }
@@ -1109,7 +1130,7 @@
   document.getElementById('btnMatchLeave').onclick = async () => {
     stopMatchPolling();
     await api('/api/match/leave', { method: 'POST', body: JSON.stringify({ user_id: UID }) });
-    document.getElementById('matchStatusLabel').textContent = 'Анонимная дуэль со случайным игроком';
+    document.getElementById('matchStatusLabel').textContent = 'Случайный соперник 1 на 1';
     document.getElementById('btnMatchJoin').classList.remove('hidden');
     document.getElementById('btnMatchLeave').classList.add('hidden');
   };
@@ -1124,7 +1145,7 @@
       <div class="center-text" style="padding:8px 4px">
         <div class="row-title">${loserName} выполняет задание:</div>
         <p class="caption" style="margin:6px 0 12px;color:var(--text-primary);font-weight:600">${dareText}</p>
-        <button class="pill-chip accent liquid-glass" id="btnOpenArenaDare" type="button">Перенести в Игра</button>
+        <button class="pill-chip accent" id="btnOpenArenaDare" type="button">Перенести на главный экран</button>
         ${giftBtn}
       </div>`;
   }
@@ -1143,13 +1164,57 @@
   let localTT = { board: Array(9).fill(''), movesX: [], movesO: [], turn: 'X', over: false };
   function resetLocalTT() { localTT = { board: Array(9).fill(''), movesX: [], movesO: [], turn: 'X', over: false }; }
 
-  function renderArenaGame(fromPoll = false) {
-    const stage = document.getElementById('arenaStage');
-    const isOnline = state.arenaMode === 'online' && state.roomCode && state.localRoom;
+  function renderBoardStage(stage, game, isOnline, fromPoll = false) {
     const svgSpark = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.5 8.5 22 12 15.5 15.5 12 22 8.5 15.5 2 12 8.5 8.5 12 2"/></svg>`;
     const svgBoom = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>`;
 
-    if (state.arenaGame === 'mines') {
+    if (isOnline && game === 'tod') {
+      const r = state.localRoom;
+      const p1 = r.players?.[0]?.name || 'Игрок 1';
+      const p2 = r.players?.[1]?.name || 'Ожидаем 2-го игрока...';
+      const curName = r.turn === 0 ? p1 : p2;
+      const waitBanner = r.players?.length === 1
+        ? `<div class="row-between"><span class="caption">Поделись кодом или начни с ботом</span><button class="pill-chip accent" id="btnAddArenaBot" type="button">Добавить бота</button></div>`
+        : '';
+      if (r.card) {
+        stage.innerHTML = `
+          ${waitBanner}
+          <div class="mines-hud"><span class="turn-pill ${r.turn === 0 ? 'p1' : 'p2'}">${r.card.kind === 'dare' ? 'ДЕЙСТВИЕ' : 'ПРАВДА'} · ${curName}</span></div>
+          <div style="padding:20px 6px;text-align:center"><p class="stage-prompt">${r.card.text}</p>${r.card.twist ? `<p class="stage-twist">${r.card.twist}</p>` : ''}</div>
+          <button class="cta-done" id="btnOnlineTodDone" type="button">Выполнено · ход дальше</button>`;
+        document.getElementById('btnOnlineTodDone').onclick = async () => {
+          SoundFX.win();
+          const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'tod_done', ok: true }) });
+          if (res.ok && res.room) { state.localRoom = res.room; renderArenaGame(); }
+          else showToast(res.error || 'Подождите хода соперника');
+        };
+      } else {
+        stage.innerHTML = `
+          ${waitBanner}
+          <div class="mines-hud"><span class="turn-pill ${r.turn === 0 ? 'p1' : 'p2'}">Ходит: ${curName}</span><span class="caption">${p1} vs ${p2}</span></div>
+          <div class="orbit-primary" style="margin-top:8px">
+            <button class="pill-action truth" id="onTruth" type="button">Правда</button>
+            <button class="pill-action dare" id="onDare" type="button">Действие</button>
+          </div>`;
+        const drawOn = async (kind) => {
+          SoundFX.tap();
+          const deck = document.getElementById('arenaDeckSelect').value;
+          const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'tod_draw', kind, deck }) });
+          if (res.ok && res.room) { state.localRoom = res.room; renderArenaGame(); }
+          else showToast(res.error || 'Сейчас ход соперника');
+        };
+        document.getElementById('onTruth').onclick = () => drawOn('truth');
+        document.getElementById('onDare').onclick = () => drawOn('dare');
+      }
+      document.getElementById('btnAddArenaBot')?.addEventListener('click', async () => {
+        SoundFX.tap();
+        const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'add_bot' }) });
+        if (res.ok && res.room) { state.localRoom = res.room; renderArenaGame(); }
+      });
+      return;
+    }
+
+    if (game === 'mines') {
       const r = isOnline ? state.localRoom : null;
       const revealed = isOnline ? (r.revealed || []) : localMines.revealed;
       const turn = isOnline ? r.turn : localMines.turn;
@@ -1161,7 +1226,7 @@
       const totalMines = isOnline ? (r.mine_indices?.length || state.minesCount) : localMines.mines.length;
       const safeLeft = Math.max(0, 9 - totalMines - revealed.length);
       const waitBotBanner = isOnline && r.players?.length === 1
-        ? `<div class="row-between"><span class="caption">Ждём 2-го игрока...</span><button class="pill-chip accent" id="btnAddArenaBot" type="button">Сыграть с ботом</button></div>`
+        ? `<div class="row-between"><span class="caption">Ждём 2-го игрока...</span><button class="pill-chip accent" id="btnAddArenaBot" type="button">Добавить бота</button></div>`
         : '';
 
       stage.innerHTML = `
@@ -1179,11 +1244,11 @@
             const isMine = mines.includes(i) && (isRev || over);
             const cls = isMine ? 'boom' : (isRev ? 'safe' : '');
             const inner = isMine ? svgBoom : (isRev ? `${svgSpark}<span class="orb-burst">+15</span>` : '');
-            return `<button class="mine-orb ${cls}" data-i="${i}" ${isRev || over ? 'disabled' : ''} type="button" aria-label="Сфера ${i + 1}">${inner}</button>`;
+            return `<button class="mine-orb ${cls}" data-i="${i}" ${isRev || over ? 'disabled' : ''} type="button" aria-label="Ячейка ${i + 1}">${inner}</button>`;
           }).join('')}
         </div>
         ${over ? renderPunishmentBanner(isOnline ? r.punishment : localMines.dare, (isOnline ? r.loser : localMines.loser) === 0 ? p1Name : p2Name) : ''}
-        <button class="btn-ghost-pill liquid-glass" id="resetMines" type="button">Новый раунд</button>`;
+        <button class="btn-ghost-pill" id="resetMines" type="button">Новый раунд</button>`;
 
       stage.querySelectorAll('.diff-btn').forEach((b) => b.onclick = async () => {
         SoundFX.select();
@@ -1192,7 +1257,7 @@
           const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'reset', mines_count: state.minesCount }) });
           if (res.ok) state.localRoom = res.room;
         } else resetLocalMines();
-        renderArenaGame();
+        renderBoardStage(stage, game, isOnline);
       });
 
       stage.querySelectorAll('.mine-orb').forEach((b) => b.onclick = async () => {
@@ -1202,7 +1267,7 @@
           if (!res.ok) return showToast(res.error || 'Подождите хода');
           state.localRoom = res.room;
           if (res.room.winner !== null) { SoundFX.explosion(); loadProfile(); } else SoundFX.safeStep(res.room.revealed.length);
-          renderArenaGame();
+          renderBoardStage(stage, game, isOnline);
           return;
         }
         if (localMines.loser !== null || localMines.revealed.includes(i)) return;
@@ -1220,7 +1285,7 @@
           SoundFX.safeStep(localMines.revealed.length);
           localMines.turn = 1 - localMines.turn;
         }
-        renderArenaGame();
+        renderBoardStage(stage, game, isOnline);
       });
 
       document.getElementById('resetMines').onclick = async () => {
@@ -1229,24 +1294,22 @@
           const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'reset', mines_count: state.minesCount }) });
           if (res.ok) state.localRoom = res.room;
         } else resetLocalMines();
-        renderArenaGame();
+        renderBoardStage(stage, game, isOnline);
       };
-
-      const addBotBtn = document.getElementById('btnAddArenaBot');
-      if (addBotBtn) addBotBtn.onclick = async () => {
+      document.getElementById('btnAddArenaBot')?.addEventListener('click', async () => {
         SoundFX.tap();
         const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'add_bot' }) });
-        if (res.ok && res.room) { state.localRoom = res.room; renderArenaGame(); }
-      };
+        if (res.ok && res.room) { state.localRoom = res.room; renderBoardStage(stage, game, isOnline); }
+      });
       const openDare = document.getElementById('btnOpenArenaDare');
       if (openDare) openDare.onclick = () => {
         document.querySelector('.dock-item[data-tab="play"]').click();
-        renderTaskOnStage({ id: null, kind: 'dare', text: isOnline ? r.punishment : localMines.dare, twist: 'Наказание Арены' });
+        renderTaskOnStage({ id: null, kind: 'dare', text: isOnline ? r.punishment : localMines.dare, twist: 'Наказание дуэли' });
       };
       const giftBtn = document.getElementById('btnPayDuelTrophy');
       if (giftBtn) giftBtn.onclick = () => openStarInvoice('duel_gift_15');
 
-    } else if (state.arenaGame === 'tictac') {
+    } else if (game === 'tictac') {
       const r = isOnline ? state.localRoom : null;
       const board = isOnline ? r.board : localTT.board;
       const movesX = isOnline ? r.movesX : localTT.movesX;
@@ -1258,7 +1321,7 @@
       const ttP1 = isOnline ? (r.players?.[0]?.name || 'X') : 'Игрок X';
       const ttP2 = isOnline ? (r.players?.[1]?.name || 'O') : 'Игрок O';
       const ttBot = isOnline && r.players?.length === 1
-        ? `<div class="row-between"><span class="caption">Ждём 2-го игрока...</span><button class="pill-chip accent" id="btnAddArenaBotTT" type="button">Сыграть с ботом</button></div>`
+        ? `<div class="row-between"><span class="caption">Ждём 2-го игрока...</span><button class="pill-chip accent" id="btnAddArenaBotTT" type="button">Добавить бота</button></div>`
         : '';
 
       stage.innerHTML = `
@@ -1271,14 +1334,14 @@
           ${board.map((v, i) => `<button class="cell-orb ${v.toLowerCase()} ${i === fading ? 'fading' : ''}" data-i="${i}" type="button">${v}</button>`).join('')}
         </div>
         ${over ? renderPunishmentBanner(isOnline ? r.punishment : 'Победа! Проигравший тянет Действие', `Проигравший (${turn === 'X' ? 'O' : 'X'})`) : ''}
-        <button class="btn-ghost-pill liquid-glass" id="resetTT" type="button">Сбросить</button>`;
+        <button class="btn-ghost-pill" id="resetTT" type="button">Сбросить</button>`;
 
       stage.querySelectorAll('.cell-orb').forEach((c) => c.onclick = async () => {
         const i = +c.dataset.i;
         if (isOnline) {
           const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'tictac_tap', index: i }) });
           if (!res.ok) return showToast(res.error || 'Подождите хода');
-          state.localRoom = res.room; SoundFX.tap(); renderArenaGame(); return;
+          state.localRoom = res.room; SoundFX.tap(); renderBoardStage(stage, game, isOnline); return;
         }
         if (localTT.over || localTT.board[i]) return;
         SoundFX.tap();
@@ -1289,7 +1352,7 @@
         if (wins.some(([a, b, d]) => localTT.board[a] && localTT.board[a] === localTT.board[b] && localTT.board[a] === localTT.board[d])) {
           localTT.over = true; SoundFX.win();
         } else localTT.turn = localTT.turn === 'X' ? 'O' : 'X';
-        renderArenaGame();
+        renderBoardStage(stage, game, isOnline);
       });
 
       document.getElementById('resetTT').onclick = async () => {
@@ -1298,22 +1361,21 @@
           const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'reset' }) });
           if (res.ok) state.localRoom = res.room;
         } else resetLocalTT();
-        renderArenaGame();
+        renderBoardStage(stage, game, isOnline);
       };
-      const addBotTT = document.getElementById('btnAddArenaBotTT');
-      if (addBotTT) addBotTT.onclick = async () => {
+      document.getElementById('btnAddArenaBotTT')?.addEventListener('click', async () => {
         SoundFX.tap();
         const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'add_bot' }) });
-        if (res.ok && res.room) { state.localRoom = res.room; renderArenaGame(); }
-      };
+        if (res.ok && res.room) { state.localRoom = res.room; renderBoardStage(stage, game, isOnline); }
+      });
       const openDare = document.getElementById('btnOpenArenaDare');
       if (openDare) openDare.onclick = () => {
         document.querySelector('.dock-item[data-tab="play"]').click();
-        if (isOnline && r.punishment) renderTaskOnStage({ id: null, kind: 'dare', text: r.punishment, twist: 'Наказание Арены' });
+        if (isOnline && r.punishment) renderTaskOnStage({ id: null, kind: 'dare', text: r.punishment, twist: 'Наказание дуэли' });
         else drawTask('dare');
       };
 
-    } else if (state.arenaGame === 'reflex') {
+    } else if (game === 'reflex') {
       if (!state.reflexScores) state.reflexScores = { p1: 0, p2: 0, best: null };
       let stateR = 'idle', t0 = 0, timer = null;
       const sc = state.reflexScores;
@@ -1325,7 +1387,7 @@
         </div>
         <div class="reflex-split">
           <button class="reflex-orb p1" id="refP1" type="button">Игрок 1</button>
-          <button class="pill-chip accent" id="btnStartReflex" type="button">Старт дуэли</button>
+          <button class="pill-chip accent" id="btnStartReflex" type="button" style="align-self:center">Старт дуэли</button>
           <button class="reflex-orb" id="refP2" type="button">Игрок 2</button>
         </div>`;
       const p1 = document.getElementById('refP1'), p2 = document.getElementById('refP2'), startBtn = document.getElementById('btnStartReflex');
@@ -1340,8 +1402,7 @@
           const ms = Math.round(performance.now() - t0); stateR = 'idle'; SoundFX.win();
           if (who === 1) sc.p1 += 1; else sc.p2 += 1;
           if (!sc.best || ms < sc.best) sc.best = ms;
-          startBtn.textContent = `Игрок ${who}: ${ms} мс! Ещё раунд`;
-          renderArenaGame();
+          renderBoardStage(stage, game, false);
         }
       };
       p1.onclick = () => handleTap(1);
@@ -1350,8 +1411,8 @@
         if (stateR === 'wait') return;
         SoundFX.tap(); stateR = 'wait';
         p1.className = 'reflex-orb p1'; p2.className = 'reflex-orb';
-        p1.textContent = 'Жди...'; p2.textContent = 'Жди...';
-        startBtn.textContent = 'Не жми раньше вспышки!';
+        p1.textContent = 'Жди вспышку...'; p2.textContent = 'Жди вспышку...';
+        startBtn.textContent = 'Приготовьтесь...';
         timer = setTimeout(() => {
           stateR = 'go'; t0 = performance.now();
           p1.className = 'reflex-orb p1 flash'; p2.className = 'reflex-orb flash';
@@ -1359,7 +1420,7 @@
         }, 1400 + Math.random() * 2400);
       };
 
-    } else if (state.arenaGame === 'desire') {
+    } else if (game === 'desire') {
       api(`/api/desire/cards?user_id=${UID}`).then((res) => {
         const cards = res.cards || [];
         let idx = 0, p1 = new Set(), p2 = new Set(), player = 1, handoff = false;
@@ -1377,7 +1438,7 @@
           if (idx >= cards.length && player === 2) {
             const matches = cards.filter((c) => p1.has(c.id) && p2.has(c.id));
             stage.innerHTML = `<h3 class="screen-title center-text">Совпадения (${matches.length})</h3>
-              <div class="editorial-stream">${matches.length ? matches.map((m) => `<div>${m.text}</div>`).join('') : '<div class="caption center-text">Пока совпадений нет</div>'}</div>
+              <div class="editorial-stream">${matches.length ? matches.map((m) => `<div class="open-row">${m.text}</div>`).join('') : '<div class="caption center-text">Пока совпадений нет</div>'}</div>
               ${!state.profile?.vip ? `<button class="btn-primary-pill" id="btnUnlockDesire" style="margin-top:14px" type="button">Открыть пакет 18+ — 29 ⭐</button>` : ''}`;
             const ub = document.getElementById('btnUnlockDesire');
             if (ub) ub.onclick = () => openStarInvoice('desire_29');
@@ -1387,8 +1448,8 @@
           stage.innerHTML = `<p class="caption center-text">Игрок ${player} · ${idx + 1}/${cards.length}</p>
             <div style="padding:24px 6px;text-align:center"><p class="stage-prompt" style="font-size:21px">${c.text}</p></div>
             <div class="orbit-primary">
-              <button class="pill-action truth liquid-glass" id="dYes" type="button">Да</button>
-              <button class="pill-action dare liquid-glass" id="dNo" type="button">Нет</button>
+              <button class="pill-action truth" id="dYes" type="button">Да</button>
+              <button class="pill-action dare" id="dNo" type="button">Нет</button>
             </div>`;
           document.getElementById('dYes').onclick = () => { (player === 1 ? p1 : p2).add(c.id); idx++; SoundFX.tap(); draw(); };
           document.getElementById('dNo').onclick = () => { idx++; SoundFX.tap(); draw(); };
@@ -1396,7 +1457,7 @@
         draw();
       });
 
-    } else if (state.arenaGame === 'quiz') {
+    } else if (game === 'quiz') {
       const packs = [
         { id: 'quiz_movies', label: 'Кино' },
         { id: 'quiz_games', label: 'Игры · 350 SC' },
@@ -1405,14 +1466,14 @@
         { id: 'quiz_spicy', label: '18+ Факты' },
       ];
       api(`/api/quiz/pack?pack=${state.activeQuizPack}&user_id=${UID}`).then((res) => {
-        const packBar = `<div class="game-pills">${packs.map((p) => `<button class="pill-chip liquid-glass ${state.activeQuizPack === p.id ? 'active' : ''}" data-qp="${p.id}" type="button">${p.label}</button>`).join('')}</div>`;
+        const packBar = `<div class="game-pills">${packs.map((p) => `<button class="pill-chip ${state.activeQuizPack === p.id ? 'active' : ''}" data-qp="${p.id}" type="button">${p.label}</button>`).join('')}</div>`;
         if (res.locked) {
           stage.innerHTML = `${packBar}<div class="center-text" style="padding:24px 8px">
             <h3 class="screen-title">${res.title}</h3>
             <p class="caption">Открывается за ${res.cost_sc} SC или через VIP.</p>
             <button class="btn-primary-pill" id="btnBuyQuizPack" style="margin-top:14px" type="button">Открыть за ${res.cost_sc} SC</button>
           </div>`;
-          stage.querySelectorAll('[data-qp]').forEach((b) => b.onclick = () => { state.activeQuizPack = b.dataset.qp; renderArenaGame(); });
+          stage.querySelectorAll('[data-qp]').forEach((b) => b.onclick = () => { state.activeQuizPack = b.dataset.qp; renderOfflineGame(); });
           document.getElementById('btnBuyQuizPack').onclick = () => window._buySC(`quiz:${state.activeQuizPack}`);
           return;
         }
@@ -1424,21 +1485,41 @@
           stage.innerHTML = `${packBar}
             <p class="caption center-text">${res.title} · ${(idx % items.length) + 1}/${items.length}</p>
             <div style="padding:16px 4px;text-align:center"><p class="stage-prompt" style="font-size:20px">${item.q}</p></div>
-            <div class="onboard-pills">${item.options.map((o, oi) => `<button class="btn-ghost-pill liquid-glass q-opt" data-oi="${oi}" type="button">${o}</button>`).join('')}</div>`;
-          stage.querySelectorAll('[data-qp]').forEach((b) => b.onclick = () => { state.activeQuizPack = b.dataset.qp; renderArenaGame(); });
+            <div class="onboard-pills">${item.options.map((o, oi) => `<button class="btn-ghost-pill q-opt" data-oi="${oi}" type="button">${o}</button>`).join('')}</div>`;
+          stage.querySelectorAll('[data-qp]').forEach((b) => b.onclick = () => { state.activeQuizPack = b.dataset.qp; renderOfflineGame(); });
           stage.querySelectorAll('.q-opt').forEach((b) => b.onclick = () => {
-            if (+b.dataset.oi === item.answer) { SoundFX.win(); showToast('Верно! ' + (item.fact || '')); }
-            else {
-              SoundFX.explosion(); showToast('Ошибка! ' + (item.fact || 'Наказание!'));
+            if (+b.dataset.oi === item.answer) {
+              SoundFX.win(); showToast('Верно! ' + (item.fact || ''));
+              idx++; draw();
+            } else {
+              SoundFX.explosion(); showToast('Ошибка! Наказание на экране');
+              idx++;
               document.querySelector('.dock-item[data-tab="play"]').click();
+              document.querySelector('#playModeSwitch .seg-btn[data-mode="couple"]')?.click();
               drawTask('dare');
             }
-            idx++; draw();
           });
         };
         draw();
       });
     }
+  }
+
+  function renderOfflineGame() {
+    const stage = document.getElementById('offlineArenaStage');
+    if (stage) renderBoardStage(stage, state.offlineGame || 'mines', false);
+  }
+
+  function renderArenaGame(fromPoll = false) {
+    const stage = document.getElementById('arenaStage');
+    if (!stage) return;
+    if (!state.roomCode || !state.localRoom) {
+      stage.innerHTML = `<div class="center-text" style="padding:26px 8px">
+        <p class="caption">Нажми «Найти игрока» для подбора 1v1, «Комната с другом» или «Быстрый матч с ботом» выше.</p>
+      </div>`;
+      return;
+    }
+    renderBoardStage(stage, state.arenaGame || 'tod', true, fromPoll);
   }
 
   // --- Club Tab (Wheel + Confessions + Compat + League) ---
@@ -1738,7 +1819,6 @@
         showToast('Добро пожаловать! +100 SC');
         if (mode === 'online') {
           document.querySelector('.dock-item[data-tab="arena"]').click();
-          document.querySelector('#arenaModeSwitch .seg-btn[data-amode="online"]').click();
         } else {
           state.playMode = mode;
           document.querySelectorAll('#playModeSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.mode === mode));
@@ -1756,7 +1836,6 @@
   if (startParam.startsWith('room_')) {
     const code = startParam.replace('room_', '').toUpperCase();
     document.querySelector('.dock-item[data-tab="arena"]').click();
-    document.querySelector('#arenaModeSwitch .seg-btn[data-amode="online"]').click();
     document.getElementById('joinCodeInput').value = code;
     document.getElementById('btnJoinRoom').click();
   }

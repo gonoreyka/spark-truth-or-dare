@@ -1,18 +1,19 @@
 /* =====================================================================
-   SPARK MINI APP — VIBRANT BLUE + RED DUAL-GRADIENT EDITORIAL UI
-   - Deep crisp sapphire blue & ruby red gradient dark theme (never murky)
-   - Animated iOS 26 Liquid Glass ONLY on the bottom floating dock
-   - Invisible / frameless buttons & zero boxed containers everywhere else
+   SPARK — SATIN MATTE OBSIDIAN + BLUE-RED GRADIENT SYSTEM (FROM SCRATCH)
+   - Rich cobalt-blue & crimson-red gradient atmosphere
+   - Satin-matte anodized surfaces & architectural squircle game tiles
+   - Animated iOS 26 Liquid Glass reserved strictly for the bottom dock
+   - Zero boxed frames / zero goofy bubbles on secondary buttons
    ===================================================================== */
 
 :root {
-  --bg: #040712;
-  --surface: transparent;
-  --surface-2: rgba(255, 255, 255, 0.08);
-  --hairline: rgba(255, 255, 255, 0.09);
-  --hairline-strong: rgba(255, 255, 255, 0.22);
-  --text-primary: #FFFFFF;
-  --text-secondary: #9BB0D3;
+  --bg: #060812;
+  --matte-surface: linear-gradient(180deg, rgba(26, 30, 48, 0.78) 0%, rgba(14, 16, 26, 0.88) 100%);
+  --matte-highlight: rgba(255, 255, 255, 0.12);
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.20);
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
   --accent-blue: #2563EB;
   --accent-sky: #0EA5E9;
   --accent-rose: #E11D48;
@@ -25,12 +26,13 @@
 }
 
 [data-theme="light"] {
-  --bg: #F5F7FC;
-  --surface-2: rgba(15, 23, 42, 0.07);
-  --hairline: rgba(15, 23, 42, 0.10);
-  --hairline-strong: rgba(15, 23, 42, 0.22);
+  --bg: #F3F5FA;
+  --matte-surface: linear-gradient(180deg, #FFFFFF 0%, #EDF0F7 100%);
+  --matte-highlight: rgba(255, 255, 255, 0.9);
+  --hairline: rgba(15, 23, 42, 0.09);
+  --hairline-strong: rgba(15, 23, 42, 0.20);
   --text-primary: #0F172A;
-  --text-secondary: #52637D;
+  --text-secondary: #475569;
 }
 
 *, *::before, *::after {
@@ -46,9 +48,9 @@ html, body {
   overflow-x: hidden;
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 85% 55% at 12% 0%, rgba(37, 99, 235, 0.42) 0%, transparent 64%),
-    radial-gradient(ellipse 85% 55% at 88% 100%, rgba(225, 29, 72, 0.38) 0%, transparent 64%),
-    linear-gradient(135deg, #06132E 0%, #040712 48%, #260613 100%);
+    radial-gradient(ellipse 90% 55% at 10% 0%, rgba(29, 78, 216, 0.44) 0%, transparent 62%),
+    radial-gradient(ellipse 90% 55% at 90% 100%, rgba(190, 18, 60, 0.42) 0%, transparent 62%),
+    linear-gradient(140deg, #071638 0%, #060812 46%, #2C0616 100%);
   background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -59,9 +61,9 @@ html, body {
 
 [data-theme="light"] body {
   background-image:
-    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(56, 189, 248, 0.22) 0%, transparent 60%),
-    radial-gradient(ellipse 80% 50% at 85% 100%, rgba(244, 63, 94, 0.18) 0%, transparent 60%),
-    linear-gradient(135deg, #F0F5FF 0%, #F7F8FC 50%, #FFF1F4 100%);
+    radial-gradient(ellipse 80% 50% at 12% 0%, rgba(56, 189, 248, 0.20) 0%, transparent 58%),
+    radial-gradient(ellipse 80% 50% at 88% 100%, rgba(244, 63, 94, 0.16) 0%, transparent 58%),
+    linear-gradient(140deg, #EEF3FF 0%, #F4F6FB 50%, #FFF0F4 100%);
 }
 
 button, input, select {
@@ -73,7 +75,7 @@ button, input, select {
   display: none !important;
 }
 
-/* Vibrant Blue + Red Dual-Gradient Orbs */
+/* Diffused Gaussian Blue-Red Ambient Mesh */
 .ambient-canvas {
   display: block;
   position: fixed;
@@ -86,30 +88,30 @@ button, input, select {
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(78px);
-  -webkit-filter: blur(78px);
-  opacity: 0.85;
+  filter: blur(86px);
+  -webkit-filter: blur(86px);
+  opacity: 0.72;
   will-change: transform;
 }
 
 .ambient-orb.orb-a {
   width: 340px;
   height: 340px;
-  top: -90px;
+  top: -100px;
   left: -80px;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.56) 0%, rgba(14, 165, 233, 0.22) 52%, transparent 72%);
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.55) 0%, rgba(14, 165, 233, 0.20) 54%, transparent 74%);
 }
 
 .ambient-orb.orb-b {
   width: 360px;
   height: 360px;
-  bottom: -95px;
-  right: -85px;
-  background: radial-gradient(circle, rgba(225, 29, 72, 0.52) 0%, rgba(249, 115, 22, 0.20) 52%, transparent 72%);
+  bottom: -100px;
+  right: -80px;
+  background: radial-gradient(circle, rgba(225, 29, 72, 0.52) 0%, rgba(249, 115, 22, 0.18) 54%, transparent 74%);
 }
 
 [data-theme="light"] .ambient-orb {
-  opacity: 0.42;
+  opacity: 0.36;
 }
 
 .tabular, .mono {
@@ -153,10 +155,9 @@ button, input, select {
 .row-gap {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
-/* Frameless neutral utility (Liquid Glass is reserved for .glass-dock ONLY) */
 .liquid-glass {
   background: transparent;
   border: none;
@@ -178,7 +179,7 @@ button, input, select {
   opacity: 0;
   pointer-events: none;
   z-index: 200;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.40);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
   transition: opacity 0.18s ease, transform 0.2s var(--ease-spring);
 }
 
@@ -187,7 +188,7 @@ button, input, select {
   transform: translateX(-50%) translateY(0);
 }
 
-/* --- Borderless Minimal Topbar --- */
+/* --- Topbar --- */
 .topbar {
   position: sticky;
   top: 0;
@@ -218,8 +219,9 @@ button, input, select {
 .avatar-orb {
   width: 34px;
   height: 34px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-rose) 100%);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #1D4ED8 0%, #E11D48 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
   color: #FFFFFF;
   font-size: 14px;
   font-weight: 800;
@@ -275,7 +277,7 @@ button, input, select {
 .circle-btn {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: 12px;
   border: none;
   background: transparent;
   color: var(--text-primary);
@@ -297,14 +299,30 @@ button, input, select {
   font-weight: 800;
 }
 
-/* --- Main Open Canvas Viewport --- */
+/* --- Main Open Viewport --- */
 .viewport {
   position: relative;
   z-index: 10;
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
-  padding: 6px 18px calc(env(safe-area-inset-bottom, 0px) + 106px);
+  padding: 6px 18px calc(env(safe-area-inset-bottom, 0px) + 110px);
+}
+
+.viewport::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 112px;
+  background: linear-gradient(180deg, transparent 0%, rgba(6, 8, 18, 0.86) 76%);
+  pointer-events: none;
+  z-index: 45;
+}
+
+[data-theme="light"] .viewport::after {
+  background: linear-gradient(180deg, transparent 0%, rgba(243, 245, 250, 0.90) 76%);
 }
 
 .tab-panel {
@@ -317,7 +335,7 @@ button, input, select {
   display: flex;
 }
 
-/* --- Play Controls Row (Frameless) --- */
+/* --- Play Controls Row --- */
 .play-controls-row {
   display: flex;
   flex-direction: column;
@@ -352,7 +370,7 @@ button, input, select {
   box-shadow: 0 0 10px var(--accent-rose);
 }
 
-/* --- Clean Underline Segmented Tabs (Zero Box) --- */
+/* --- Clean Underline Tabs --- */
 .segmented {
   width: 100%;
   display: flex;
@@ -399,9 +417,15 @@ button, input, select {
   display: none;
 }
 
-/* --- 2-STATE PLAY FLOW --- */
+/* --- 2-STATE OFFLINE PLAY FLOW --- */
 #tab-play.active {
-  min-height: calc(100dvh - 172px);
+  min-height: calc(100dvh - 176px);
+}
+
+.play-cards-root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 #tab-play:not(.has-active-card) .play-card-view {
@@ -412,7 +436,6 @@ button, input, select {
   display: none;
 }
 
-/* State A: Open Turn Choice Screen */
 .play-turn-view {
   flex: 1;
   display: flex;
@@ -435,7 +458,7 @@ button, input, select {
 .turn-player-name {
   font-size: clamp(36px, 9vw, 46px);
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   line-height: 1.06;
   color: var(--text-primary);
 }
@@ -452,32 +475,32 @@ button, input, select {
   gap: 12px;
 }
 
-/* Borderless Gradient Capsules (Zero Box Borders) */
+/* Satin-Matte Anodized Primary Action Bars */
 .tiid-card {
   width: 100%;
-  min-height: 76px;
-  padding: 12px 18px 12px 14px;
-  border-radius: 9999px;
-  border: none;
+  min-height: 74px;
+  padding: 14px 18px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   display: flex;
   align-items: center;
   justify-content: space-between;
   color: #FFFFFF;
   cursor: pointer;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 14px 32px rgba(0, 0, 0, 0.34);
   transition: transform 0.16s var(--ease-spring), filter 0.16s ease;
 }
 
 .tiid-card:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
 }
 
 .tiid-card.truth {
-  background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-sky) 100%);
+  background: linear-gradient(155deg, rgba(30, 58, 138, 0.92) 0%, rgba(37, 99, 235, 0.88) 100%);
 }
 
 .tiid-card.dare {
-  background: linear-gradient(135deg, var(--accent-rose) 0%, var(--accent-orange) 100%);
+  background: linear-gradient(155deg, rgba(159, 18, 57, 0.92) 0%, rgba(225, 29, 72, 0.88) 100%);
 }
 
 .tiid-card-left {
@@ -487,30 +510,30 @@ button, input, select {
 }
 
 .tiid-icon-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.22);
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.16);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .tiid-label {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .tiid-arrow {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.22);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -529,7 +552,7 @@ button, input, select {
   cursor: pointer;
 }
 
-/* State B: Frameless Open Kinetic Task Stage (Zero Card Box) */
+/* State B: Open Kinetic Card Stage */
 .play-card-view {
   flex: 1;
   display: flex;
@@ -555,9 +578,8 @@ button, input, select {
   -webkit-user-select: none;
   background: transparent;
   border: none;
-  box-shadow: none;
   padding: 28px 6px;
-  min-height: 250px;
+  min-height: 248px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -624,7 +646,7 @@ button, input, select {
 
 .stage-prompt-wrap {
   width: 100%;
-  transition: opacity 0.18s ease, transform 0.2s var(--ease-spring);
+  transition: opacity 0.16s ease, transform 0.18s var(--ease-spring);
 }
 
 .stage-prompt {
@@ -649,19 +671,19 @@ button, input, select {
 
 .cta-done {
   width: 100%;
-  height: 56px;
-  border-radius: 9999px;
-  border: none;
-  background: linear-gradient(135deg, var(--accent-orange) 0%, var(--accent-rose) 100%);
+  height: 54px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(155deg, rgba(159, 18, 57, 0.94) 0%, rgba(225, 29, 72, 0.90) 100%);
   color: #FFFFFF;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   cursor: pointer;
-  box-shadow: 0 14px 32px rgba(225, 29, 72, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 12px 28px rgba(190, 18, 60, 0.30);
   transition: transform 0.15s ease;
 }
 
@@ -669,7 +691,7 @@ button, input, select {
   transform: scale(0.975);
 }
 
-/* Invisible Tool Icons & Borderless Impulses */
+/* Invisible Tool Bar */
 .orbit-tools {
   display: flex;
   align-items: center;
@@ -702,11 +724,16 @@ button, input, select {
   color: #FB7185;
 }
 
+.tool-orb.speaking {
+  color: #38BDF8;
+  transform: scale(1.14);
+}
+
 .impulse-row {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 18px;
 }
 
 .pill-impulse {
@@ -719,10 +746,10 @@ button, input, select {
   cursor: pointer;
 }
 
-/* --- Invisible Frameless Chips, Buttons & Hairline Inputs --- */
+/* --- Common Frameless Chips & Inputs --- */
 .pill-chip {
   height: 34px;
-  padding: 0 6px;
+  padding: 0 4px;
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -749,7 +776,7 @@ button, input, select {
 
 .pill-select, .pill-input {
   height: 40px;
-  padding: 0 6px;
+  padding: 0 4px;
   border: none;
   border-bottom: 1px solid var(--hairline-strong);
   border-radius: 0;
@@ -763,10 +790,11 @@ button, input, select {
 
 .btn-primary-pill {
   width: 100%;
-  height: 52px;
-  border-radius: 9999px;
-  border: none;
-  background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-rose) 100%);
+  height: 50px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(155deg, rgba(30, 58, 138, 0.94) 0%, rgba(190, 18, 60, 0.90) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 26px rgba(0, 0, 0, 0.28);
   color: #FFFFFF;
   font-size: 15px;
   font-weight: 700;
@@ -774,13 +802,12 @@ button, input, select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.25);
 }
 
 .btn-ghost-pill {
   width: 100%;
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 8px 6px;
   border: none;
   border-bottom: 1px solid var(--hairline);
   border-radius: 0;
@@ -808,14 +835,11 @@ button, input, select {
   color: var(--text-secondary);
 }
 
-/* --- Open Frameless Arena Tab --- */
-.online-strip {
+/* --- Online Lobby & Arena Matte Board (ZERO Circular Bubbles!) --- */
+.online-lobby-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--hairline);
-  background: transparent;
+  gap: 12px;
 }
 
 .arena-pills-strip {
@@ -825,7 +849,7 @@ button, input, select {
 
 .game-pills {
   display: flex;
-  gap: 14px;
+  gap: 16px;
   overflow-x: auto;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--hairline);
@@ -839,7 +863,7 @@ button, input, select {
 .arena-stage {
   background: transparent;
   border: none;
-  padding: 10px 0;
+  padding: 8px 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -871,7 +895,7 @@ button, input, select {
 .mines-diff-row {
   display: flex;
   justify-content: center;
-  gap: 18px;
+  gap: 20px;
 }
 
 .diff-btn {
@@ -893,18 +917,19 @@ button, input, select {
 .grid-3x3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  max-width: 280px;
+  gap: 10px;
+  max-width: 288px;
   width: 100%;
   margin: 4px auto;
 }
 
+/* Architectural Anodized Satin-Matte Squircle Tiles (NO ugly circles!) */
 .mine-orb, .cell-orb {
   aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.14), rgba(14, 24, 56, 0.35) 70%);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: var(--matte-surface);
+  box-shadow: inset 0 1px 0 var(--matte-highlight), 0 8px 20px rgba(0, 0, 0, 0.30);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -912,29 +937,23 @@ button, input, select {
   font-size: 26px;
   font-weight: 800;
   cursor: pointer;
-  transition: transform 0.15s var(--ease-spring), opacity 0.18s ease, border-color 0.18s ease;
-}
-
-[data-theme="light"] .mine-orb,
-[data-theme="light"] .cell-orb {
-  background: radial-gradient(circle at 30% 25%, #FFFFFF, #DDE5F4 76%);
-  box-shadow: inset 0 2px 5px #FFFFFF, 0 8px 20px rgba(15, 23, 42, 0.10);
+  transition: transform 0.14s var(--ease-spring), border-color 0.16s ease, opacity 0.18s ease;
 }
 
 .mine-orb:active, .cell-orb:active {
-  transform: scale(0.90);
+  transform: scale(0.93);
 }
 
 .mine-orb.safe, .mine-orb.rev {
-  background: radial-gradient(circle at 35% 30%, rgba(52, 211, 153, 0.42), rgba(16, 185, 129, 0.22) 72%);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.24) 0%, rgba(6, 78, 59, 0.42) 100%);
+  border-color: rgba(52, 211, 153, 0.55);
   color: #34D399;
-  box-shadow: 0 0 24px rgba(16, 185, 129, 0.35);
 }
 
 .mine-orb.boom {
-  background: radial-gradient(circle at 35% 30%, rgba(251, 113, 133, 0.52), rgba(225, 29, 72, 0.30) 72%);
+  background: linear-gradient(180deg, rgba(225, 29, 72, 0.30) 0%, rgba(136, 19, 55, 0.48) 100%);
+  border-color: rgba(251, 113, 133, 0.65);
   color: #FB7185;
-  box-shadow: 0 0 28px rgba(225, 29, 72, 0.45);
 }
 
 .orb-burst {
@@ -944,44 +963,50 @@ button, input, select {
 
 .cell-orb.x {
   color: #38BDF8;
-  text-shadow: 0 0 16px rgba(56, 189, 248, 0.72);
+  border-color: rgba(56, 189, 248, 0.42);
 }
 
 .cell-orb.o {
   color: #FB7185;
-  text-shadow: 0 0 16px rgba(251, 113, 133, 0.72);
+  border-color: rgba(251, 113, 133, 0.42);
 }
 
 .cell-orb.fading {
   opacity: 0.38;
+  border-style: dashed;
 }
 
+/* Satin-Matte Touch Pads for Reflex Duel (No goofy circles!) */
 .reflex-split {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 0;
+  align-items: stretch;
+  gap: 12px;
+  padding: 4px 0;
 }
 
 .reflex-orb {
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  border: none;
-  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.20), rgba(18, 28, 56, 0.72) 72%);
-  box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.20), 0 16px 34px rgba(0, 0, 0, 0.38);
-  font-size: 15px;
+  width: 100%;
+  height: 106px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: var(--matte-surface);
+  box-shadow: inset 0 1px 0 var(--matte-highlight), 0 8px 22px rgba(0, 0, 0, 0.30);
+  font-size: 16px;
   font-weight: 800;
   cursor: pointer;
-  transition: transform 0.14s var(--ease-spring), box-shadow 0.2s ease;
+  transition: transform 0.12s var(--ease-spring), border-color 0.14s ease;
+}
+
+.reflex-orb:active {
+  transform: scale(0.97);
 }
 
 .reflex-orb.hot, .reflex-orb.flash {
-  background: radial-gradient(circle at 30% 25%, #FB923C 0%, var(--accent-rose) 75%);
+  background: linear-gradient(155deg, #E11D48 0%, #F97316 100%);
   color: #FFFFFF;
-  box-shadow: 0 0 42px rgba(225, 29, 72, 0.65);
-  transform: scale(1.04);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 34px rgba(225, 29, 72, 0.55);
 }
 
 .orbit-primary {
@@ -992,9 +1017,9 @@ button, input, select {
 
 .pill-action {
   flex: 1;
-  height: 50px;
-  border-radius: 9999px;
-  border: none;
+  height: 52px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   font-size: 15px;
   font-weight: 700;
   color: #FFFFFF;
@@ -1002,11 +1027,11 @@ button, input, select {
 }
 
 .pill-action.truth {
-  background: linear-gradient(135deg, var(--accent-blue), var(--accent-sky));
+  background: linear-gradient(155deg, #1E3A8A 0%, #2563EB 100%);
 }
 
 .pill-action.dare {
-  background: linear-gradient(135deg, var(--accent-rose), var(--accent-orange));
+  background: linear-gradient(155deg, #9F1239 0%, #E11D48 100%);
 }
 
 /* --- Club Tab & Wheel of Fortune --- */
@@ -1022,17 +1047,16 @@ button, input, select {
 
 .wheel-wrap {
   position: relative;
-  width: 266px;
-  height: 266px;
+  width: 264px;
+  height: 264px;
   margin: 10px auto;
   border-radius: 50%;
-  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.45), 0 0 46px rgba(37, 99, 235, 0.22);
+  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.45), 0 0 42px rgba(37, 99, 235, 0.22);
 }
 
 .wheel-svg {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.4));
   transition: transform 4.2s cubic-bezier(0.12, 0.85, 0.16, 1);
 }
 
@@ -1046,7 +1070,6 @@ button, input, select {
   border-left: 11px solid transparent;
   border-right: 11px solid transparent;
   border-top: 20px solid var(--accent-gold);
-  filter: drop-shadow(0 4px 10px rgba(251, 191, 36, 0.65));
   z-index: 4;
 }
 
@@ -1055,11 +1078,11 @@ button, input, select {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 76px;
-  height: 76px;
+  width: 74px;
+  height: 74px;
   border-radius: 50%;
-  border: none;
-  background: radial-gradient(circle at 30% 25%, var(--accent-rose), #0F172A 85%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: radial-gradient(circle at 30% 25%, #E11D48, #0F172A 85%);
   box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), 0 8px 24px rgba(0, 0, 0, 0.55);
   color: #FFFFFF;
   font-size: 13px;
@@ -1077,8 +1100,9 @@ button, input, select {
 .streak-orb {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  background: var(--surface-2);
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--matte-surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1089,7 +1113,8 @@ button, input, select {
 
 .streak-orb.done {
   background: var(--accent-gold);
-  color: #040712;
+  color: #060812;
+  border-color: transparent;
 }
 
 .club-actions {
@@ -1149,7 +1174,7 @@ button, input, select {
 
 .ring-bg {
   fill: none;
-  stroke: var(--surface-2);
+  stroke: rgba(255, 255, 255, 0.10);
   stroke-width: 10;
 }
 
@@ -1173,7 +1198,7 @@ button, input, select {
   font-weight: 800;
 }
 
-/* --- VIP & Shop Tab (Frameless Hairline Rows) --- */
+/* --- VIP & Shop Tab --- */
 .vip-hero {
   text-align: center;
   padding: 6px 8px;
@@ -1184,9 +1209,9 @@ button, input, select {
 }
 
 .vip-crown-orb {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1252,7 +1277,7 @@ button, input, select {
   gap: 10px;
 }
 
-/* --- Sheets & Open Deck List --- */
+/* --- Sheets & Deck Mode List --- */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -1270,9 +1295,9 @@ button, input, select {
   max-width: 520px;
   max-height: 84dvh;
   overflow-y: auto;
-  background: linear-gradient(180deg, rgba(10, 17, 42, 0.94) 0%, rgba(28, 7, 18, 0.96) 100%);
-  border-top-left-radius: 28px;
-  border-top-right-radius: 28px;
+  background: linear-gradient(180deg, rgba(10, 17, 42, 0.96) 0%, rgba(28, 7, 18, 0.98) 100%);
+  border-top-left-radius: 26px;
+  border-top-right-radius: 26px;
   border-top: 1px solid var(--hairline);
   padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 24px);
   display: flex;
@@ -1322,9 +1347,9 @@ button, input, select {
 }
 
 .deck-mode-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
   background: rgba(56, 189, 248, 0.12);
   color: #38BDF8;
   display: flex;
@@ -1395,7 +1420,7 @@ button, input, select {
   user-select: none;
 }
 
-/* --- Profile Modal Sheet (Clean Editorial Stat Grid) --- */
+/* --- Profile Sheet --- */
 .profile-hero {
   display: flex;
   flex-direction: column;
@@ -1406,24 +1431,24 @@ button, input, select {
 }
 
 .profile-avatar-lg {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-rose) 100%);
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #1D4ED8 0%, #E11D48 100%);
   color: #FFFFFF;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 14px 32px rgba(225, 29, 72, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 14px 32px rgba(225, 29, 72, 0.34);
 }
 
 .profile-stats-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
-  padding: 6px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
 }
@@ -1445,7 +1470,7 @@ button, input, select {
 }
 
 /* =====================================================================
-   ANIMATED iOS 26 LIQUID GLASS BOTTOM DOCK (ONLY Liquid Glass component)
+   ANIMATED iOS 26 LIQUID GLASS DOCK (Оффлайн | Онлайн | Клуб | VIP)
    ===================================================================== */
 .glass-dock {
   position: fixed;
@@ -1469,11 +1494,9 @@ button, input, select {
 }
 
 [data-theme="light"] .glass-dock {
-  background: rgba(255, 255, 255, 0.68);
+  background: rgba(255, 255, 255, 0.72);
   border-color: rgba(15, 23, 42, 0.14);
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.95),
-    0 18px 42px rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 2px #FFFFFF, 0 18px 42px rgba(15, 23, 42, 0.14);
 }
 
 .dock-lens {
@@ -1485,9 +1508,7 @@ button, input, select {
   border-radius: 9999px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 100%);
   border: 1px solid rgba(255, 255, 255, 0.36);
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.48),
-    0 6px 20px rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.48), 0 6px 20px rgba(0, 0, 0, 0.24);
   pointer-events: none;
   z-index: 1;
   transition: transform 0.42s cubic-bezier(0.32, 1.35, 0.52, 1), scale 0.22s ease;
@@ -1496,7 +1517,6 @@ button, input, select {
 [data-theme="light"] .dock-lens {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 245, 249, 0.80) 100%);
   border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: inset 0 1px 2px #FFFFFF, 0 6px 18px rgba(15, 23, 42, 0.10);
 }
 
 .dock-lens.morphing {
@@ -1527,28 +1547,7 @@ button, input, select {
   transform: translateY(-1px) scale(1.04);
 }
 
-.viewport::after {
-  content: '';
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 112px;
-  background: linear-gradient(180deg, transparent 0%, rgba(4, 7, 18, 0.84) 72%);
-  pointer-events: none;
-  z-index: 45;
-}
-
-[data-theme="light"] .viewport::after {
-  background: linear-gradient(180deg, transparent 0%, rgba(245, 247, 252, 0.88) 72%);
-}
-
 button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid var(--accent-sky);
   outline-offset: 2px;
-}
-
-.tool-orb.speaking {
-  color: #38BDF8;
-  transform: scale(1.14);
 }

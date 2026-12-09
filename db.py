@@ -281,6 +281,8 @@ def _migrate_spark_2026(conn: sqlite3.Connection) -> None:
         "mirror_items": "INTEGER NOT NULL DEFAULT 0",
         "trap_items": "INTEGER NOT NULL DEFAULT 0",
         "last_wheel_date": "TEXT",
+        "daily_card_sc": "INTEGER NOT NULL DEFAULT 0",
+        "daily_card_sc_date": "TEXT NOT NULL DEFAULT ''",
     }
     for col, col_def in migrations.items():
         if col not in cols:
@@ -1872,3 +1874,32 @@ def complete_compat_session(code: str, partner_id: int, name2: str, answers2: li
             "score_pct": pct,
             "matches": matches,
         }
+
+
+def award_card_scoins(user_id: int, name: str, reward: int, daily_cap: int) -> tuple[int, bool]:
+    ensure_user(user_id, name)
+    today = date.today().isoformat()
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "daily_card_sc" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN daily_card_sc INTEGER NOT NULL DEFAULT 0")
+        if "daily_card_sc_date" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN daily_card_sc_date TEXT NOT NULL DEFAULT ''")
+        row = conn.execute(
+            "SELECT score, daily_card_sc, daily_card_sc_date FROM users WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        if not row:
+            return 0, False
+        cur_daily = int(row["daily_card_sc"] or 0) if row["daily_card_sc_date"] == today else 0
+        allowed = max(0, min(int(reward), max(0, int(daily_cap) - cur_daily)))
+        new_daily = cur_daily + allowed
+        conn.execute(
+            """UPDATE users
+               SET score = score + ?, completed = completed + 1,
+                   daily_card_sc = ?, daily_card_sc_date = ?
+               WHERE user_id = ?""",
+            (allowed, new_daily, today, user_id),
+        )
+        return allowed, (allowed < reward)
