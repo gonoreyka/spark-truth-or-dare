@@ -1175,11 +1175,26 @@ def get_live_pulse(online_minutes: int = 10) -> dict:
             "SELECT target_size, COUNT(*) AS c FROM anon_lobbies WHERE status = 'waiting' GROUP BY target_size"
         ).fetchall()
         waiting_by_size = {int(r["target_size"]): int(r["c"]) for r in rows}
+        try:
+            waiting_1v1 = int(conn.execute("SELECT COUNT(*) AS c FROM matchmaking_queue").fetchone()["c"])
+        except Exception:
+            waiting_1v1 = 0
+        try:
+            active_pairs = int(conn.execute("SELECT COUNT(*) AS c FROM matches").fetchone()["c"])
+        except Exception:
+            active_pairs = 0
+        try:
+            active_lobbies = int(conn.execute("SELECT COUNT(*) AS c FROM anon_lobbies WHERE status IN ('waiting', 'active')").fetchone()["c"])
+        except Exception:
+            active_lobbies = 0
     return {
         "online_users": online,
         "total_users": total,
         "active_today": max(active_today, online),
         "waiting_by_size": waiting_by_size,
+        "waiting_1v1": waiting_1v1,
+        "active_pairs": active_pairs,
+        "active_lobbies": active_lobbies,
     }
 
 

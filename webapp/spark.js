@@ -166,7 +166,14 @@
     }
     document.getElementById('avatarInitial').textContent = (UNAME[0] || 'S').toUpperCase();
     document.getElementById('userName').textContent = UNAME;
-    document.getElementById('userSub').textContent = `Серия ${p.streak || 0} · ${p.active_title || p.title || 'Искра'}`;
+    document.getElementById('userSub').textContent = p.vip
+      ? `${p.vip_until || 'VIP 18+'} · Серия ${p.streak || 0}`
+      : `Серия ${p.streak || 0} · ${p.active_title || p.title || 'Искра'}`;
+    const vipBanner = document.getElementById('vipStatusBanner');
+    if (vipBanner) {
+      vipBanner.classList.toggle('hidden', !p.vip);
+      if (p.vip) vipBanner.textContent = p.vip_until || 'VIP 18+ Активен 👑';
+    }
     document.getElementById('scBalance').textContent = `${(p.score || 0).toLocaleString('ru-RU')} SC`;
     document.getElementById('coupleStreakVal').textContent = p.couple_streak || 0;
     document.getElementById('refStatsLabel').textContent = `Приглашено: ${p.ref_count || 0}`;
@@ -237,7 +244,9 @@
     document.getElementById('profName').textContent = UNAME;
     document.getElementById('profTitle').textContent = p.active_title || p.title || '⚡ Искра';
     const vipPill = document.getElementById('profVipPill');
-    vipPill.textContent = p.vip ? 'VIP 18+ Активен 👑' : 'Базовый';
+    vipPill.textContent = p.vip ? (p.vip_until || 'VIP 18+ Активен 👑') : 'Базовый';
+    const profVipBtn = document.getElementById('btnProfVip');
+    if (profVipBtn) profVipBtn.textContent = p.vip ? `${p.vip_until || 'VIP 18+ Активен'} ✓` : 'Открыть Spark VIP 18+';
     document.getElementById('profSC').textContent = (p.score ?? 0).toLocaleString('ru-RU');
     document.getElementById('profStreak').textContent = p.streak ?? 0;
     document.getElementById('profDuels').textContent = p.duels_won ?? 0;
@@ -620,7 +629,7 @@
       if (!dragging) return;
       dragging = false;
       stage.style.transition = 'transform 200ms var(--ease-spring), opacity 180ms ease';
-      if (!cancelled && curX > 75) {
+      if (!cancelled && curX > 65) {
         stage.style.transform = 'translateX(120%) rotate(15deg)';
         stage.style.opacity = '0';
         setTimeout(() => {
@@ -629,7 +638,7 @@
           stage.style.opacity = '1';
           finishTask(true);
         }, 180);
-      } else if (!cancelled && curX < -75) {
+      } else if (!cancelled && curX < -65) {
         stage.style.transform = 'translateX(-120%) rotate(-15deg)';
         stage.style.opacity = '0';
         setTimeout(() => {
@@ -675,17 +684,22 @@
       }
     }
 
+    setPlayCardVisible(false);
+
     if (state.currentTask?.id) {
-      const res = await api('/api/complete', {
-        method: 'POST',
-        body: JSON.stringify({ user_id: UID, name: UNAME, ok, task_id: state.currentTask.id }),
-      });
-      if (res.profile) applyProfile(res.profile);
-      showToast(ok ? `+${res.delta || 10} SC` : 'Пропуск (-5 SC)');
+      try {
+        const res = await api('/api/complete', {
+          method: 'POST',
+          body: JSON.stringify({ user_id: UID, name: UNAME, ok, task_id: state.currentTask.id }),
+        });
+        if (res.profile) applyProfile(res.profile);
+        showToast(ok ? `+${res.delta || 10} SC` : 'Пропуск (-5 SC)');
+      } catch {
+        showToast(ok ? '+10 SC' : 'Пропуск');
+      }
     } else {
       showToast(ok ? '+15 SC' : 'Пропуск');
     }
-    setPlayCardVisible(false);
   }
 
   document.getElementById('btnTaskDone').addEventListener('click', () => finishTask(true));
@@ -1352,17 +1366,36 @@
   (function buildWheelSvg() {
     const g = document.getElementById('wheelSegments');
     if (!g) return;
-    const colors = ['#1E3A8A', '#0F172A', '#9F1239', '#0F172A', '#0369A1', '#BE123C'];
-    let html = '';
+    const grads = [
+      ['#2563EB', '#0EA5E9'],
+      ['#151722', '#262A3E'],
+      ['#E11D48', '#F97316'],
+      ['#047857', '#10B981'],
+      ['#0284C7', '#38BDF8'],
+      ['#B45309', '#F59E0B'],
+    ];
+    let defs = '<defs>';
+    grads.forEach(([c1, c2], idx) => {
+      defs += `<linearGradient id="wg${idx}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient>`;
+    });
+    defs += '</defs>';
+    let html = defs;
     for (let i = 0; i < 6; i++) {
       const a0 = (i * 60 - 90) * Math.PI / 180;
       const a1 = ((i + 1) * 60 - 90) * Math.PI / 180;
-      const x1 = 100 + 96 * Math.cos(a0), y1 = 100 + 96 * Math.sin(a0);
-      const x2 = 100 + 96 * Math.cos(a1), y2 = 100 + 96 * Math.sin(a1);
+      const x1 = 100 + 92 * Math.cos(a0), y1 = 100 + 92 * Math.sin(a0);
+      const x2 = 100 + 92 * Math.cos(a1), y2 = 100 + 92 * Math.sin(a1);
       const amid = ((i * 60 + 30) - 90) * Math.PI / 180;
-      const tx = 100 + 64 * Math.cos(amid), ty = 100 + 64 * Math.sin(amid);
-      html += `<path d="M100,100 L${x1},${y1} A96,96 0 0,1 ${x2},${y2} Z" fill="${colors[i]}" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>`;
-      html += `<text x="${tx}" y="${ty}" fill="#F8FAFC" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="middle">+${WHEEL_WEDGES[i]}</text>`;
+      const tx = 100 + 62 * Math.cos(amid), ty = 100 + 62 * Math.sin(amid);
+      const rot = i * 60 + 30;
+      html += `<path d="M100,100 L${x1},${y1} A92,92 0 0,1 ${x2},${y2} Z" fill="url(#wg${i})" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>`;
+      html += `<text x="${tx}" y="${ty}" fill="#FFFFFF" font-size="13" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${rot} ${tx} ${ty})">+${WHEEL_WEDGES[i]}</text>`;
+    }
+    html += `<circle cx="100" cy="100" r="95" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.5"/>`;
+    for (let d = 0; d < 12; d++) {
+      const ang = (d * 30 - 90) * Math.PI / 180;
+      const dx = 100 + 95 * Math.cos(ang), dy = 100 + 95 * Math.sin(ang);
+      html += `<circle cx="${dx}" cy="${dy}" r="2.2" fill="${d % 2 === 0 ? '#FBBF24' : '#FFFFFF'}" opacity="0.9"/>`;
     }
     g.innerHTML = html;
   })();
@@ -1386,7 +1419,7 @@
         state.wheelSpinning = false; SoundFX.win();
         if (res.profile) applyProfile(res.profile);
         showToast(`Выигрыш: +${res.prize} SC!`);
-      }, 2650);
+      }, 4250);
     } catch { state.wheelSpinning = false; showToast('Ошибка вращения'); }
   });
 
