@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from contextlib import contextmanager
+import json
 import os
 import sqlite3
 from datetime import date, datetime, timedelta
@@ -14,13 +18,21 @@ else:
 DEFAULT_CATEGORIES = ["classic", "party"]
 
 
-def _connect() -> sqlite3.Connection:
+@contextmanager
+def _connect():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=5000")
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def init_db() -> None:
@@ -265,6 +277,7 @@ def _migrate_spark_2026(conn: sqlite3.Connection) -> None:
         "bailout_shields": "INTEGER NOT NULL DEFAULT 0",
         "mirror_items": "INTEGER NOT NULL DEFAULT 0",
         "trap_items": "INTEGER NOT NULL DEFAULT 0",
+        "last_wheel_date": "TEXT",
     }
     for col, col_def in migrations.items():
         if col not in cols:
@@ -702,9 +715,11 @@ def vote_duel(duel_id: int, voter_id: int, slot: int) -> sqlite3.Row | None:
             "INSERT INTO duel_votes (duel_id, voter_id) VALUES (?, ?)",
             (duel_id, voter_id),
         )
-        col = "votes1" if slot == 1 else "votes2"
         winner_id = int(duel["player1_id"] if slot == 1 else duel["player2_id"])
-        conn.execute(f"UPDATE duels SET {col} = {col} + 1 WHERE id = ?", (duel_id,))
+        if slot == 1:
+            conn.execute("UPDATE duels SET votes1 = votes1 + 1 WHERE id = ?", (duel_id,))
+        else:
+            conn.execute("UPDATE duels SET votes2 = votes2 + 1 WHERE id = ?", (duel_id,))
         conn.execute("UPDATE users SET score = score + 3 WHERE user_id = ?", (winner_id,))
         return conn.execute("SELECT * FROM duels WHERE id = ?", (duel_id,)).fetchone()
 
@@ -797,9 +812,15 @@ def vote_punishment(chat_id: int, voter_id: int, option_idx: int):
             (chat_id, voter_id),
         ).fetchone():
             return None
-        col = f"p{option_idx}_votes"
         conn.execute("INSERT INTO punishment_votes (chat_id, voter_id) VALUES (?, ?)", (chat_id, voter_id))
-        conn.execute(f"UPDATE chat_games SET {col} = {col} + 1 WHERE chat_id = ?", (chat_id,))
+        if option_idx == 1:
+            conn.execute("UPDATE chat_games SET p1_votes = p1_votes + 1 WHERE chat_id = ?", (chat_id,))
+        elif option_idx == 2:
+            conn.execute("UPDATE chat_games SET p2_votes = p2_votes + 1 WHERE chat_id = ?", (chat_id,))
+        elif option_idx == 3:
+            conn.execute("UPDATE chat_games SET p3_votes = p3_votes + 1 WHERE chat_id = ?", (chat_id,))
+        else:
+            conn.execute("UPDATE chat_games SET p4_votes = p4_votes + 1 WHERE chat_id = ?", (chat_id,))
         return conn.execute("SELECT * FROM chat_games WHERE chat_id = ?", (chat_id,)).fetchone()
 
 
@@ -929,9 +950,9 @@ def cleanup_stale_sessions(waiting_hours: int = 2, active_hours: int = 12, queue
             ).fetchall()
         ]
         if stale_lobbies:
-            marks = ",".join("?" for _ in stale_lobbies)
-            conn.execute(f"DELETE FROM anon_lobby_members WHERE lobby_id IN ({marks})", stale_lobbies)
-            conn.execute(f"UPDATE anon_lobbies SET status = 'closed' WHERE id IN ({marks})", stale_lobbies)
+            for lid in stale_lobbies:
+                conn.execute("DELETE FROM anon_lobby_members WHERE lobby_id = ?", (lid,))
+                conn.execute("UPDATE anon_lobbies SET status = 'closed' WHERE id = ?", (lid,))
         q_res = conn.execute("DELETE FROM match_queue WHERE joined_at < ?", (q_cutoff,))
         d_res = conn.execute("DELETE FROM duels WHERE player2_id IS NULL AND created_at < ?", (wait_cutoff,))
     return {
@@ -1369,14 +1390,24 @@ def update_couple_streak(user_id: int, freeze: bool = False) -> int:
         return new_cs
 
 
+_UNLOCK_SELECT = {
+    "unlocked_titles": "SELECT score, COALESCE(unlocked_titles, '[]') AS items FROM users WHERE user_id = ?",
+    "unlocked_decks": "SELECT score, COALESCE(unlocked_decks, '[]') AS items FROM users WHERE user_id = ?",
+    "unlocked_quizzes": "SELECT score, COALESCE(unlocked_quizzes, '[]') AS items FROM users WHERE user_id = ?",
+}
+_UNLOCK_UPDATE = {
+    "unlocked_titles": "UPDATE users SET score = score - ?, unlocked_titles = ? WHERE user_id = ? AND score >= ?",
+    "unlocked_decks": "UPDATE users SET score = score - ?, unlocked_decks = ? WHERE user_id = ? AND score >= ?",
+    "unlocked_quizzes": "UPDATE users SET score = score - ?, unlocked_quizzes = ? WHERE user_id = ? AND score >= ?",
+}
+
+
 def unlock_user_item(user_id: int, field: str, item_id: str, cost_sc: int) -> tuple[bool, int, list[str]]:
-    if field not in ("unlocked_titles", "unlocked_decks", "unlocked_quizzes"):
+    if field not in _UNLOCK_SELECT:
         return False, 0, []
     with _connect() as conn:
-        row = conn.execute(
-            f"SELECT score, COALESCE({field}, '[]') AS items FROM users WHERE user_id = ?",
-            (user_id,),
-        ).fetchone()
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(_UNLOCK_SELECT[field], (user_id,)).fetchone()
         if not row:
             return False, 0, []
         score = int(row["score"])
@@ -1388,13 +1419,15 @@ def unlock_user_item(user_id: int, field: str, item_id: str, cost_sc: int) -> tu
             return True, score, items
         if score < cost_sc:
             return False, score, items
-        new_score = score - cost_sc
         items.append(item_id)
-        conn.execute(
-            f"UPDATE users SET score = ?, {field} = ? WHERE user_id = ?",
-            (new_score, json.dumps(items, ensure_ascii=False), user_id),
+        cur = conn.execute(
+            _UNLOCK_UPDATE[field],
+            (cost_sc, json.dumps(items, ensure_ascii=False), user_id, cost_sc),
         )
-        return True, new_score, items
+        if cur.rowcount != 1:
+            return False, score, items
+        row2 = conn.execute("SELECT score FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        return True, int(row2["score"]) if row2 else (score - cost_sc), items
 
 
 def equip_title(user_id: int, title_name: str) -> None:
@@ -1402,16 +1435,70 @@ def equip_title(user_id: int, title_name: str) -> None:
         conn.execute("UPDATE users SET active_title = ? WHERE user_id = ?", (title_name, user_id))
 
 
+_INV_UPDATE = {
+    "bailout_shields": "UPDATE users SET bailout_shields = MAX(0, COALESCE(bailout_shields, 0) + ?) WHERE user_id = ?",
+    "mirror_items": "UPDATE users SET mirror_items = MAX(0, COALESCE(mirror_items, 0) + ?) WHERE user_id = ?",
+    "trap_items": "UPDATE users SET trap_items = MAX(0, COALESCE(trap_items, 0) + ?) WHERE user_id = ?",
+    "tts_uses": "UPDATE users SET tts_uses = MAX(0, COALESCE(tts_uses, 0) + ?) WHERE user_id = ?",
+    "duels_won": "UPDATE users SET duels_won = MAX(0, COALESCE(duels_won, 0) + ?) WHERE user_id = ?",
+    "desire_matches": "UPDATE users SET desire_matches = MAX(0, COALESCE(desire_matches, 0) + ?) WHERE user_id = ?",
+    "gift_duels_sent": "UPDATE users SET gift_duels_sent = MAX(0, COALESCE(gift_duels_sent, 0) + ?) WHERE user_id = ?",
+}
+_INV_SELECT = {
+    "bailout_shields": "SELECT COALESCE(bailout_shields, 0) AS v FROM users WHERE user_id = ?",
+    "mirror_items": "SELECT COALESCE(mirror_items, 0) AS v FROM users WHERE user_id = ?",
+    "trap_items": "SELECT COALESCE(trap_items, 0) AS v FROM users WHERE user_id = ?",
+    "tts_uses": "SELECT COALESCE(tts_uses, 0) AS v FROM users WHERE user_id = ?",
+    "duels_won": "SELECT COALESCE(duels_won, 0) AS v FROM users WHERE user_id = ?",
+    "desire_matches": "SELECT COALESCE(desire_matches, 0) AS v FROM users WHERE user_id = ?",
+    "gift_duels_sent": "SELECT COALESCE(gift_duels_sent, 0) AS v FROM users WHERE user_id = ?",
+}
+
+
 def grant_inventory_item(user_id: int, col: str, delta: int = 1) -> int:
-    if col not in ("bailout_shields", "mirror_items", "trap_items", "tts_uses", "duels_won", "desire_matches", "gift_duels_sent"):
+    if col not in _INV_UPDATE:
         return 0
     with _connect() as conn:
-        conn.execute(
-            f"UPDATE users SET {col} = MAX(0, COALESCE({col}, 0) + ?) WHERE user_id = ?",
-            (delta, user_id),
-        )
-        row = conn.execute(f"SELECT COALESCE({col}, 0) AS v FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        conn.execute(_INV_UPDATE[col], (delta, user_id))
+        row = conn.execute(_INV_SELECT[col], (user_id,)).fetchone()
         return int(row["v"]) if row else 0
+
+
+def spin_wheel_db(user_id: int, name: str, prize: int, extra_paid: bool = False) -> tuple[bool, int]:
+    ensure_user(user_id, name)
+    today = date.today().isoformat()
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT score, last_wheel_date FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        if not row:
+            return False, 0
+        if not extra_paid and row["last_wheel_date"] == today:
+            return False, int(row["score"])
+        conn.execute(
+            "UPDATE users SET score = score + ?, last_wheel_date = ?, weekly_xp = COALESCE(weekly_xp, 0) + 10 WHERE user_id = ?",
+            (prize, today if not extra_paid else row["last_wheel_date"], user_id),
+        )
+        row2 = conn.execute("SELECT score FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        return True, int(row2["score"]) if row2 else 0
+
+
+def transfer_escrow(user_id: int, name: str, delta: int) -> tuple[bool, int]:
+    ensure_user(user_id, name)
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if delta < 0:
+            need = -delta
+            cur = conn.execute(
+                "UPDATE users SET score = score - ? WHERE user_id = ? AND score >= ?",
+                (need, user_id, need),
+            )
+            if cur.rowcount != 1:
+                row = conn.execute("SELECT score FROM users WHERE user_id = ?", (user_id,)).fetchone()
+                return False, int(row["score"]) if row else 0
+        else:
+            conn.execute("UPDATE users SET score = score + ? WHERE user_id = ?", (delta, user_id))
+        row2 = conn.execute("SELECT score FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        return True, int(row2["score"]) if row2 else 0
 
 
 def log_analytics(user_id: int, event: str, meta: dict | None = None) -> None:

@@ -1,5 +1,9 @@
+from __future__ import annotations
+
 import asyncio
 from collections import deque
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -10,6 +14,7 @@ import time
 import tasks_extended
 from datetime import date
 from html import escape
+from urllib.parse import parse_qsl
 
 from aiogram import BaseMiddleware, Bot, Dispatcher, F, Router
 from aiogram.filters import Command
@@ -140,6 +145,54 @@ COMPAT_QUESTIONS = [
 
 _RECENT_TASKS: dict[int, deque[str]] = {}
 _WEB_ISSUED_TASKS: dict[str, tuple[int, bool, float]] = {}
+
+
+def _issue_web_task(uid: int, is_vip_task: bool) -> str:
+    now_m = time.monotonic()
+    if len(_WEB_ISSUED_TASKS) > 3000:
+        cutoff = now_m - 3600
+        stale = [k for k, v in _WEB_ISSUED_TASKS.items() if v[2] < cutoff]
+        for k in stale:
+            _WEB_ISSUED_TASKS.pop(k, None)
+        if len(_WEB_ISSUED_TASKS) > 3500:
+            _WEB_ISSUED_TASKS.clear()
+    tid = secrets.token_hex(8)
+    _WEB_ISSUED_TASKS[tid] = (uid, is_vip_task, now_m)
+    return tid
+
+
+def _verify_tma_user(request, fallback_uid: int, fallback_name: str) -> tuple[int | None, str | None]:
+    """Криптографическая проверка Telegram WebApp initData (HMAC-SHA256)."""
+    raw = request.headers.get("X-Telegram-Init-Data", "").strip()
+    if not raw:
+        auth_h = request.headers.get("Authorization", "").strip()
+        if auth_h.lower().startswith("tma "):
+            raw = auth_h[4:].strip()
+    if not raw or not BOT_TOKEN:
+        return fallback_uid, fallback_name
+    try:
+        parsed = dict(parse_qsl(raw, keep_blank_values=True))
+        got_hash = parsed.pop("hash", "")
+        if not got_hash:
+            return None, None
+        data_check = "\n".join(f"{k}={v}" for k, v in sorted(parsed.items()))
+        secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode("utf-8"), hashlib.sha256).digest()
+        calc_hash = hmac.new(secret_key, data_check.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(calc_hash, got_hash):
+            return None, None
+        auth_date = int(parsed.get("auth_date", "0") or 0)
+        if auth_date <= 0 or (time.time() - auth_date) > 86400:
+            return None, None
+        u_raw = parsed.get("user", "")
+        if u_raw:
+            u = json.loads(u_raw)
+            v_uid = int(u.get("id", 0) or 0)
+            v_name = str(u.get("first_name") or u.get("username") or fallback_name)[:48]
+            if v_uid > 0:
+                return v_uid, v_name
+        return fallback_uid, fallback_name
+    except Exception:
+        return None, None
 
 
 def fmt_num(n: int) -> str:
@@ -3436,6 +3489,7 @@ async def main() -> None:
             u_quizzes = ["quiz_movies"]
         return {
             "bot_username": BOT_USERNAME,
+            "lang": lang,
             "score": int(row["score"]),
             "vip": vip_flag,
             "vip_until": db.get_vip_until(uid),
@@ -3559,9 +3613,14 @@ async def main() -> None:
     async def handle_api_task(request: web.Request) -> web.Response:
         cat = request.query.get("cat", "classic")
         kind = request.query.get("kind", "truth")
-        uid = int(request.query.get("user_id", "0") or 0)
+        lang_req = request.query.get("lang", "")
+        raw_uid = int(request.query.get("user_id", "0") or 0)
+        uid, _ = _verify_tma_user(request, raw_uid, "Player")
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
         if uid > 0:
             db.touch_user(uid)
+        lang = lang_req if lang_req in ("ru", "en") else ((db.get_user_lang(uid) or "ru") if uid > 0 else "ru")
         if kind == "random":
             kind = random.choice(["truth", "dare"])
         elif kind not in ("truth", "dare"):
@@ -3573,19 +3632,16 @@ async def main() -> None:
             custom_list = db.get_local_custom_tasks(uid, kind)
             if custom_list:
                 chosen_text = pick_non_repeating(uid, custom_list)
-                tid = secrets.token_hex(8)
-                if len(_WEB_ISSUED_TASKS) > 4000:
-                    _WEB_ISSUED_TASKS.clear()
-                _WEB_ISSUED_TASKS[tid] = (uid, False, time.monotonic())
+                tid = _issue_web_task(uid, False)
                 return web.json_response({
                     "id": tid,
                     "category": "custom",
-                    "category_title": "Свои задания",
+                    "category_title": "Custom Cards" if lang == "en" else "Свои задания",
                     "emoji": "📝",
                     "kind": kind,
                     "locked": False,
                     "text": chosen_text,
-                    "twist": pick_twist(kind, "ru"),
+                    "twist": pick_twist(kind, lang),
                 })
             cat = "classic"
 
@@ -3610,8 +3666,7 @@ async def main() -> None:
                     "twist": "",
                 })
             chosen_text = pick_non_repeating(uid, deck[kind])
-            tid = secrets.token_hex(8)
-            _WEB_ISSUED_TASKS[tid] = (uid, cat == "blitz_madness", time.monotonic())
+            tid = _issue_web_task(uid, cat == "blitz_madness")
             return web.json_response({
                 "id": tid,
                 "category": cat,
@@ -3620,16 +3675,17 @@ async def main() -> None:
                 "kind": kind,
                 "locked": False,
                 "text": chosen_text,
-                "twist": "⏱ Блиц 15 сек · ×2 SCoins!" if cat == "blitz_madness" else pick_twist(kind, "ru"),
+                "twist": "⏱ Блиц 15 сек · ×2 SCoins!" if cat == "blitz_madness" else pick_twist(kind, lang),
             })
 
+        cat_source = EN_CATEGORIES if (lang == "en" and EN_CATEGORIES) else CATEGORIES
         if cat == "mix":
-            avail_keys = [k for k, c in CATEGORIES.items() if not c["vip"] or vip_active]
+            avail_keys = [k for k, c in cat_source.items() if not c["vip"] or vip_active]
             cat = random.choice(avail_keys) if avail_keys else "classic"
-        elif cat not in CATEGORIES:
+        elif cat not in cat_source:
             cat = "classic"
 
-        cat_obj = CATEGORIES[cat]
+        cat_obj = cat_source[cat]
         if cat_obj["vip"] and not vip_active:
             return web.json_response({
                 "id": None,
@@ -3638,15 +3694,12 @@ async def main() -> None:
                 "emoji": cat_obj["emoji"],
                 "kind": kind,
                 "locked": True,
-                "text": f"🔒 Колода «{cat_obj['emoji']} {cat_obj['title']}» доступна с VIP 18+. Откройте VIP за Stars или за 2500 SCoins в Магазине!",
+                "text": f"🔒 {'Unlock in VIP 18+' if lang == 'en' else 'Доступно в VIP 18+'}",
                 "twist": "",
             })
 
         chosen_item = pick_non_repeating(uid or 0, cat_obj[kind], text_fn=lambda x: x["text"])
-        tid = secrets.token_hex(8)
-        if len(_WEB_ISSUED_TASKS) > 4000:
-            _WEB_ISSUED_TASKS.clear()
-        _WEB_ISSUED_TASKS[tid] = (uid, bool(cat_obj["vip"]), time.monotonic())
+        tid = _issue_web_task(uid, bool(cat_obj["vip"]))
         return web.json_response({
             "id": tid,
             "category": cat,
@@ -3655,12 +3708,15 @@ async def main() -> None:
             "kind": kind,
             "locked": False,
             "text": chosen_item["text"],
-            "twist": pick_twist(kind, "ru"),
+            "twist": pick_twist(kind, lang),
         })
 
     async def handle_api_profile(request: web.Request) -> web.Response:
-        uid = int(request.query.get("user_id", "0") or 0)
-        name = request.query.get("name", "Player")
+        raw_uid = int(request.query.get("user_id", "0") or 0)
+        raw_name = request.query.get("name", "Player")
+        uid, name = _verify_tma_user(request, raw_uid, raw_name)
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
         username = request.query.get("username", "") or None
         if uid > 0 and username:
             db.ensure_user(uid, name, username)
@@ -3668,8 +3724,11 @@ async def main() -> None:
 
     async def handle_api_complete(request: web.Request) -> web.Response:
         data = await request.json()
-        uid = int(data.get("user_id", 0) or 0)
-        name = str(data.get("name", "Player"))
+        raw_uid = int(data.get("user_id", 0) or 0)
+        raw_name = str(data.get("name", "Player"))
+        uid, name = _verify_tma_user(request, raw_uid, raw_name)
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
         ok = bool(data.get("ok", True))
         task_id = str(data.get("task_id") or "")
         if uid <= 0:
@@ -4025,13 +4084,16 @@ async def main() -> None:
     app.router.add_post("/api/confessions/report", handle_api_confessions_report)
     app.router.add_get("/api/compat", handle_api_compat_get)
     ROOMS: dict[str, dict] = {}
-    _WHEEL_LAST_DAY: dict[int, str] = {}
 
     def _prune_rooms() -> None:
         now = time.time()
         stale = [k for k, v in ROOMS.items() if now - v.get("updated_at", 0) > 1800]
         for k in stale:
             ROOMS.pop(k, None)
+        if len(ROOMS) > 2000:
+            oldest = sorted(ROOMS.items(), key=lambda kv: kv[1].get("updated_at", 0))[:500]
+            for k, _ in oldest:
+                ROOMS.pop(k, None)
 
     def _pick_dare(deck: str) -> str:
         if deck in tasks_extended.SCOINS_DECKS:
@@ -4045,15 +4107,34 @@ async def main() -> None:
             safe["mine_indices"] = []
         return safe
 
+    def _settle_room_escrow(room: dict) -> None:
+        if room.get("escrow_paid") or room.get("escrow_pot", 0) <= 0 or room.get("winner") is None:
+            return
+        w_idx = int(room["winner"])
+        if 0 <= w_idx < len(room["players"]):
+            w = room["players"][w_idx]
+            if w["id"] > 0:
+                db.transfer_escrow(w["id"], w["name"], int(room["escrow_pot"]))
+                db.grant_inventory_item(w["id"], "duels_won", 1)
+                db.add_weekly_xp(w["id"], 25)
+        room["escrow_paid"] = True
+
     async def handle_api_room_create(request: web.Request) -> web.Response:
         _prune_rooms()
         data = await request.json()
-        uid = int(data.get("user_id", 0) or 0)
-        name = str(data.get("name", "Игрок 1"))[:32]
+        uid, name = _verify_tma_user(request, int(data.get("user_id", 0) or 0), str(data.get("name", "Игрок 1"))[:32])
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
         game = str(data.get("game", "mines"))
         deck = str(data.get("deck", "classic"))
-        stake_sc = max(0, int(data.get("stake_sc", 0) or 0))
+        stake_sc = min(5000, max(0, int(data.get("stake_sc", 0) or 0)))
         mines_count = min(3, max(1, int(data.get("mines_count", 1) or 1)))
+        escrow_pot = 0
+        if stake_sc > 0 and uid > 0:
+            ok_pay, bal = db.transfer_escrow(uid, name, -stake_sc)
+            if not ok_pay:
+                return web.json_response({"ok": False, "error": f"Недостаточно SCoins для ставки {stake_sc} (баланс: {bal})"})
+            escrow_pot = stake_sc
         code = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
         mines = sorted(random.sample(range(9), mines_count))
         ROOMS[code] = {
@@ -4061,6 +4142,8 @@ async def main() -> None:
             "game": game,
             "deck": deck,
             "stake_sc": stake_sc,
+            "escrow_pot": escrow_pot,
+            "escrow_paid": False,
             "mines_count": mines_count,
             "updated_at": time.time(),
             "players": [{"id": uid, "name": name}],
@@ -4083,12 +4166,22 @@ async def main() -> None:
         _prune_rooms()
         data = await request.json()
         code = str(data.get("code", "")).strip().upper()
-        uid = int(data.get("user_id", 0) or 0)
-        name = str(data.get("name", "Игрок 2"))[:32]
+        uid, name = _verify_tma_user(request, int(data.get("user_id", 0) or 0), str(data.get("name", "Игрок 2"))[:32])
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
         room = ROOMS.get(code)
         if not room:
             return web.json_response({"ok": False, "error": "Комната не найдена или устарела"})
-        if not any(p["id"] == uid for p in room["players"]):
+        already = any(p["id"] == uid for p in room["players"])
+        if not already:
+            if len(room["players"]) >= 2:
+                return web.json_response({"ok": False, "error": "В комнате уже есть 2 игрока"})
+            stake = int(room.get("stake_sc", 0))
+            if stake > 0 and uid > 0:
+                ok_pay, bal = db.transfer_escrow(uid, name, -stake)
+                if not ok_pay:
+                    return web.json_response({"ok": False, "error": f"Для входа нужна ставка {stake} SC (у вас: {bal})"})
+                room["escrow_pot"] = int(room.get("escrow_pot", 0)) + stake
             room["players"].append({"id": uid, "name": name})
         room["updated_at"] = time.time()
         return web.json_response({"ok": True, "code": code, "room": _safe_room(room)})
@@ -4103,11 +4196,19 @@ async def main() -> None:
     async def handle_api_room_action(request: web.Request) -> web.Response:
         data = await request.json()
         code = str(data.get("code", "")).strip().upper()
+        uid, _ = _verify_tma_user(request, int(data.get("user_id", 0) or 0), "Player")
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
         action = str(data.get("action", ""))
         room = ROOMS.get(code)
         if not room:
             return web.json_response({"ok": False, "error": "Комната не найдена"})
         room["updated_at"] = time.time()
+        # Server-side turn guard when 2 distinct players are in an online room
+        if action in ("tictac_tap", "mines_tap") and len(room["players"]) >= 2:
+            cur_player = room["players"][room["turn"]]
+            if cur_player["id"] > 0 and uid > 0 and cur_player["id"] != uid:
+                return web.json_response({"ok": False, "error": f"Сейчас ходит {cur_player['name']}", "room": _safe_room(room)})
         if action == "tictac_tap":
             idx = int(data.get("index", -1))
             if 0 <= idx <= 8 and room["board"][idx] == "" and room["winner"] is None:
@@ -4123,6 +4224,7 @@ async def main() -> None:
                     room["winner"] = room["turn"]
                     room["loser"] = 1 - room["turn"]
                     room["punishment"] = _pick_dare(room["deck"])
+                    _settle_room_escrow(room)
                 else:
                     room["turn"] = 1 - room["turn"]
         elif action == "mines_tap":
@@ -4133,6 +4235,7 @@ async def main() -> None:
                     room["loser"] = room["turn"]
                     room["winner"] = 1 - room["turn"]
                     room["punishment"] = _pick_dare(room["deck"])
+                    _settle_room_escrow(room)
                 else:
                     room["pot_sc"] = int(room.get("pot_sc", 0)) + 15
                     room["turn"] = 1 - room["turn"]
@@ -4143,6 +4246,7 @@ async def main() -> None:
             room["movesX"] = []
             room["movesO"] = []
             room["pot_sc"] = 0
+            room["escrow_paid"] = False
             room["mine_indices"] = sorted(random.sample(range(9), mines_count))
             room["revealed"] = []
             room["winner"] = None
@@ -4153,25 +4257,78 @@ async def main() -> None:
 
     async def handle_api_wheel(request: web.Request) -> web.Response:
         data = await request.json()
-        uid = int(data.get("user_id", 0) or 0)
-        name = str(data.get("name", "Player"))
+        uid, name = _verify_tma_user(request, int(data.get("user_id", 0) or 0), str(data.get("name", "Player")))
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
         extra_paid = bool(data.get("extra_paid", False))
-        today_str = date.today().isoformat()
-        if uid > 0 and not extra_paid and _WHEEL_LAST_DAY.get(uid) == today_str:
-            return web.json_response({"ok": False, "error": "Сегодня бесплатное вращение уже использовано. Доп. вращение — 9 ⭐"})
         wedges = [25, 50, 75, 100, 150, 250]
         weights = [30, 28, 18, 13, 7, 4]
         idx = random.choices(range(len(wedges)), weights=weights, k=1)[0]
         prize = wedges[idx]
         if uid > 0:
-            _WHEEL_LAST_DAY[uid] = today_str
-            new_bal = db.add_score(uid, name, prize)
-            db.add_weekly_xp(uid, 10)
+            ok_spin, new_bal = db.spin_wheel_db(uid, name, prize, extra_paid)
+            if not ok_spin:
+                return web.json_response({"ok": False, "error": "Сегодня бесплатное вращение уже использовано. Доп. вращение — 9 ⭐"})
             prof = _profile_payload(uid, name)
         else:
             new_bal = prize
             prof = None
         return web.json_response({"ok": True, "prize": prize, "wedge_index": idx, "score": new_bal, "profile": prof})
+
+    async def handle_api_party_get(request: web.Request) -> web.Response:
+        uid, _ = _verify_tma_user(request, int(request.query.get("user_id", "0") or 0), "Player")
+        if uid is None or uid <= 0:
+            return web.json_response({"ok": True, "party": None})
+        return web.json_response({"ok": True, "party": db.get_offline_game(uid)})
+
+    async def handle_api_party_post(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid, _ = _verify_tma_user(request, int(data.get("user_id", 0) or 0), "Player")
+        if uid is None or uid <= 0:
+            return web.json_response({"ok": True})
+        if data.get("clear"):
+            db.delete_offline_game(uid)
+            return web.json_response({"ok": True})
+        players = [str(p)[:24] for p in (data.get("players") or [])[:12]]
+        stats = data.get("stats") if isinstance(data.get("stats"), dict) else {}
+        db.save_offline_game(uid, players, stats, str(data.get("asker", "")), str(data.get("target", "")), data.get("kind"))
+        return web.json_response({"ok": True})
+
+    async def handle_api_match_join(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid, name = _verify_tma_user(request, int(data.get("user_id", 0) or 0), str(data.get("name", "Player")))
+        if uid is None or uid <= 0:
+            return web.json_response({"ok": False, "error": "Откройте Spark внутри Telegram"})
+        partner_id, partner_name = db.enqueue_or_match(uid, name)
+        if partner_id:
+            try:
+                await bot.send_message(partner_id, f"🔥 Напарник найден: <b>{escape(name)}</b>! Заходи в Mini App → Арена/Онлайн.", parse_mode="HTML")
+            except Exception:
+                pass
+            return web.json_response({"ok": True, "matched": True, "partner_id": partner_id, "partner_name": partner_name})
+        return web.json_response({"ok": True, "matched": False})
+
+    async def handle_api_match_status(request: web.Request) -> web.Response:
+        uid, _ = _verify_tma_user(request, int(request.query.get("user_id", "0") or 0), "Player")
+        if uid is None or uid <= 0:
+            return web.json_response({"matched": False})
+        pid = db.get_partner(uid)
+        return web.json_response({"matched": bool(pid), "partner_id": pid})
+
+    async def handle_api_match_leave(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid, _ = _verify_tma_user(request, int(data.get("user_id", 0) or 0), "Player")
+        if uid and uid > 0:
+            db.leave_match(uid)
+        return web.json_response({"ok": True})
+
+    async def handle_api_lang(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid, name = _verify_tma_user(request, int(data.get("user_id", 0) or 0), str(data.get("name", "Player")))
+        lang_val = "en" if str(data.get("lang", "ru")) == "en" else "ru"
+        if uid and uid > 0:
+            db.set_user_lang(uid, name, lang_val)
+        return web.json_response({"ok": True, "lang": lang_val})
 
     async def handle_health(request: web.Request) -> web.Response:
         return web.json_response({"ok": True})
@@ -4219,14 +4376,21 @@ async def main() -> None:
     app.router.add_post("/api/wheel", handle_api_wheel)
     app.router.add_get("/api/desire/cards", handle_api_desire_cards)
     app.router.add_get("/api/quiz/pack", handle_api_quiz_pack)
+    app.router.add_get("/api/party", handle_api_party_get)
+    app.router.add_post("/api/party", handle_api_party_post)
+    app.router.add_post("/api/match/join", handle_api_match_join)
+    app.router.add_get("/api/match/status", handle_api_match_status)
+    app.router.add_post("/api/match/leave", handle_api_match_leave)
+    app.router.add_post("/api/lang", handle_api_lang)
 
     try:
         if webhook_base and (os.getenv("WEBHOOK_URL") or os.getenv("RAILWAY_PUBLIC_DOMAIN")):
             from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
             webhook_path = "/webhook"
-            await bot.set_webhook(f"{webhook_base}{webhook_path}")
-            SimpleRequestHandler(dispatcher=dp, bot=bot).register(app, path=webhook_path)
+            webhook_secret = os.getenv("WEBHOOK_SECRET") or hashlib.sha256(BOT_TOKEN.encode("utf-8")).hexdigest()[:32]
+            await bot.set_webhook(f"{webhook_base}{webhook_path}", secret_token=webhook_secret)
+            SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=webhook_secret).register(app, path=webhook_path)
             setup_application(app, dp, bot=bot)
             runner = web.AppRunner(app)
             await runner.setup()

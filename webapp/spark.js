@@ -3,14 +3,17 @@
   if (tg) {
     tg.ready();
     tg.expand();
+    try { tg.disableVerticalSwipes?.(); } catch {}
   }
 
   const user = tg?.initDataUnsafe?.user || { id: 0, first_name: 'Гость', username: '' };
   const UID = user.id || 0;
   const UNAME = user.first_name || 'Игрок';
+  const INIT_DATA = tg?.initData || '';
 
   const state = {
     theme: localStorage.getItem('spark_theme') || 'dark',
+    lang: localStorage.getItem('spark_lang') || 'ru',
     profile: null,
     activeDeck: 'classic',
     playMode: 'couple',
@@ -19,6 +22,7 @@
     minesCount: 1,
     roomCode: null,
     roomPoll: null,
+    matchPoll: null,
     localRoom: null,
     selectedPlan: 'year',
     selectedPrice: 1499,
@@ -29,19 +33,30 @@
     wheelSpinning: false,
     pendingTrapText: '',
     activeQuizPack: 'quiz_movies',
+    shopCat: 'decks',
+    party: { players: ['Игрок 1', 'Игрок 2', 'Игрок 3'], idx: 0, stats: {} },
   };
 
-  // --- Theme Engine (Dark Blue-Red / Light Sky-Coral Gradients) ---
+  // --- Liquid Glass Interactive Sheen Tracker ---
+  document.addEventListener('pointermove', (e) => {
+    const el = e.target.closest('.liquid-glass');
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = Math.round(((e.clientX - rect.left) / (rect.width || 1)) * 100);
+    const y = Math.round(((e.clientY - rect.top) / (rect.height || 1)) * 100);
+    el.style.setProperty('--px', `${x}%`);
+    el.style.setProperty('--py', `${y}%`);
+  }, { passive: true });
+
+  // --- Theme Engine (Dark Blue-Red / Light Sky-Coral) ---
   function applyTheme(t) {
     state.theme = t === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = state.theme;
     localStorage.setItem('spark_theme', state.theme);
     document.getElementById('themeIconSun').classList.toggle('hidden', state.theme !== 'dark');
     document.getElementById('themeIconMoon').classList.toggle('hidden', state.theme === 'dark');
-    const bgHex = state.theme === 'light' ? '#F4F7FF' : '#060913';
-    if (tg?.themeParams?.bg_color) {
-      document.documentElement.style.setProperty('--tg-theme-bg-color', bgHex);
-    }
+    const bgHex = state.theme === 'light' ? '#F6F9FF' : '#05070E';
+    document.documentElement.style.setProperty('--tg-theme-bg-color', bgHex);
     try {
       tg?.setHeaderColor?.(bgHex);
       tg?.setBackgroundColor?.(bgHex);
@@ -54,7 +69,21 @@
     applyTheme(state.theme === 'dark' ? 'light' : 'dark');
   });
 
-  // --- Procedural Web Audio SoundFX + Haptics ---
+  // --- Language Toggle (RU / EN) ---
+  function updateLangLabel() {
+    document.getElementById('langLabel').textContent = state.lang.toUpperCase();
+  }
+  updateLangLabel();
+  document.getElementById('btnLang').addEventListener('click', async () => {
+    SoundFX.tap();
+    state.lang = state.lang === 'ru' ? 'en' : 'ru';
+    localStorage.setItem('spark_lang', state.lang);
+    updateLangLabel();
+    api('/api/lang', { method: 'POST', body: JSON.stringify({ user_id: UID, name: UNAME, lang: state.lang }) }).catch(() => {});
+    drawTask(state.currentTask?.kind || 'truth');
+  });
+
+  // --- SoundFX + Telegram Haptics ---
   const SoundFX = {
     ctx: null,
     getCtx() {
@@ -63,7 +92,7 @@
       }
       return this.ctx;
     },
-    play(freq1, freq2, dur, gainVal = 0.045) {
+    play(f1, f2, dur, vol = 0.045) {
       if (state.muted) return;
       try {
         const ctx = this.getCtx();
@@ -71,9 +100,9 @@
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq1, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(freq2, ctx.currentTime + dur);
-        gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+        osc.frequency.setValueAtTime(f1, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(f2, ctx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -81,23 +110,11 @@
         osc.stop(ctx.currentTime + dur);
       } catch {}
     },
-    tap() {
-      this.play(420, 180, 0.04, 0.04);
-      tg?.HapticFeedback?.impactOccurred('light');
-    },
-    safeStep(step = 0) {
-      const f = 440 + step * 55;
-      this.play(f, f * 1.25, 0.10, 0.05);
-      tg?.HapticFeedback?.impactOccurred('medium');
-    },
-    win() {
-      this.play(587, 880, 0.16, 0.055);
-      tg?.HapticFeedback?.notificationOccurred('success');
-    },
-    explosion() {
-      this.play(150, 42, 0.28, 0.09);
-      tg?.HapticFeedback?.notificationOccurred('error');
-    },
+    tap() { this.play(420, 180, 0.04, 0.04); tg?.HapticFeedback?.impactOccurred('light'); },
+    select() { this.play(520, 320, 0.03, 0.03); tg?.HapticFeedback?.selectionChanged?.(); },
+    safeStep(step = 0) { const f = 440 + step * 55; this.play(f, f * 1.25, 0.1, 0.05); tg?.HapticFeedback?.impactOccurred('medium'); },
+    win() { this.play(587, 880, 0.16, 0.055); tg?.HapticFeedback?.notificationOccurred('success'); },
+    explosion() { this.play(150, 42, 0.28, 0.09); tg?.HapticFeedback?.notificationOccurred('error'); },
   };
 
   function showToast(msg) {
@@ -109,10 +126,9 @@
   }
 
   async function api(path, opts = {}) {
-    const res = await fetch(path, {
-      headers: { 'Content-Type': 'application/json' },
-      ...opts,
-    });
+    const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    if (INIT_DATA) headers['X-Telegram-Init-Data'] = INIT_DATA;
+    const res = await fetch(path, { ...opts, headers });
     return res.json();
   }
 
@@ -120,105 +136,7 @@
     api('/api/analytics', { method: 'POST', body: JSON.stringify({ user_id: UID, event, meta }) }).catch(() => {});
   }
 
-  // --- Interactive Hero Card Stack (Zero Mascot) ---
-  const MODE_LABELS = { couple: 'Вдвоём', party: 'Компания', online: 'Онлайн' };
-  function updateDeckHero() {
-    const deckObj = DECKS.find((x) => x.id === state.activeDeck) || DECKS[0];
-    const hero = document.getElementById('deckHero');
-    if (!hero) return;
-    document.getElementById('heroDeckTag').textContent = (deckObj.vip ? 'VIP 18+' : (deckObj.sc ? 'ЭКСКЛЮЗИВ' : 'КОЛОДА'));
-    document.getElementById('heroDeckTitle').textContent = deckObj.label;
-    document.getElementById('heroModeLabel').textContent = MODE_LABELS[state.playMode] || 'Вдвоём';
-    hero.classList.toggle('vip-deck', !!deckObj.vip);
-  }
-  document.getElementById('deckHero')?.addEventListener('click', () => drawTask('random'));
-
-  // --- Profile & Sync ---
-  function applyProfile(p) {
-    if (!p) return;
-    state.profile = p;
-    document.getElementById('avatarInitial').textContent = (UNAME[0] || 'S').toUpperCase();
-    document.getElementById('userName').textContent = UNAME;
-    document.getElementById('userSub').textContent = `Серия ${p.streak || 0} · ${p.active_title || p.title || 'Искра'}`;
-    document.getElementById('scBalance').textContent = `${(p.score || 0).toLocaleString('ru-RU')} SC`;
-    document.getElementById('coupleStreakVal').textContent = p.couple_streak || 0;
-    document.getElementById('refStatsLabel').textContent = `Приглашено: ${p.ref_count || 0}`;
-    renderDecks();
-    renderStreakStrip(p.streak || 0);
-    renderShop();
-  }
-
-  async function loadProfile() {
-    try {
-      const p = await api(`/api/profile?user_id=${UID}&name=${encodeURIComponent(UNAME)}&username=${encodeURIComponent(user.username || '')}`);
-      applyProfile(p);
-    } catch {
-      renderDecks();
-      renderStreakStrip(0);
-      renderShop();
-      showToast('Офлайн-режим: локальная игра');
-    }
-  }
-
-  // --- Navigation & Polling Guard ---
-  function stopRoomPolling() {
-    if (state.roomPoll) {
-      clearInterval(state.roomPoll);
-      state.roomPoll = null;
-    }
-  }
-
-  function startRoomPolling() {
-    stopRoomPolling();
-    if (!state.roomCode) return;
-    state.roomPoll = setInterval(async () => {
-      if (!document.getElementById('tab-arena').classList.contains('active') || !state.roomCode) return;
-      try {
-        const res = await api(`/api/room/state?code=${state.roomCode}&user_id=${UID}`);
-        if (res.ok && res.room) {
-          state.localRoom = res.room;
-          renderArenaGame(true);
-        }
-      } catch {}
-    }, 1500);
-  }
-
-  document.querySelectorAll('.dock-item').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      SoundFX.tap();
-      const tab = btn.dataset.tab;
-      document.querySelectorAll('.dock-item').forEach((b) => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
-      if (tab === 'social') loadSocial();
-      if (tab === 'arena') {
-        renderArenaGame();
-        if (state.roomCode) startRoomPolling();
-      } else {
-        stopRoomPolling();
-      }
-      if (tab === 'vip') trackEvent('paywall_viewed', { from: 'tab' });
-    });
-  });
-
-  document.getElementById('btnBalance').addEventListener('click', () => {
-    SoundFX.tap();
-    document.querySelector('.dock-item[data-tab="vip"]').click();
-  });
-
-  // Sound toggle
-  const updateSoundIcon = () => {
-    document.getElementById('soundIconOn').classList.toggle('hidden', state.muted);
-    document.getElementById('soundIconOff').classList.toggle('hidden', !state.muted);
-  };
-  updateSoundIcon();
-  document.getElementById('btnSound').addEventListener('click', () => {
-    state.muted = !state.muted;
-    localStorage.setItem('spark_muted', state.muted ? '1' : '0');
-    updateSoundIcon();
-    if (!state.muted) SoundFX.tap();
-  });
-
-  // --- Decks & Play Tab (Synced to real tasks.py + tasks_extended.py keys) ---
+  // --- Decks & Catalogs ---
   const DECKS = [
     { id: 'classic', label: 'Классика' },
     { id: 'romantic', label: 'Романтика' },
@@ -237,59 +155,220 @@
     { id: 'custom', label: 'Свои карты' },
   ];
 
+  function applyProfile(p) {
+    if (!p) return;
+    state.profile = p;
+    if (p.lang && !localStorage.getItem('spark_lang')) {
+      state.lang = p.lang;
+      updateLangLabel();
+    }
+    document.getElementById('avatarInitial').textContent = (UNAME[0] || 'S').toUpperCase();
+    document.getElementById('userName').textContent = UNAME;
+    document.getElementById('userSub').textContent = `Серия ${p.streak || 0} · ${p.active_title || p.title || 'Искра'}`;
+    document.getElementById('scBalance').textContent = `${(p.score || 0).toLocaleString('ru-RU')} SC`;
+    document.getElementById('coupleStreakVal').textContent = p.couple_streak || 0;
+    document.getElementById('refStatsLabel').textContent = `Приглашено: ${p.ref_count || 0}`;
+    renderDecks();
+    renderStreakStrip(p.streak || 0);
+    renderShopShelf();
+  }
+
+  async function loadProfile() {
+    try {
+      const p = await api(`/api/profile?user_id=${UID}&name=${encodeURIComponent(UNAME)}&username=${encodeURIComponent(user.username || '')}`);
+      applyProfile(p);
+    } catch {
+      renderDecks();
+      renderStreakStrip(0);
+      renderShopShelf();
+    }
+  }
+
+  // --- Navigation & Polling ---
+  function stopRoomPolling() {
+    if (state.roomPoll) { clearInterval(state.roomPoll); state.roomPoll = null; }
+  }
+  function stopMatchPolling() {
+    if (state.matchPoll) { clearInterval(state.matchPoll); state.matchPoll = null; }
+  }
+  function startRoomPolling() {
+    stopRoomPolling();
+    if (!state.roomCode) return;
+    state.roomPoll = setInterval(async () => {
+      if (!document.getElementById('tab-arena').classList.contains('active') || !state.roomCode) return;
+      try {
+        const res = await api(`/api/room/state?code=${state.roomCode}&user_id=${UID}`);
+        if (res.ok && res.room) {
+          state.localRoom = res.room;
+          renderArenaGame(true);
+        }
+      } catch {}
+    }, 1500);
+  }
+
+  document.querySelectorAll('.dock-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      SoundFX.select();
+      const tab = btn.dataset.tab;
+      document.querySelectorAll('.dock-item').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
+      if (tab === 'club') loadSocial();
+      if (tab === 'arena') {
+        renderArenaGame();
+        if (state.roomCode) startRoomPolling();
+      } else {
+        stopRoomPolling();
+      }
+      if (tab === 'vip') trackEvent('paywall_viewed', { from: 'tab' });
+    });
+  });
+
+  document.getElementById('btnBalance').addEventListener('click', () => {
+    SoundFX.tap();
+    document.querySelector('.dock-item[data-tab="vip"]').click();
+  });
+
+  const updateSoundIcon = () => {
+    document.getElementById('soundIconOn').classList.toggle('hidden', state.muted);
+    document.getElementById('soundIconOff').classList.toggle('hidden', !state.muted);
+  };
+  updateSoundIcon();
+  document.getElementById('btnSound').addEventListener('click', () => {
+    state.muted = !state.muted;
+    localStorage.setItem('spark_muted', state.muted ? '1' : '0');
+    updateSoundIcon();
+    if (!state.muted) SoundFX.tap();
+  });
+
+  // --- Party Mode (Company Players & Round Scores synced via /api/party) ---
+  function renderPartyBar() {
+    const bar = document.getElementById('partyBar');
+    bar.classList.toggle('hidden', state.playMode !== 'party');
+    if (state.playMode !== 'party') return;
+    const players = state.party.players;
+    const cur = players[state.party.idx % players.length] || 'Игрок 1';
+    document.getElementById('partyTurnLabel').textContent = `Сейчас отвечает: ${cur}`;
+    document.getElementById('partyPlayersCloud').innerHTML = [
+      ...players.map((p, idx) => `<button class="pill-chip ${idx === (state.party.idx % players.length) ? 'active' : ''}" data-pidx="${idx}" type="button">${p} · ${state.party.stats[p] || 0}</button>`),
+      `<button class="pill-chip accent" id="btnEditParty" type="button">+ Игроки</button>`,
+    ].join('');
+    document.querySelectorAll('#partyPlayersCloud [data-pidx]').forEach((b) => b.onclick = () => {
+      SoundFX.select();
+      state.party.idx = +b.dataset.pidx;
+      renderPartyBar();
+    });
+    document.getElementById('btnEditParty').onclick = () => {
+      renderPartyEditCloud();
+      document.getElementById('partySheet').classList.remove('hidden');
+    };
+  }
+
+  function renderPartyEditCloud() {
+    document.getElementById('partyEditCloud').innerHTML = state.party.players.map((p, idx) =>
+      `<button class="pill-chip" data-del="${idx}" type="button">${p} ×</button>`
+    ).join('');
+    document.querySelectorAll('#partyEditCloud [data-del]').forEach((b) => b.onclick = () => {
+      if (state.party.players.length <= 2) return showToast('Минимум 2 игрока');
+      state.party.players.splice(+b.dataset.del, 1);
+      savePartyState();
+      renderPartyEditCloud();
+      renderPartyBar();
+    });
+  }
+
+  function savePartyState() {
+    api('/api/party', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: UID, players: state.party.players, stats: state.party.stats }),
+    }).catch(() => {});
+  }
+
+  api(`/api/party?user_id=${UID}`).then((res) => {
+    if (res.ok && res.party?.players?.length >= 2) {
+      state.party.players = res.party.players;
+      state.party.stats = res.party.stats || {};
+      renderPartyBar();
+    }
+  }).catch(() => {});
+
+  document.getElementById('btnCloseParty').onclick = () => document.getElementById('partySheet').classList.add('hidden');
+  document.getElementById('btnAddPartyMember').onclick = () => {
+    const name = document.getElementById('partyNameInput').value.trim();
+    if (!name) return;
+    if (state.party.players.length >= 12) return showToast('Максимум 12 игроков');
+    state.party.players.push(name);
+    document.getElementById('partyNameInput').value = '';
+    savePartyState();
+    renderPartyEditCloud();
+    renderPartyBar();
+  };
+
+  // --- Deck Selection Bottom Sheet ---
   function renderDecks() {
     const strip = document.getElementById('deckStrip');
     const vip = state.profile?.vip;
     const unlocked = state.profile?.unlocked_decks || [];
-    document.getElementById('btnAddCustom').classList.toggle('hidden', state.activeDeck !== 'custom');
+    const activeObj = DECKS.find((x) => x.id === state.activeDeck) || DECKS[0];
+    document.getElementById('activeDeckLabel').textContent = activeObj.label;
 
     strip.innerHTML = DECKS.map((d) => {
       const locked = (d.vip && !vip) || (d.sc && !vip && !unlocked.includes(d.id));
-      return `<button class="deck-chip ${state.activeDeck === d.id ? 'active' : ''} ${locked ? 'vip-locked' : ''}" data-deck="${d.id}" type="button">${d.label}${locked ? ' 🔒' : ''}</button>`;
+      return `<button class="pill-chip ${state.activeDeck === d.id ? 'active' : ''}" data-deck="${d.id}" type="button">${d.label}${locked ? ' 🔒' : ''}</button>`;
     }).join('');
 
-    strip.querySelectorAll('.deck-chip').forEach((c) => {
+    strip.querySelectorAll('[data-deck]').forEach((c) => {
       c.addEventListener('click', () => {
-        SoundFX.tap();
+        SoundFX.select();
         const deckId = c.dataset.deck;
         const deckObj = DECKS.find((x) => x.id === deckId);
         const isVip = state.profile?.vip;
         const unlockedList = state.profile?.unlocked_decks || [];
 
         if (deckObj?.vip && !isVip) {
+          document.getElementById('decksSheet').classList.add('hidden');
           document.getElementById('fomoDeckTitle').textContent = deckObj.label;
           document.getElementById('vipFomoSheet').classList.remove('hidden');
           trackEvent('paywall_viewed', { deck: deckId });
           return;
         }
         if (deckObj?.sc && !isVip && !unlockedList.includes(deckId)) {
-          showToast(`Колода «${deckObj.label}» стоит ${deckObj.sc} SC — открыто в Магазине`);
+          document.getElementById('decksSheet').classList.add('hidden');
+          showToast(`Откройте «${deckObj.label}» в VIP → Магазин`);
           document.querySelector('.dock-item[data-tab="vip"]').click();
           return;
         }
         state.activeDeck = deckId;
-        updateDeckHero();
+        document.getElementById('decksSheet').classList.add('hidden');
         renderDecks();
+        drawTask(state.currentTask?.kind || 'truth');
       });
     });
   }
 
+  document.getElementById('btnOpenDecks').addEventListener('click', () => {
+    SoundFX.tap();
+    document.getElementById('decksSheet').classList.remove('hidden');
+  });
+  document.getElementById('decksSheet').addEventListener('click', (e) => {
+    if (e.target.id === 'decksSheet') e.target.classList.add('hidden');
+  });
   document.getElementById('btnCloseFomo').onclick = () => document.getElementById('vipFomoSheet').classList.add('hidden');
   document.getElementById('btnFomoGoVip').onclick = () => {
     document.getElementById('vipFomoSheet').classList.add('hidden');
     document.querySelector('.dock-item[data-tab="vip"]').click();
   };
 
-  // Custom Cards Sheet
+  // Custom Card Sheet
   let customKind = 'truth';
   document.getElementById('btnAddCustom').onclick = () => {
     SoundFX.tap();
+    document.getElementById('decksSheet').classList.add('hidden');
     document.getElementById('customTaskSheet').classList.remove('hidden');
   };
   document.getElementById('btnCloseCustom').onclick = () => document.getElementById('customTaskSheet').classList.add('hidden');
   document.querySelectorAll('#customKindSwitch .seg-btn').forEach((b) => {
     b.onclick = () => {
-      SoundFX.tap();
+      SoundFX.select();
       customKind = b.dataset.kind;
       document.querySelectorAll('#customKindSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
     };
@@ -305,16 +384,20 @@
       SoundFX.win();
       document.getElementById('customTaskInput').value = '';
       document.getElementById('customTaskSheet').classList.add('hidden');
-      showToast('Карта добавлена в «Свои карты»');
+      state.activeDeck = 'custom';
+      renderDecks();
+      drawTask(customKind);
+      showToast('Карта добавлена!');
     } else showToast(res.error || 'Откройте приложение в Telegram');
   };
 
+  // Play Mode Switcher
   document.querySelectorAll('#playModeSwitch .seg-btn').forEach((b) => {
     b.addEventListener('click', () => {
-      SoundFX.tap();
+      SoundFX.select();
       document.querySelectorAll('#playModeSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
       state.playMode = b.dataset.mode;
-      updateDeckHero();
+      renderPartyBar();
       if (state.playMode === 'online') {
         document.querySelector('.dock-item[data-tab="arena"]').click();
         document.querySelector('#arenaModeSwitch .seg-btn[data-amode="online"]').click();
@@ -322,13 +405,11 @@
     });
   });
 
+  // --- Open-Canvas Live Stage + Swipe Physics ---
   function startTaskTimer(seconds) {
     clearInterval(state.taskTimer);
     const fill = document.getElementById('taskTimerFill');
-    if (!seconds) {
-      fill.style.width = '100%';
-      return;
-    }
+    if (!seconds) { fill.style.width = '100%'; return; }
     let left = seconds;
     fill.style.width = '100%';
     state.taskTimer = setInterval(() => {
@@ -342,19 +423,22 @@
     }, 1000);
   }
 
-  function showTaskOverlay(taskObj) {
+  function renderTaskOnStage(taskObj) {
     state.currentTask = taskObj;
     const badge = document.getElementById('taskBadge');
-    badge.textContent = taskObj.kind === 'dare' ? 'ДЕЙСТВИЕ' : 'ПРАВДА';
+    badge.textContent = taskObj.kind === 'dare' ? (state.lang === 'en' ? 'DARE' : 'ДЕЙСТВИЕ') : (state.lang === 'en' ? 'TRUTH' : 'ПРАВДА');
     badge.classList.toggle('dare', taskObj.kind === 'dare');
-    document.getElementById('taskText').textContent = taskObj.text;
-    document.getElementById('taskTwist').textContent = taskObj.twist || '';
-    const card = document.getElementById('taskCard');
-    card.style.transform = '';
-    card.classList.remove('flipped');
+    const wrap = document.getElementById('stagePromptWrap');
+    wrap.style.opacity = '0';
+    wrap.style.transform = 'translateY(10px) scale(0.98)';
+    setTimeout(() => {
+      document.getElementById('taskText').textContent = taskObj.text;
+      document.getElementById('taskTwist').textContent = taskObj.twist || '';
+      wrap.style.transform = '';
+      wrap.style.opacity = '1';
+    }, 90);
     document.getElementById('stampDone').style.opacity = '0';
     document.getElementById('stampSkip').style.opacity = '0';
-    document.getElementById('taskOverlay').classList.remove('hidden');
     startTaskTimer(state.activeDeck === 'blitz_madness' ? 15 : 0);
   }
 
@@ -363,22 +447,22 @@
     if (state.pendingTrapText) {
       const txt = state.pendingTrapText;
       state.pendingTrapText = '';
-      showTaskOverlay({ id: null, kind: 'dare', text: txt, twist: 'Тайная карта-подстава активирована!' });
+      renderTaskOnStage({ id: null, kind: 'dare', text: txt, twist: 'Тайная карта-подстава активирована!' });
       return;
     }
     try {
-      const res = await api(`/api/task?cat=${state.activeDeck}&kind=${kind}&user_id=${UID}`);
+      const res = await api(`/api/task?cat=${state.activeDeck}&kind=${kind}&user_id=${UID}&lang=${state.lang}`);
       if (res.locked) {
         document.getElementById('fomoDeckTitle').textContent = res.category_title || 'Колода VIP';
         document.getElementById('vipFomoSheet').classList.remove('hidden');
         return;
       }
-      showTaskOverlay(res);
+      renderTaskOnStage(res);
     } catch {
-      showTaskOverlay({
+      renderTaskOnStage({
         id: null,
         kind: kind === 'random' ? 'truth' : kind,
-        text: kind === 'dare' ? 'Сделай самый неожиданный комплимент игроку напротив!' : 'Какой поступок в этом году ты считаешь самым смелым?',
+        text: kind === 'dare' ? 'Сделай неожиданный комплимент игроку напротив!' : 'Какой самый спонтанный поступок в этом году ты совершил(а)?',
         twist: '',
       });
     }
@@ -387,39 +471,37 @@
   document.getElementById('btnTruth').addEventListener('click', () => drawTask('truth'));
   document.getElementById('btnDare').addEventListener('click', () => drawTask('dare'));
   document.getElementById('btnRandom').addEventListener('click', () => drawTask('random'));
-  document.getElementById('btnCloseTask').addEventListener('click', () => {
-    clearInterval(state.taskTimer);
-    document.getElementById('taskOverlay').classList.add('hidden');
-  });
 
-  // Tinder Pointer Swipe Physics on Task Card
+  // Kinetic Horizontal Swipe directly on Open Stage
   (() => {
-    const card = document.getElementById('taskCard');
+    const stage = document.getElementById('liveStage');
+    const wrap = document.getElementById('stagePromptWrap');
     const stampDone = document.getElementById('stampDone');
     const stampSkip = document.getElementById('stampSkip');
     let startX = 0, curX = 0, dragging = false;
-    card.addEventListener('pointerdown', (e) => {
+
+    stage.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
       dragging = true;
       startX = e.clientX;
       curX = 0;
-      card.style.transition = 'none';
+      wrap.style.transition = 'none';
     });
     window.addEventListener('pointermove', (e) => {
       if (!dragging) return;
       curX = e.clientX - startX;
-      card.style.transform = `translateX(${curX}px) rotate(${curX * 0.04}deg)`;
-      stampDone.style.opacity = curX > 25 ? Math.min(1, curX / 90) : 0;
-      stampSkip.style.opacity = curX < -25 ? Math.min(1, -curX / 90) : 0;
+      wrap.style.transform = `translateX(${curX}px) rotate(${curX * 0.035}deg)`;
+      stampDone.style.opacity = curX > 25 ? Math.min(1, curX / 95) : 0;
+      stampSkip.style.opacity = curX < -25 ? Math.min(1, -curX / 95) : 0;
     });
     window.addEventListener('pointerup', () => {
       if (!dragging) return;
       dragging = false;
-      card.style.transition = 'transform 220ms var(--ease-spring)';
-      if (curX > 85) finishTask(true);
-      else if (curX < -85) finishTask(false);
+      wrap.style.transition = 'transform 220ms var(--ease-spring), opacity 180ms';
+      if (curX > 90) finishTask(true);
+      else if (curX < -90) finishTask(false);
       else {
-        card.style.transform = '';
+        wrap.style.transform = '';
         stampDone.style.opacity = '0';
         stampSkip.style.opacity = '0';
       }
@@ -428,48 +510,75 @@
 
   async function finishTask(ok) {
     clearInterval(state.taskTimer);
-    document.getElementById('taskOverlay').classList.add('hidden');
     if (ok) {
       SoundFX.win();
       trackEvent('aha_completed', { deck: state.activeDeck });
-    } else SoundFX.explosion();
-    if (!state.currentTask?.id) {
-      showToast(ok ? 'Отлично! +15 SC' : 'Задание пропущено');
-      return;
+      if (state.playMode === 'party' && state.party.players.length) {
+        const p = state.party.players[state.party.idx % state.party.players.length];
+        state.party.stats[p] = (state.party.stats[p] || 0) + 1;
+        state.party.idx = (state.party.idx + 1) % state.party.players.length;
+        savePartyState();
+        renderPartyBar();
+      }
+    } else {
+      SoundFX.explosion();
+      if (state.playMode === 'party' && state.party.players.length) {
+        state.party.idx = (state.party.idx + 1) % state.party.players.length;
+        renderPartyBar();
+      }
     }
-    const res = await api('/api/complete', {
-      method: 'POST',
-      body: JSON.stringify({ user_id: UID, name: UNAME, ok, task_id: state.currentTask.id }),
-    });
-    if (res.profile) applyProfile(res.profile);
-    showToast(ok ? `+${res.delta || 10} SC начислено!` : 'Штраф за пропуск');
+
+    if (state.currentTask?.id) {
+      const res = await api('/api/complete', {
+        method: 'POST',
+        body: JSON.stringify({ user_id: UID, name: UNAME, ok, task_id: state.currentTask.id }),
+      });
+      if (res.profile) applyProfile(res.profile);
+      showToast(ok ? `+${res.delta || 10} SC` : 'Пропуск (-5 SC)');
+    } else {
+      showToast(ok ? '+15 SC' : 'Пропуск');
+    }
+    drawTask('random');
   }
 
   document.getElementById('btnTaskDone').addEventListener('click', () => finishTask(true));
-  document.getElementById('btnTaskSkip').addEventListener('click', () => finishTask(false));
 
-  // Shield / Mirror / Trap Impulse Actions
+  // Viral Inline Share + TTS + Story + Shield/Mirror/Trap
+  document.getElementById('btnInlineChallenge').addEventListener('click', () => {
+    SoundFX.tap();
+    const txt = document.getElementById('taskText').textContent;
+    if (tg?.switchInlineQuery) {
+      tg.switchInlineQuery(txt.slice(0, 60), ['users', 'groups', 'chats']);
+    } else {
+      const botUser = state.profile?.bot_username || 'pravda_deistvie_game_bot';
+      const url = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${botUser}?startapp=ref_${UID}`)}&text=${encodeURIComponent(`Вызов в Spark: «${txt}» ⚡`)}`;
+      window.open(url, '_blank');
+    }
+  });
+
+  document.getElementById('btnSpeakTask').addEventListener('click', () => {
+    SoundFX.tap();
+    const txt = document.getElementById('taskText').textContent;
+    const audio = new Audio(`/api/tts?lang=${state.lang}&text=${encodeURIComponent(txt)}`);
+    audio.play().catch(() => showToast('Озвучка недоступна'));
+  });
+
   document.getElementById('btnBailout').addEventListener('click', async () => {
     SoundFX.tap();
     if ((state.profile?.inventory?.shields || 0) > 0) {
       const res = await api('/api/shop', { method: 'POST', body: JSON.stringify({ user_id: UID, name: UNAME, item_key: 'use_shield' }) });
       if (res.ok) {
         applyProfile(res.profile);
-        document.getElementById('taskOverlay').classList.add('hidden');
         SoundFX.win();
         showToast('Щит спас от наказания!');
+        drawTask('random');
         return;
       }
     }
     openStarInvoice('bailout_15');
   });
 
-  document.getElementById('btnMirror').addEventListener('click', () => {
-    const card = document.getElementById('taskCard');
-    card.classList.add('flipped');
-    openStarInvoice('reverse_25');
-  });
-
+  document.getElementById('btnMirror').addEventListener('click', () => openStarInvoice('reverse_25'));
   document.getElementById('btnTrap').addEventListener('click', () => {
     SoundFX.tap();
     document.getElementById('trapSheet').classList.remove('hidden');
@@ -483,15 +592,7 @@
     openStarInvoice('trap_19');
   };
 
-  // Neural TTS
-  document.getElementById('btnSpeakTask').addEventListener('click', () => {
-    SoundFX.tap();
-    const txt = document.getElementById('taskText').textContent;
-    const audio = new Audio(`/api/tts?lang=ru&text=${encodeURIComponent(txt)}`);
-    audio.play().catch(() => showToast('Озвучка недоступна'));
-  });
-
-  // 1080x1920 Canvas Story Share
+  // 1080x1920 Canvas Story Poster Generator
   async function shareCardToStory(title, taskText, badgeText) {
     SoundFX.tap();
     const canvas = document.createElement('canvas');
@@ -499,47 +600,45 @@
     canvas.height = 1920;
     const ctx = canvas.getContext('2d');
     const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1920);
-    bgGrad.addColorStop(0, '#091224');
-    bgGrad.addColorStop(1, '#1A0B18');
+    bgGrad.addColorStop(0, '#060B18');
+    bgGrad.addColorStop(1, '#1A0812');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 1080, 1920);
 
-    const g1 = ctx.createRadialGradient(220, 320, 20, 220, 320, 560);
-    g1.addColorStop(0, 'rgba(56,189,248,0.28)');
+    const g1 = ctx.createRadialGradient(200, 340, 20, 200, 340, 620);
+    g1.addColorStop(0, 'rgba(56,189,248,0.30)');
     g1.addColorStop(1, 'transparent');
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, 1080, 1920);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(84, 420, 912, 960, 64);
-    ctx.fillStyle = 'rgba(13,20,36,0.82)';
-    ctx.fill();
-    ctx.stroke();
+    const g2 = ctx.createRadialGradient(880, 1520, 20, 880, 1520, 620);
+    g2.addColorStop(0, 'rgba(255,77,109,0.28)');
+    g2.addColorStop(1, 'transparent');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, 1080, 1920);
 
     ctx.fillStyle = '#38BDF8';
-    ctx.font = 'bold 34px -apple-system, sans-serif';
+    ctx.font = 'bold 34px Onest, -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(badgeText, 540, 540);
+    ctx.fillText(badgeText, 540, 640);
 
-    ctx.fillStyle = '#F5F7FA';
-    ctx.font = 'bold 52px -apple-system, sans-serif';
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = 'bold 54px Onest, -apple-system, sans-serif';
     const words = taskText.split(' ');
-    let line = '', y = 740;
+    let line = '', y = 820;
     for (const w of words) {
       const test = line + w + ' ';
-      if (ctx.measureText(test).width > 760) {
+      if (ctx.measureText(test).width > 840) {
         ctx.fillText(line, 540, y);
         line = w + ' ';
-        y += 72;
+        y += 74;
       } else line = test;
     }
     ctx.fillText(line, 540, y);
 
-    ctx.fillStyle = '#A6B2C5';
-    ctx.font = '32px -apple-system, sans-serif';
-    ctx.fillText(`Играй в Telegram → @${state.profile?.bot_username || 'spark_bot'}`, 540, 1280);
+    ctx.fillStyle = '#A3B1C6';
+    ctx.font = '32px Onest, -apple-system, sans-serif';
+    ctx.fillText(`Играй в Telegram → @${state.profile?.bot_username || 'pravda_deistvie_game_bot'}`, 540, 1360);
 
     canvas.toBlob(async (blob) => {
       if (!blob) return;
@@ -565,10 +664,7 @@
   async function openStarInvoice(plan, extra = {}) {
     SoundFX.tap();
     trackEvent('paywall_viewed', { plan });
-    const res = await api('/api/invoice', {
-      method: 'POST',
-      body: JSON.stringify({ plan, ...extra }),
-    });
+    const res = await api('/api/invoice', { method: 'POST', body: JSON.stringify({ plan, ...extra }) });
     if (!res.ok || !res.url) {
       showToast(res.error || 'Откройте оплату в чате с ботом');
       return;
@@ -579,29 +675,28 @@
           SoundFX.win();
           trackEvent('payment_succeeded', { plan });
           showToast('Оплата прошла успешно!');
-          if (plan === 'bailout_15') document.getElementById('taskOverlay').classList.add('hidden');
+          if (plan === 'bailout_15' || plan === 'reverse_25') drawTask('random');
           loadProfile();
         }
       });
-    } else {
-      window.open(res.url, '_blank');
-    }
+    } else window.open(res.url, '_blank');
   }
 
-  // --- Arena: 5 Minigames + Online Rooms ---
+  // --- Arena: Spheres & Pills (Online Rooms + 1v1 Matchmaking + Escrow) ---
   document.querySelectorAll('#arenaModeSwitch .seg-btn').forEach((b) => {
     b.addEventListener('click', () => {
-      SoundFX.tap();
+      SoundFX.select();
       document.querySelectorAll('#arenaModeSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
       state.arenaMode = b.dataset.amode;
       document.getElementById('onlineRoomBar').classList.toggle('hidden', state.arenaMode !== 'online');
+      document.getElementById('match1v1Bar').classList.toggle('hidden', state.arenaMode !== 'match1v1');
       renderArenaGame();
     });
   });
 
   document.querySelectorAll('#arenaGameTabs .pill-chip').forEach((b) => {
     b.addEventListener('click', () => {
-      SoundFX.tap();
+      SoundFX.select();
       document.querySelectorAll('#arenaGameTabs .pill-chip').forEach((x) => x.classList.toggle('active', x === b));
       state.arenaGame = b.dataset.game;
       renderArenaGame();
@@ -610,6 +705,8 @@
 
   document.getElementById('btnCreateRoom').addEventListener('click', async () => {
     SoundFX.tap();
+    const stakeRaw = document.getElementById('arenaStakeSelect').value;
+    const stake_sc = stakeRaw === '100' || stakeRaw === '500' ? +stakeRaw : 0;
     const res = await api('/api/room/create', {
       method: 'POST',
       body: JSON.stringify({
@@ -617,6 +714,7 @@
         name: UNAME,
         game: state.arenaGame,
         deck: document.getElementById('arenaDeckSelect').value,
+        stake_sc,
         mines_count: state.minesCount,
       }),
     });
@@ -625,53 +723,84 @@
       state.localRoom = res.room;
       document.getElementById('roomCodeLabel').textContent = res.code;
       startRoomPolling();
+      loadProfile();
       renderArenaGame();
       showToast(`Комната ${res.code} создана`);
-    }
+    } else showToast(res.error || 'Не удалось создать комнату');
   });
 
   document.getElementById('btnInviteRoom').addEventListener('click', () => {
     if (!state.roomCode) return showToast('Сначала создайте комнату');
-    const botUser = state.profile?.bot_username || 'spark_bot';
+    const botUser = state.profile?.bot_username || 'pravda_deistvie_game_bot';
     const link = `https://t.me/${botUser}?startapp=room_${state.roomCode}`;
     const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Сыграем в Искры-Мины на желание в Spark?')}`;
-    if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
-    else window.open(shareUrl, '_blank');
+    if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl); else window.open(shareUrl, '_blank');
   });
 
   document.getElementById('btnJoinRoom').addEventListener('click', async () => {
     const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
     if (!code) return;
-    const res = await api('/api/room/join', {
-      method: 'POST',
-      body: JSON.stringify({ code, user_id: UID, name: UNAME }),
-    });
+    const res = await api('/api/room/join', { method: 'POST', body: JSON.stringify({ code, user_id: UID, name: UNAME }) });
     if (res.ok) {
       state.roomCode = code;
       state.localRoom = res.room;
       state.arenaGame = res.room.game || state.arenaGame;
       document.getElementById('roomCodeLabel').textContent = code;
       startRoomPolling();
+      loadProfile();
       renderArenaGame();
       showToast(`Вошли в комнату ${code}`);
     } else showToast(res.error || 'Ошибка входа');
   });
 
+  // 1v1 Matchmaking
+  document.getElementById('btnMatchJoin').onclick = async () => {
+    SoundFX.tap();
+    const res = await api('/api/match/join', { method: 'POST', body: JSON.stringify({ user_id: UID, name: UNAME }) });
+    if (!res.ok) return showToast(res.error || 'Откройте в Telegram');
+    if (res.matched) {
+      SoundFX.win();
+      document.getElementById('matchStatusLabel').textContent = `Напарник найден: ${res.partner_name || 'Игрок'}!`;
+      document.getElementById('btnMatchJoin').classList.add('hidden');
+      document.getElementById('btnMatchLeave').classList.remove('hidden');
+    } else {
+      document.getElementById('matchStatusLabel').textContent = 'Ищем напарника в очереди...';
+      document.getElementById('btnMatchJoin').classList.add('hidden');
+      document.getElementById('btnMatchLeave').classList.remove('hidden');
+      stopMatchPolling();
+      state.matchPoll = setInterval(async () => {
+        const st = await api(`/api/match/status?user_id=${UID}`);
+        if (st.matched) {
+          stopMatchPolling();
+          SoundFX.win();
+          document.getElementById('matchStatusLabel').textContent = 'Напарник найден! Играйте в Правду/Действие';
+        }
+      }, 2500);
+    }
+  };
+  document.getElementById('btnMatchLeave').onclick = async () => {
+    stopMatchPolling();
+    await api('/api/match/leave', { method: 'POST', body: JSON.stringify({ user_id: UID }) });
+    document.getElementById('matchStatusLabel').textContent = 'Анонимная дуэль со случайным игроком';
+    document.getElementById('btnMatchJoin').classList.remove('hidden');
+    document.getElementById('btnMatchLeave').classList.add('hidden');
+  };
+
   function renderPunishmentBanner(dareText, loserName = 'Проигравший') {
     const stake = document.getElementById('arenaStakeSelect').value;
     const giftBtn = stake === 'gift15'
-      ? `<button class="chip-btn accent" id="btnPayDuelTrophy" type="button" style="margin-top:8px">Оплатить трофей победителю — 15 ⭐</button>`
+      ? `<button class="btn-primary-pill" id="btnPayDuelTrophy" type="button" style="margin-top:8px">Оплатить трофей победителю — 15 ⭐</button>`
       : '';
     return `
-      <div class="arena-result-banner">
+      <div class="hairline-sep"></div>
+      <div class="center-text" style="padding:8px 4px">
         <div class="row-title">${loserName} выполняет задание:</div>
-        <p class="caption" style="margin:6px 0 8px;color:var(--text-primary);font-weight:560">${dareText}</p>
-        <button class="chip-btn" id="btnOpenArenaDare" type="button">Открыть карточку</button>
+        <p class="caption" style="margin:6px 0 12px;color:var(--text-primary);font-weight:600">${dareText}</p>
+        <button class="pill-chip accent liquid-glass" id="btnOpenArenaDare" type="button">Перенести в Игра</button>
         ${giftBtn}
       </div>`;
   }
 
-  // Persistent local state for Mines & TicTac
   let localMines = null;
   function resetLocalMines() {
     const all = [0, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -679,27 +808,16 @@
       const j = Math.floor(Math.random() * (i + 1));
       [all[i], all[j]] = [all[j], all[i]];
     }
-    localMines = {
-      mines: all.slice(0, state.minesCount),
-      revealed: [],
-      turn: 0,
-      pot: 0,
-      loser: null,
-      boomIdx: -1,
-      dare: '',
-    };
+    localMines = { mines: all.slice(0, state.minesCount), revealed: [], turn: 0, pot: 0, loser: null, dare: '' };
   }
   resetLocalMines();
 
-  let localTT = { board: Array(9).fill(''), movesX: [], movesO: [], turn: 'X', over: false, winner: '' };
-  function resetLocalTT() {
-    localTT = { board: Array(9).fill(''), movesX: [], movesO: [], turn: 'X', over: false, winner: '' };
-  }
+  let localTT = { board: Array(9).fill(''), movesX: [], movesO: [], turn: 'X', over: false };
+  function resetLocalTT() { localTT = { board: Array(9).fill(''), movesX: [], movesO: [], turn: 'X', over: false }; }
 
   function renderArenaGame(fromPoll = false) {
     const stage = document.getElementById('arenaStage');
     const isOnline = state.arenaMode === 'online' && state.roomCode && state.localRoom;
-
     const svgSpark = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.5 8.5 22 12 15.5 15.5 12 22 8.5 15.5 2 12 8.5 8.5 12 2"/></svg>`;
     const svgBoom = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>`;
 
@@ -707,7 +825,7 @@
       const r = isOnline ? state.localRoom : null;
       const revealed = isOnline ? (r.revealed || []) : localMines.revealed;
       const turn = isOnline ? r.turn : localMines.turn;
-      const pot = isOnline ? (r.pot_sc || 0) : localMines.pot;
+      const pot = isOnline ? (r.escrow_pot || r.pot_sc || 0) : localMines.pot;
       const over = isOnline ? r.winner !== null : localMines.loser !== null;
       const mines = isOnline ? (r.mine_indices || []) : localMines.mines;
       const p1Name = isOnline ? (r.players?.[0]?.name || 'Игрок 1') : 'Игрок 1';
@@ -721,7 +839,7 @@
         <div class="mines-diff-row">
           ${[1, 2, 3].map((n) => `<button class="diff-btn ${state.minesCount === n ? 'active' : ''}" data-m="${n}" type="button">${n} ${n === 1 ? 'мина' : 'мины'}</button>`).join('')}
         </div>
-        <div class="grid-3x3 ${over && !fromPoll ? 'shake' : ''}" id="minesGrid">
+        <div class="grid-3x3 ${over && !fromPoll ? 'shake' : ''}">
           ${Array.from({ length: 9 }, (_, i) => {
             const isRev = revealed.includes(i);
             const isMine = mines.includes(i) && (isRev || over);
@@ -731,13 +849,13 @@
           }).join('')}
         </div>
         ${over ? renderPunishmentBanner(isOnline ? r.punishment : localMines.dare, (isOnline ? r.loser : localMines.loser) === 0 ? p1Name : p2Name) : ''}
-        <button class="btn-ghost-full" id="resetMines" type="button">Новый раунд</button>`;
+        <button class="btn-ghost-pill liquid-glass" id="resetMines" type="button">Новый раунд</button>`;
 
       stage.querySelectorAll('.diff-btn').forEach((b) => b.onclick = async () => {
-        SoundFX.tap();
+        SoundFX.select();
         state.minesCount = +b.dataset.m;
         if (isOnline) {
-          const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, action: 'reset', mines_count: state.minesCount }) });
+          const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'reset', mines_count: state.minesCount }) });
           if (res.ok) state.localRoom = res.room;
         } else resetLocalMines();
         renderArenaGame();
@@ -747,26 +865,22 @@
         const i = +b.dataset.i;
         if (isOnline) {
           const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'mines_tap', index: i }) });
-          if (res.ok) {
-            state.localRoom = res.room;
-            if (res.room.winner !== null) SoundFX.explosion(); else SoundFX.safeStep(res.room.revealed.length);
-            renderArenaGame();
-          }
+          if (!res.ok) return showToast(res.error || 'Подождите хода');
+          state.localRoom = res.room;
+          if (res.room.winner !== null) { SoundFX.explosion(); loadProfile(); } else SoundFX.safeStep(res.room.revealed.length);
+          renderArenaGame();
           return;
         }
         if (localMines.loser !== null || localMines.revealed.includes(i)) return;
         localMines.revealed.push(i);
         if (localMines.mines.includes(i)) {
           localMines.loser = localMines.turn;
-          localMines.boomIdx = i;
           SoundFX.explosion();
           try {
             const dk = document.getElementById('arenaDeckSelect').value;
             const res = await api(`/api/task?cat=${dk}&kind=dare&user_id=${UID}`);
             localMines.dare = res.text || 'Выполни желание соперника!';
-          } catch {
-            localMines.dare = 'Расскажи самый смелый секрет или выполни желание!';
-          }
+          } catch { localMines.dare = 'Расскажи самый смелый секрет или выполни желание!'; }
         } else {
           localMines.pot += 15;
           SoundFX.safeStep(localMines.revealed.length);
@@ -778,14 +892,17 @@
       document.getElementById('resetMines').onclick = async () => {
         SoundFX.tap();
         if (isOnline) {
-          const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, action: 'reset', mines_count: state.minesCount }) });
+          const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'reset', mines_count: state.minesCount }) });
           if (res.ok) state.localRoom = res.room;
         } else resetLocalMines();
         renderArenaGame();
       };
 
       const openDare = document.getElementById('btnOpenArenaDare');
-      if (openDare) openDare.onclick = () => showTaskOverlay({ id: null, kind: 'dare', text: isOnline ? r.punishment : localMines.dare, twist: 'Наказание Арены' });
+      if (openDare) openDare.onclick = () => {
+        document.querySelector('.dock-item[data-tab="play"]').click();
+        renderTaskOnStage({ id: null, kind: 'dare', text: isOnline ? r.punishment : localMines.dare, twist: 'Наказание Арены' });
+      };
       const giftBtn = document.getElementById('btnPayDuelTrophy');
       if (giftBtn) giftBtn.onclick = () => openStarInvoice('duel_gift_15');
 
@@ -801,96 +918,76 @@
       stage.innerHTML = `
         <div class="mines-hud">
           <span class="turn-pill ${turn === 'X' ? 'p1' : 'p2'}">Ход: ${turn}</span>
-          <span class="caption">4-й ход стирает 1-й (без ничьих)</span>
+          <span class="caption">4-й ход стирает 1-й</span>
         </div>
         <div class="grid-3x3">
-          ${board.map((v, i) => `<button class="cell-3x3 ${v.toLowerCase()} ${i === fading ? 'fading' : ''}" data-i="${i}" type="button">${v}</button>`).join('')}
+          ${board.map((v, i) => `<button class="cell-orb ${v.toLowerCase()} ${i === fading ? 'fading' : ''}" data-i="${i}" type="button">${v}</button>`).join('')}
         </div>
-        ${over ? renderPunishmentBanner(isOnline ? r.punishment : 'Победа! Проигравший тянет карточку Действия', `Проигравший (${turn === 'X' ? 'O' : 'X'})`) : ''}
-        <button class="btn-ghost-full" id="resetTT" type="button">Сбросить поле</button>`;
+        ${over ? renderPunishmentBanner(isOnline ? r.punishment : 'Победа! Проигравший тянет Действие', `Проигравший (${turn === 'X' ? 'O' : 'X'})`) : ''}
+        <button class="btn-ghost-pill liquid-glass" id="resetTT" type="button">Сбросить</button>`;
 
-      stage.querySelectorAll('.cell-3x3').forEach((c) => c.onclick = async () => {
+      stage.querySelectorAll('.cell-orb').forEach((c) => c.onclick = async () => {
         const i = +c.dataset.i;
         if (isOnline) {
           const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'tictac_tap', index: i }) });
-          if (res.ok) { state.localRoom = res.room; SoundFX.tap(); renderArenaGame(); }
-          return;
+          if (!res.ok) return showToast(res.error || 'Подождите хода');
+          state.localRoom = res.room; SoundFX.tap(); renderArenaGame(); return;
         }
         if (localTT.over || localTT.board[i]) return;
         SoundFX.tap();
         const q = localTT.turn === 'X' ? localTT.movesX : localTT.movesO;
         if (q.length >= 3) localTT.board[q.shift()] = '';
-        q.push(i);
-        localTT.board[i] = localTT.turn;
+        q.push(i); localTT.board[i] = localTT.turn;
         const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
         if (wins.some(([a, b, d]) => localTT.board[a] && localTT.board[a] === localTT.board[b] && localTT.board[a] === localTT.board[d])) {
-          localTT.over = true;
-          localTT.winner = localTT.turn;
-          SoundFX.win();
-        } else {
-          localTT.turn = localTT.turn === 'X' ? 'O' : 'X';
-        }
+          localTT.over = true; SoundFX.win();
+        } else localTT.turn = localTT.turn === 'X' ? 'O' : 'X';
         renderArenaGame();
       });
 
       document.getElementById('resetTT').onclick = async () => {
         SoundFX.tap();
         if (isOnline) {
-          const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, action: 'reset' }) });
+          const res = await api('/api/room/action', { method: 'POST', body: JSON.stringify({ code: state.roomCode, user_id: UID, action: 'reset' }) });
           if (res.ok) state.localRoom = res.room;
         } else resetLocalTT();
         renderArenaGame();
       };
       const openDare = document.getElementById('btnOpenArenaDare');
-      if (openDare) openDare.onclick = () => drawTask('dare');
+      if (openDare) openDare.onclick = () => { document.querySelector('.dock-item[data-tab="play"]').click(); drawTask('dare'); };
 
     } else if (state.arenaGame === 'reflex') {
       let stateR = 'idle', t0 = 0, timer = null;
       stage.innerHTML = `
         <div class="reflex-split">
-          <button class="reflex-pad p1" id="refP1" type="button">Игрок 1 (жми Старт ниже)</button>
-          <button class="btn-primary-cta" id="btnStartReflex" type="button">Старт дуэли 1v1</button>
-          <button class="reflex-pad" id="refP2" type="button">Игрок 2 (жми Старт выше)</button>
+          <button class="reflex-orb p1" id="refP1" type="button">Игрок 1</button>
+          <button class="pill-chip accent liquid-glass" id="btnStartReflex" type="button">Старт дуэли</button>
+          <button class="reflex-orb" id="refP2" type="button">Игрок 2</button>
         </div>`;
-      const p1 = document.getElementById('refP1');
-      const p2 = document.getElementById('refP2');
-      const startBtn = document.getElementById('btnStartReflex');
-
+      const p1 = document.getElementById('refP1'), p2 = document.getElementById('refP2'), startBtn = document.getElementById('btnStartReflex');
       const handleTap = (who) => {
         if (stateR === 'wait') {
-          clearTimeout(timer);
-          stateR = 'idle';
-          SoundFX.explosion();
-          p1.className = 'reflex-pad p1';
-          p2.className = 'reflex-pad';
+          clearTimeout(timer); stateR = 'idle'; SoundFX.explosion();
+          p1.className = 'reflex-orb p1'; p2.className = 'reflex-orb';
           startBtn.textContent = `Фальстарт: Игрок ${who}! Тянет Действие`;
+          document.querySelector('.dock-item[data-tab="play"]').click();
           drawTask('dare');
         } else if (stateR === 'go') {
-          const ms = Math.round(performance.now() - t0);
-          stateR = 'idle';
-          SoundFX.win();
-          p1.className = 'reflex-pad p1';
-          p2.className = 'reflex-pad';
-          startBtn.textContent = `Победил Игрок ${who} (${ms} мс)! Заново`;
+          const ms = Math.round(performance.now() - t0); stateR = 'idle'; SoundFX.win();
+          p1.className = 'reflex-orb p1'; p2.className = 'reflex-orb';
+          startBtn.textContent = `Победил Игрок ${who} (${ms} мс) — Заново`;
         }
       };
       p1.onclick = () => handleTap(1);
       p2.onclick = () => handleTap(2);
       startBtn.onclick = () => {
         if (stateR === 'wait') return;
-        SoundFX.tap();
-        stateR = 'wait';
+        SoundFX.tap(); stateR = 'wait';
         startBtn.textContent = 'Ждите вспышку...';
-        p1.textContent = 'Не нажимай раньше времени';
-        p2.textContent = 'Не нажимай раньше времени';
         timer = setTimeout(() => {
-          stateR = 'go';
-          t0 = performance.now();
-          p1.className = 'reflex-pad p1 flash';
-          p2.className = 'reflex-pad flash';
-          p1.textContent = 'ЖМИ!';
-          p2.textContent = 'ЖМИ!';
-          SoundFX.tap();
+          stateR = 'go'; t0 = performance.now();
+          p1.className = 'reflex-orb p1 flash'; p2.className = 'reflex-orb flash';
+          p1.textContent = 'ЖМИ!'; p2.textContent = 'ЖМИ!'; SoundFX.tap();
         }, 1600 + Math.random() * 2600);
       };
 
@@ -900,32 +997,30 @@
         let idx = 0, p1 = new Set(), p2 = new Set(), player = 1, handoff = false;
         const draw = () => {
           if (handoff) {
-            stage.innerHTML = `<div class="center-text" style="padding:28px 8px">
+            stage.innerHTML = `<div class="center-text" style="padding:28px 6px">
               <h3 class="screen-title">Передай телефон Партнёру 2</h3>
-              <p class="caption">Ответы первого игрока скрыты до финала.</p>
-              <button class="btn-primary-cta" id="btnNextP2" style="margin-top:16px" type="button">Я Партнёр 2 — начать</button>
+              <p class="caption">Ответы скрыты до финала.</p>
+              <button class="btn-primary-pill" id="btnNextP2" style="margin-top:14px" type="button">Я Партнёр 2 — начать</button>
             </div>`;
             document.getElementById('btnNextP2').onclick = () => { handoff = false; SoundFX.tap(); draw(); };
             return;
           }
-          if (idx >= cards.length && player === 1) {
-            player = 2; idx = 0; handoff = true; draw(); return;
-          }
+          if (idx >= cards.length && player === 1) { player = 2; idx = 0; handoff = true; draw(); return; }
           if (idx >= cards.length && player === 2) {
             const matches = cards.filter((c) => p1.has(c.id) && p2.has(c.id));
-            stage.innerHTML = `<h3 class="screen-title center-text">Взаимные совпадения (${matches.length})</h3>
-              <div class="editorial-list">${matches.length ? matches.map((m) => `<div>${m.text}</div>`).join('') : '<div class="caption center-text">Пока совпадений нет</div>'}</div>
-              ${!state.profile?.vip ? `<button class="btn-primary-cta" id="btnUnlockDesire" style="margin-top:12px" type="button">Открыть пакет 18+ — 29 ⭐</button>` : ''}`;
+            stage.innerHTML = `<h3 class="screen-title center-text">Совпадения (${matches.length})</h3>
+              <div class="editorial-stream">${matches.length ? matches.map((m) => `<div>${m.text}</div>`).join('') : '<div class="caption center-text">Пока совпадений нет</div>'}</div>
+              ${!state.profile?.vip ? `<button class="btn-primary-pill" id="btnUnlockDesire" style="margin-top:14px" type="button">Открыть пакет 18+ — 29 ⭐</button>` : ''}`;
             const ub = document.getElementById('btnUnlockDesire');
             if (ub) ub.onclick = () => openStarInvoice('desire_29');
             return;
           }
           const c = cards[idx];
-          stage.innerHTML = `<p class="caption center-text">Игрок ${player} · Карта ${idx + 1} из ${cards.length}</p>
-            <div style="padding:20px 6px;text-align:center"><p class="task-text" style="font-size:19px">${c.text}</p></div>
-            <div class="task-primary-row">
-              <button class="btn-complete" id="dYes" type="button">Да</button>
-              <button class="btn-skip" id="dNo" type="button">Нет</button>
+          stage.innerHTML = `<p class="caption center-text">Игрок ${player} · ${idx + 1}/${cards.length}</p>
+            <div style="padding:24px 6px;text-align:center"><p class="stage-prompt" style="font-size:21px">${c.text}</p></div>
+            <div class="orbit-primary">
+              <button class="pill-action truth liquid-glass" id="dYes" type="button">Да</button>
+              <button class="pill-action dare liquid-glass" id="dNo" type="button">Нет</button>
             </div>`;
           document.getElementById('dYes').onclick = () => { (player === 1 ? p1 : p2).add(c.id); idx++; SoundFX.tap(); draw(); };
           document.getElementById('dNo').onclick = () => { idx++; SoundFX.tap(); draw(); };
@@ -938,15 +1033,16 @@
         { id: 'quiz_movies', label: 'Кино' },
         { id: 'quiz_games', label: 'Игры · 350 SC' },
         { id: 'quiz_psych', label: 'Психология · 500 SC' },
+        { id: 'quiz_music', label: 'Музыка · 400 SC' },
         { id: 'quiz_spicy', label: '18+ Факты' },
       ];
       api(`/api/quiz/pack?pack=${state.activeQuizPack}&user_id=${UID}`).then((res) => {
-        const packBar = `<div class="game-pills" id="quizPackBar">${packs.map((p) => `<button class="pill-chip ${state.activeQuizPack === p.id ? 'active' : ''}" data-qp="${p.id}" type="button">${p.label}</button>`).join('')}</div>`;
+        const packBar = `<div class="game-pills">${packs.map((p) => `<button class="pill-chip liquid-glass ${state.activeQuizPack === p.id ? 'active' : ''}" data-qp="${p.id}" type="button">${p.label}</button>`).join('')}</div>`;
         if (res.locked) {
           stage.innerHTML = `${packBar}<div class="center-text" style="padding:24px 8px">
             <h3 class="screen-title">${res.title}</h3>
-            <p class="caption">Пакет открывается в Магазине за ${res.cost_sc} SC или через VIP.</p>
-            <button class="btn-primary-cta" id="btnBuyQuizPack" style="margin-top:12px" type="button">Открыть за ${res.cost_sc} SC</button>
+            <p class="caption">Открывается за ${res.cost_sc} SC или через VIP.</p>
+            <button class="btn-primary-pill" id="btnBuyQuizPack" style="margin-top:14px" type="button">Открыть за ${res.cost_sc} SC</button>
           </div>`;
           stage.querySelectorAll('[data-qp]').forEach((b) => b.onclick = () => { state.activeQuizPack = b.dataset.qp; renderArenaGame(); });
           document.getElementById('btnBuyQuizPack').onclick = () => window._buySC(`quiz:${state.activeQuizPack}`);
@@ -958,21 +1054,18 @@
           const item = items[idx % items.length];
           if (!item) return;
           stage.innerHTML = `${packBar}
-            <p class="caption center-text">${res.title} · Вопрос ${(idx % items.length) + 1}/${items.length}</p>
-            <div style="padding:14px 4px;text-align:center"><p class="task-text" style="font-size:18px">${item.q}</p></div>
-            <div class="onboard-pills">${item.options.map((o, oi) => `<button class="onboard-btn q-opt" data-oi="${oi}" type="button">${o}</button>`).join('')}</div>`;
+            <p class="caption center-text">${res.title} · ${(idx % items.length) + 1}/${items.length}</p>
+            <div style="padding:16px 4px;text-align:center"><p class="stage-prompt" style="font-size:20px">${item.q}</p></div>
+            <div class="onboard-pills">${item.options.map((o, oi) => `<button class="btn-ghost-pill liquid-glass q-opt" data-oi="${oi}" type="button">${o}</button>`).join('')}</div>`;
           stage.querySelectorAll('[data-qp]').forEach((b) => b.onclick = () => { state.activeQuizPack = b.dataset.qp; renderArenaGame(); });
           stage.querySelectorAll('.q-opt').forEach((b) => b.onclick = () => {
-            if (+b.dataset.oi === item.answer) {
-              SoundFX.win();
-              showToast('Верно! ' + (item.fact || ''));
-            } else {
-              SoundFX.explosion();
-              showToast('Неверно! ' + (item.fact || 'Наказание!'));
+            if (+b.dataset.oi === item.answer) { SoundFX.win(); showToast('Верно! ' + (item.fact || '')); }
+            else {
+              SoundFX.explosion(); showToast('Ошибка! ' + (item.fact || 'Наказание!'));
+              document.querySelector('.dock-item[data-tab="play"]').click();
               drawTask('dare');
             }
-            idx++;
-            draw();
+            idx++; draw();
           });
         };
         draw();
@@ -980,20 +1073,18 @@
     }
   }
 
-  // --- Social Tab (Confessions + 5-Question Compatibility + Weekly League) ---
-  document.querySelectorAll('#socialSubSwitch .seg-btn').forEach((b) => {
+  // --- Club Tab (Wheel + Confessions + Compat + League) ---
+  document.querySelectorAll('#clubSubSwitch .seg-btn').forEach((b) => {
     b.addEventListener('click', () => {
-      SoundFX.tap();
-      document.querySelectorAll('#socialSubSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
-      document.querySelectorAll('#tab-social .sub-view').forEach((v) => v.classList.toggle('active', v.id === `social-${b.dataset.sub}`));
+      SoundFX.select();
+      document.querySelectorAll('#clubSubSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+      document.querySelectorAll('#tab-club .sub-view').forEach((v) => v.classList.toggle('active', v.id === `club-${b.dataset.sub}`));
       if (b.dataset.sub === 'compat') renderCompatQuiz();
+      if (b.dataset.sub === 'confessions' || b.dataset.sub === 'league') loadSocial();
     });
   });
 
-  document.getElementById('btnNewConfession').onclick = () => {
-    SoundFX.tap();
-    document.getElementById('confessionSheet').classList.remove('hidden');
-  };
+  document.getElementById('btnNewConfession').onclick = () => { SoundFX.tap(); document.getElementById('confessionSheet').classList.remove('hidden'); };
   document.getElementById('btnCloseConf').onclick = () => document.getElementById('confessionSheet').classList.add('hidden');
   document.getElementById('btnSubmitConfession').onclick = async () => {
     const text = document.getElementById('confessionInput').value.trim();
@@ -1010,21 +1101,18 @@
 
   async function loadSocial() {
     try {
-      const [conf, league] = await Promise.all([
-        api(`/api/confessions?user_id=${UID}`),
-        api('/api/league'),
-      ]);
+      const [conf, league] = await Promise.all([api(`/api/confessions?user_id=${UID}`), api('/api/league')]);
       const cList = document.getElementById('confessionsList');
       cList.innerHTML = (conf.items || []).slice(0, 15).map((c) => `
         <div>
-          <div class="row-title" style="font-size:14.5px">${c.text}</div>
+          <div class="row-title" style="font-size:15px">${c.text}</div>
           <div class="rx-row">
             <div class="rx-group">
               <button class="rx-pill" data-cid="${c.id}" data-rx="fire" type="button">🔥 ${c.fire || 0}</button>
               <button class="rx-pill" data-cid="${c.id}" data-rx="heart" type="button">❤️ ${c.heart || 0}</button>
               <button class="rx-pill" data-cid="${c.id}" data-rx="shock" type="button">😳 ${c.shock || 0}</button>
             </div>
-            <button class="caption" data-report="${c.id}" type="button">Пожаловаться</button>
+            <button class="caption" data-report="${c.id}" type="button">Жалоба</button>
           </div>
         </div>`).join('') || '<div class="caption">Пока нет признаний</div>';
 
@@ -1038,9 +1126,8 @@
         showToast('Жалоба отправлена');
       });
 
-      const lList = document.getElementById('leagueList');
-      lList.innerHTML = (league.league || []).map((u) => `
-        <div class="row-between">
+      document.getElementById('leagueList').innerHTML = (league.league || []).map((u) => `
+        <div class="open-row">
           <div><strong>#${u.rank} ${u.name}</strong> <span class="caption">${u.title}</span></div>
           <span class="tabular caption">${u.weekly_xp} XP · ${u.division}</span>
         </div>`).join('') || '<div class="caption">Лига формируется</div>';
@@ -1051,25 +1138,17 @@
   async function renderCompatQuiz() {
     const area = document.getElementById('compatArea');
     if (!compatQuestions.length) {
-      try {
-        const res = await api('/api/compat');
-        compatQuestions = res.questions || [];
-      } catch {
-        compatQuestions = [
-          { q: 'Идеальный вечер вдвоём?', options: ['Кино и плед', 'Спонтанная поездка', 'Ужин и свечи'] },
-          { q: 'Что важнее в отношениях?', options: ['Доверие', 'Страсть', 'Юмор'] },
-        ];
-      }
+      try { compatQuestions = (await api('/api/compat')).questions || []; } catch { compatQuestions = []; }
     }
     let step = 0, name1 = UNAME, name2 = 'Партнёр', ans1 = [], ans2 = [], pTurn = 1;
     const draw = () => {
       if (step === 0) {
         area.innerHTML = `
-          <div class="compat-inputs">
-            <input id="cName1" class="clean-input" value="${name1}" placeholder="Твоё имя" />
-            <input id="cName2" class="clean-input" value="" placeholder="Имя партнёра" />
-          </div>
-          <button class="btn-primary-cta" id="btnCompatGo" type="button">Начать тест (5 вопросов)</button>`;
+          <div class="onboard-pills">
+            <input id="cName1" class="pill-input" value="${name1}" placeholder="Твоё имя" />
+            <input id="cName2" class="pill-input" value="" placeholder="Имя партнёра" />
+            <button class="btn-primary-pill" id="btnCompatGo" type="button">Начать тест (5 вопросов)</button>
+          </div>`;
         document.getElementById('btnCompatGo').onclick = () => {
           name1 = document.getElementById('cName1').value.trim() || 'Игрок 1';
           name2 = document.getElementById('cName2').value.trim() || 'Партнёр';
@@ -1084,7 +1163,7 @@
           area.innerHTML = `<div class="center-text" style="padding:20px 8px">
             <h3 class="screen-title">Передай телефон: ${name2}</h3>
             <p class="caption">Ответь на те же 5 вопросов честно.</p>
-            <button class="btn-primary-cta" id="btnCompatP2" style="margin-top:14px" type="button">Продолжить</button>
+            <button class="btn-primary-pill" id="btnCompatP2" style="margin-top:14px" type="button">Продолжить</button>
           </div>`;
           document.getElementById('btnCompatP2').onclick = () => { SoundFX.tap(); draw(); };
           return;
@@ -1101,16 +1180,16 @@
             </div>
             <h3 class="screen-title center-text">${name1} + ${name2}</h3>
             <p class="caption center-text">${res.verdict || 'Отличная химия!'}</p>
-            <button class="btn-ghost-full" id="btnShareCompat" type="button">Поделиться результатом</button>`;
+            <button class="btn-ghost-pill liquid-glass" id="btnShareCompat" style="margin-top:14px" type="button">Поделиться результатом</button>`;
           setTimeout(() => { document.getElementById('compatCircle').style.strokeDashoffset = 327 - (327 * pct) / 100; }, 50);
           document.getElementById('btnShareCompat').onclick = () => shareCardToStory('Совместимость Spark', `${name1} + ${name2} = ${pct}% совместимости! ${res.verdict || ''}`, 'SPARK · СОВМЕСТИМОСТЬ');
         });
         return;
       }
       const q = compatQuestions[qIdx];
-      area.innerHTML = `<p class="caption center-text">${pTurn === 1 ? name1 : name2} · Вопрос ${step}/${compatQuestions.length}</p>
-        <div style="padding:14px 4px;text-align:center"><p class="task-text" style="font-size:18px">${q.q}</p></div>
-        <div class="onboard-pills">${(q.options || ['Да', 'Нет']).map((o, oi) => `<button class="onboard-btn c-opt" data-oi="${oi}" type="button">${o}</button>`).join('')}</div>`;
+      area.innerHTML = `<p class="caption center-text">${pTurn === 1 ? name1 : name2} · ${step}/${compatQuestions.length}</p>
+        <div style="padding:18px 4px;text-align:center"><p class="stage-prompt" style="font-size:20px">${q.q}</p></div>
+        <div class="onboard-pills">${(q.options || ['Да', 'Нет']).map((o, oi) => `<button class="btn-ghost-pill liquid-glass c-opt" data-oi="${oi}" type="button">${o}</button>`).join('')}</div>`;
       area.querySelectorAll('.c-opt').forEach((b) => b.onclick = () => {
         (pTurn === 1 ? ans1 : ans2).push(+b.dataset.oi);
         step++; SoundFX.tap(); draw();
@@ -1121,9 +1200,9 @@
 
   document.getElementById('btnFreezeStreak').addEventListener('click', () => openStarInvoice('streak_freeze_12'));
 
-  // --- Bonus Tab: Real SVG Wheel + 7-Day Streak ---
+  // Wheel & Streak Orbs
   const WHEEL_WEDGES = [25, 50, 75, 100, 150, 250];
-  function buildWheelSvg() {
+  (function buildWheelSvg() {
     const g = document.getElementById('wheelSegments');
     if (!g) return;
     const colors = ['#1E3A8A', '#0F172A', '#9F1239', '#0F172A', '#0369A1', '#BE123C'];
@@ -1136,42 +1215,32 @@
       const amid = ((i * 60 + 30) - 90) * Math.PI / 180;
       const tx = 100 + 64 * Math.cos(amid), ty = 100 + 64 * Math.sin(amid);
       html += `<path d="M100,100 L${x1},${y1} A96,96 0 0,1 ${x2},${y2} Z" fill="${colors[i]}" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>`;
-      html += `<text x="${tx}" y="${ty}" fill="#F5F7FA" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="middle">+${WHEEL_WEDGES[i]}</text>`;
+      html += `<text x="${tx}" y="${ty}" fill="#F8FAFC" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="middle">+${WHEEL_WEDGES[i]}</text>`;
     }
     g.innerHTML = html;
-  }
-  buildWheelSvg();
+  })();
 
   function renderStreakStrip(streak) {
     const el = document.getElementById('streakStrip');
     if (!el) return;
-    el.innerHTML = Array.from({ length: 7 }, (_, i) => `<div class="streak-day ${i < (streak % 7 || (streak > 0 ? 7 : 0)) ? 'done' : ''}">Д${i + 1}</div>`).join('');
+    el.innerHTML = Array.from({ length: 7 }, (_, i) => `<div class="streak-orb ${i < (streak % 7 || (streak > 0 ? 7 : 0)) ? 'done' : ''}">${i + 1}</div>`).join('');
   }
 
   document.getElementById('btnSpinWheel').addEventListener('click', async () => {
     if (state.wheelSpinning) return;
-    SoundFX.tap();
-    state.wheelSpinning = true;
+    SoundFX.tap(); state.wheelSpinning = true;
     try {
       const res = await api('/api/wheel', { method: 'POST', body: JSON.stringify({ user_id: UID, name: UNAME, extra_paid: false }) });
-      if (!res.ok) {
-        state.wheelSpinning = false;
-        showToast(res.error || 'Колесо уже крутили сегодня');
-        return;
-      }
+      if (!res.ok) { state.wheelSpinning = false; return showToast(res.error || 'Колесо уже крутили сегодня'); }
       const targetAngle = 360 - (res.wedge_index * 60 + 30);
       state.wheelDeg = state.wheelDeg - (state.wheelDeg % 360) + 1440 + targetAngle;
       document.getElementById('wheelSvg').style.transform = `rotate(${state.wheelDeg}deg)`;
       setTimeout(() => {
-        state.wheelSpinning = false;
-        SoundFX.win();
+        state.wheelSpinning = false; SoundFX.win();
         if (res.profile) applyProfile(res.profile);
         showToast(`Выигрыш: +${res.prize} SC!`);
       }, 2650);
-    } catch {
-      state.wheelSpinning = false;
-      showToast('Не удалось прокрутить колесо');
-    }
+    } catch { state.wheelSpinning = false; showToast('Ошибка вращения'); }
   });
 
   document.getElementById('btnDailyBonus').addEventListener('click', async () => {
@@ -1180,18 +1249,17 @@
     if (res.ok) { SoundFX.win(); showToast(`+${res.reward} SC начислено!`); loadProfile(); }
     else showToast(res.error || 'Бонус уже забран сегодня');
   });
-
   document.getElementById('btnExtraSpin').addEventListener('click', () => openStarInvoice('spin_9'));
   document.getElementById('btnShareRef').addEventListener('click', () => {
-    const link = state.profile?.ref_link || `https://t.me/${state.profile?.bot_username || 'spark_bot'}`;
+    const link = state.profile?.ref_link || `https://t.me/${state.profile?.bot_username || 'pravda_deistvie_game_bot'}`;
     const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Заходи в Spark — Правда или Действие и Искры-Мины!')}`;
     if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
   });
 
-  // --- VIP & Shop Tab ---
+  // --- VIP & Borderless Segmented Shop ---
   document.querySelectorAll('#vipPlansList .radio-row').forEach((r) => {
     r.addEventListener('click', () => {
-      SoundFX.tap();
+      SoundFX.select();
       document.querySelectorAll('#vipPlansList .radio-row').forEach((x) => x.classList.toggle('selected', x === r));
       state.selectedPlan = r.dataset.plan;
       state.selectedPrice = r.dataset.price;
@@ -1202,36 +1270,62 @@
   document.getElementById('btnBuyVip').addEventListener('click', () => openStarInvoice(state.selectedPlan));
   document.getElementById('btnTrialVip').addEventListener('click', () => window._buySC('vip_day'));
 
-  function renderShop() {
-    const pList = document.getElementById('shopPowerupsList');
-    const unlockedDecks = state.profile?.unlocked_decks || [];
-    const scDecks = DECKS.filter((d) => d.sc);
-    const shields = state.profile?.inventory?.shields || 0;
-    pList.innerHTML = [
-      `<div class="list-row"><div><div class="row-title">Щит от наказания (у вас: ${shields})</div><div class="caption">Отмена любого задания за SCoins</div></div><button class="chip-btn accent" onclick="window._buySC('bailout_sc')">600 SC</button></div>`,
-      `<div class="list-row"><div><div class="row-title">Щит от наказания (за Stars)</div><div class="caption">Мгновенная покупка</div></div><button class="chip-btn" onclick="window._buyStar('bailout_15')">15 ⭐</button></div>`,
-      `<div class="list-row"><div><div class="row-title">Зеркало сопернику</div><div class="caption">Перевод задания на другого</div></div><button class="chip-btn" onclick="window._buyStar('reverse_25')">25 ⭐</button></div>`,
-      ...scDecks.map((d) => {
-        const owned = unlockedDecks.includes(d.id);
-        return `<div class="list-row"><div><div class="row-title">${d.label}</div><div class="caption">Эксклюзивная колода</div></div><button class="chip-btn ${owned ? '' : 'accent'}" onclick="window._buySC('deck:${d.id}')">${owned ? 'Открыто ✓' : d.sc + ' SC'}</button></div>`;
-      }),
-    ].join('');
+  document.querySelectorAll('#shopCatSwitch .seg-btn').forEach((b) => {
+    b.onclick = () => {
+      SoundFX.select();
+      document.querySelectorAll('#shopCatSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+      state.shopCat = b.dataset.scat;
+      renderShopShelf();
+    };
+  });
 
-    const titles = [
-      { id: 'spark', name: '⚡ Искра', cost: 0 },
-      { id: 'night_predator', name: '🕶 Ночной хищник', cost: 500 },
-      { id: 'party_soul', name: '🥂 Душа компании', cost: 800 },
-      { id: 'no_brakes', name: '😈 Без тормозов', cost: 1200 },
-      { id: 'spark_lord', name: '⚡ Повелитель искр', cost: 2000 },
-      { id: 'obsidian_vip', name: '🖤 Обсидиановый VIP', cost: 3500 },
-      { id: 'spark_legend', name: '🌟 Легенда Spark', cost: 5000 },
-    ];
+  function renderShopShelf() {
+    const list = document.getElementById('shopShelfList');
+    if (!list) return;
+    const unlockedDecks = state.profile?.unlocked_decks || [];
+    const unlockedQuizzes = state.profile?.unlocked_quizzes || ['quiz_movies'];
     const uTitles = state.profile?.unlocked_titles || ['spark'];
-    document.getElementById('shopTitlesList').innerHTML = titles.map((t) => {
-      const owned = uTitles.includes(t.id) || t.cost === 0;
-      const equipped = state.profile?.active_title === t.name;
-      return `<div class="list-row"><div><div class="row-title">${t.name}</div></div><button class="chip-btn ${owned ? '' : 'accent'}" onclick="window._buySC('${owned ? 'equip_title:' : 'title:'}${t.id}')">${equipped ? 'Надет ✓' : (owned ? 'Надеть' : t.cost + ' SC')}</button></div>`;
-    }).join('');
+    const shields = state.profile?.inventory?.shields || 0;
+
+    if (state.shopCat === 'decks') {
+      list.innerHTML = DECKS.filter((d) => d.sc).map((d) => {
+        const owned = unlockedDecks.includes(d.id);
+        return `<div class="open-row"><div><div class="row-title">${d.label}</div><div class="caption">Эксклюзивная колода</div></div><button class="pill-chip liquid-glass ${owned ? '' : 'accent'}" onclick="window._buySC('deck:${d.id}')">${owned ? 'Открыто ✓' : d.sc + ' SC'}</button></div>`;
+      }).join('');
+    } else if (state.shopCat === 'titles') {
+      const titles = [
+        { id: 'spark', name: '⚡ Искра', cost: 0 },
+        { id: 'night_predator', name: '🕶 Ночной хищник', cost: 500 },
+        { id: 'party_soul', name: '🥂 Душа компании', cost: 800 },
+        { id: 'no_brakes', name: '😈 Без тормозов', cost: 1200 },
+        { id: 'spark_lord', name: '⚡ Повелитель искр', cost: 2000 },
+        { id: 'obsidian_vip', name: '🖤 Обсидиановый VIP', cost: 3500 },
+        { id: 'spark_legend', name: '🌟 Легенда Spark', cost: 5000 },
+      ];
+      list.innerHTML = titles.map((t) => {
+        const owned = uTitles.includes(t.id) || t.cost === 0;
+        const equipped = state.profile?.active_title === t.name;
+        return `<div class="open-row"><div><div class="row-title">${t.name}</div></div><button class="pill-chip liquid-glass ${owned ? '' : 'accent'}" onclick="window._buySC('${owned ? 'equip_title:' : 'title:'}${t.id}')">${equipped ? 'Надет ✓' : (owned ? 'Надеть' : t.cost + ' SC')}</button></div>`;
+      }).join('');
+    } else if (state.shopCat === 'powerups') {
+      list.innerHTML = [
+        `<div class="open-row"><div><div class="row-title">Щит от наказания (есть: ${shields})</div><div class="caption">За SCoins</div></div><button class="pill-chip accent liquid-glass" onclick="window._buySC('bailout_sc')">600 SC</button></div>`,
+        `<div class="open-row"><div><div class="row-title">Щит от наказания (Stars)</div><div class="caption">Мгновенно</div></div><button class="pill-chip liquid-glass" onclick="window._buyStar('bailout_15')">15 ⭐</button></div>`,
+        `<div class="open-row"><div><div class="row-title">Зеркало сопернику</div><div class="caption">Перевод задания</div></div><button class="pill-chip liquid-glass" onclick="window._buyStar('reverse_25')">25 ⭐</button></div>`,
+        `<div class="open-row"><div><div class="row-title">Сброс штрафов</div><div class="caption">Очистить статистику</div></div><button class="pill-chip accent liquid-glass" onclick="window._buySC('unpenalty')">300 SC</button></div>`,
+      ].join('');
+    } else if (state.shopCat === 'quizzes') {
+      const qPacks = [
+        { id: 'quiz_games', name: 'Игры и Киберспорт', cost: 350 },
+        { id: 'quiz_music', name: 'Музыка и Тренды', cost: 400 },
+        { id: 'quiz_psych', name: 'Каверзные и Психология', cost: 500 },
+        { id: 'quiz_spicy', name: 'Пикантные факты 18+', cost: 800 },
+      ];
+      list.innerHTML = qPacks.map((q) => {
+        const owned = unlockedQuizzes.includes(q.id);
+        return `<div class="open-row"><div><div class="row-title">${q.name}</div><div class="caption">Пакет для Арены</div></div><button class="pill-chip liquid-glass ${owned ? '' : 'accent'}" onclick="window._buySC('quiz:${q.id}')">${owned ? 'Открыто ✓' : q.cost + ' SC'}</button></div>`;
+      }).join('');
+    }
   }
 
   window._buyStar = (plan) => openStarInvoice(plan);
@@ -1259,7 +1353,10 @@
           document.querySelector('.dock-item[data-tab="arena"]').click();
           document.querySelector('#arenaModeSwitch .seg-btn[data-amode="online"]').click();
         } else {
+          state.playMode = mode;
+          document.querySelectorAll('#playModeSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.mode === mode));
           state.activeDeck = mode === 'party' ? 'party' : 'romantic';
+          renderPartyBar();
           renderDecks();
           drawTask('truth');
         }
@@ -1267,7 +1364,7 @@
     });
   }
 
-  // Deep-link room_ auto-join
+  // Deep-link ?startapp=room_...
   const startParam = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('startapp') || '';
   if (startParam.startsWith('room_')) {
     const code = startParam.replace('room_', '').toUpperCase();
@@ -1278,6 +1375,6 @@
   }
 
   trackEvent('app_open');
-  updateDeckHero();
   loadProfile();
+  drawTask('truth');
 })();
