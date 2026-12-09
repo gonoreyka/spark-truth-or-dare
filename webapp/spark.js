@@ -120,83 +120,18 @@
     api('/api/analytics', { method: 'POST', body: JSON.stringify({ user_id: UID, event, meta }) }).catch(() => {});
   }
 
-  // --- Alive Mascot & Dual-Color Spark Particles ---
-  const QUIPS = [
-    'Готовы зажечь?',
-    'Проверь удачу в Искрах-Минах!',
-    'Кто сегодня проиграет желание?',
-    'Смелее! Тапай Правду или Действие',
-    'В светлой теме я тоже огонь!',
-  ];
-  let quipIdx = 0;
-  let burstFn = () => {};
-
-  function initMascotParticles() {
-    const canvas = document.getElementById('sparkParticles');
-    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const ctx = canvas.getContext('2d');
-    const sparks = [];
-    const spawn = (burst = false) => {
-      const blue = Math.random() > 0.5;
-      return {
-        x: canvas.width * (0.2 + Math.random() * 0.6),
-        y: canvas.height * (0.35 + Math.random() * 0.55),
-        vx: (Math.random() - 0.5) * (burst ? 2.4 : 0.6),
-        vy: -0.4 - Math.random() * (burst ? 2.2 : 0.8),
-        r: 1.5 + Math.random() * 2.4,
-        alpha: 0.75,
-        color: blue ? '56, 189, 248' : '255, 77, 109',
-      };
-    };
-    const resize = () => {
-      canvas.width = canvas.clientWidth || 320;
-      canvas.height = canvas.clientHeight || 228;
-    };
-    resize();
-    for (let i = 0; i < 16; i++) sparks.push(spawn());
-
-    burstFn = () => {
-      for (let i = 0; i < 10; i++) sparks.push(spawn(true));
-    };
-
-    const tick = () => {
-      if (document.getElementById('tab-play').classList.contains('active')) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        for (let i = sparks.length - 1; i >= 0; i--) {
-          const s = sparks[i];
-          s.x += s.vx;
-          s.y += s.vy;
-          s.alpha -= 0.011;
-          if (s.alpha <= 0 || s.y < 0) {
-            if (sparks.length <= 16) sparks[i] = spawn();
-            else sparks.splice(i, 1);
-            continue;
-          }
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${s.color}, ${s.alpha})`;
-          ctx.fill();
-        }
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+  // --- Interactive Hero Card Stack (Zero Mascot) ---
+  const MODE_LABELS = { couple: 'Вдвоём', party: 'Компания', online: 'Онлайн' };
+  function updateDeckHero() {
+    const deckObj = DECKS.find((x) => x.id === state.activeDeck) || DECKS[0];
+    const hero = document.getElementById('deckHero');
+    if (!hero) return;
+    document.getElementById('heroDeckTag').textContent = (deckObj.vip ? 'VIP 18+' : (deckObj.sc ? 'ЭКСКЛЮЗИВ' : 'КОЛОДА'));
+    document.getElementById('heroDeckTitle').textContent = deckObj.label;
+    document.getElementById('heroModeLabel').textContent = MODE_LABELS[state.playMode] || 'Вдвоём';
+    hero.classList.toggle('vip-deck', !!deckObj.vip);
   }
-
-  document.getElementById('mascotHero').addEventListener('click', () => {
-    SoundFX.tap();
-    burstFn();
-    const img = document.getElementById('sparkMascotImg');
-    img.classList.remove('is-bouncing');
-    void img.offsetWidth;
-    img.classList.add('is-bouncing');
-    const quipEl = document.getElementById('mascotQuip');
-    quipIdx = (quipIdx + 1) % QUIPS.length;
-    quipEl.textContent = QUIPS[quipIdx];
-    quipEl.classList.add('show');
-    clearTimeout(quipEl._t);
-    quipEl._t = setTimeout(() => quipEl.classList.remove('show'), 2600);
-  });
+  document.getElementById('deckHero')?.addEventListener('click', () => drawTask('random'));
 
   // --- Profile & Sync ---
   function applyProfile(p) {
@@ -333,7 +268,7 @@
           return;
         }
         state.activeDeck = deckId;
-        document.getElementById('mascotAura').classList.toggle('vip-aura', !!deckObj?.vip);
+        updateDeckHero();
         renderDecks();
       });
     });
@@ -379,6 +314,7 @@
       SoundFX.tap();
       document.querySelectorAll('#playModeSwitch .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
       state.playMode = b.dataset.mode;
+      updateDeckHero();
       if (state.playMode === 'online') {
         document.querySelector('.dock-item[data-tab="arena"]').click();
         document.querySelector('#arenaModeSwitch .seg-btn[data-amode="online"]').click();
@@ -1342,6 +1278,6 @@
   }
 
   trackEvent('app_open');
-  initMascotParticles();
+  updateDeckHero();
   loadProfile();
 })();

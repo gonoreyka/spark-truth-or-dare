@@ -44,12 +44,29 @@
         <button class="seg-btn" data-mode="online" type="button">Онлайн</button>
       </div>
 
-      <!-- Alive Mascot Stage -->
-      <div class="mascot-hero" id="mascotHero" role="button" tabindex="0" aria-label="Нажмите на Спарка">
-        <canvas id="sparkParticles" class="mascot-particles"></canvas>
-        <div class="mascot-aura" id="mascotAura"></div>
-        <img id="sparkMascotImg" class="mascot-img" src="/spark-mascot.png" alt="Spark" />
-        <div id="mascotQuip" class="mascot-quip">Готовы зажечь?</div>
+      <!-- Interactive 3-Layer Hero Card Stack -->
+      <div class="deck-hero" id="deckHero" role="button" tabindex="0" aria-label="Вытянуть случайную карту">
+        <div class="deck-layer layer-3"></div>
+        <div class="deck-layer layer-2"></div>
+        <div class="deck-layer layer-1" id="deckHeroCard">
+          <div class="hero-top-row">
+            <span class="hero-tag" id="heroDeckTag">КЛАССИКА</span>
+            <span class="hero-mode-pill" id="heroModeLabel">Вдвоём</span>
+          </div>
+          <div class="hero-center">
+            <div class="hero-brand-mark" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h1 class="hero-headline" id="heroDeckTitle">Классика Spark</h1>
+            <p class="hero-desc" id="heroDeckDesc">Нажми на карту или выбери Правду / Действие ниже</p>
+          </div>
+          <div class="hero-bottom-row">
+            <span class="hero-hint">Тапни карту — мгновенный старт</span>
+            <span class="hero-arrow" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </span>
+          </div>
+        </div>
       </div>
 
       <div class="row-between">
