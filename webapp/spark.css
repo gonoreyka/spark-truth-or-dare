@@ -557,3 +557,253 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .ambient-orb, .grid-3x3.shake { animation: none !important; }
   .wheel-svg { transition: none !important; }
 }
+
+/* =========================================================
+   APP STORE MINIMALISM OVERRIDE (TIID + Reveal Questions)
+   ========================================================= */
+:root {
+  --bg-obsidian: #09090D;
+  --surface-card: #181A22;
+  --surface-row: #15161E;
+}
+
+body {
+  background-color: var(--bg-obsidian);
+  background-image: radial-gradient(circle at 50% -10%, rgba(236, 72, 153, 0.16) 0%, rgba(9, 9, 13, 0) 58%);
+}
+
+[data-theme="light"] body {
+  background-color: #F6F7FB;
+  background-image: radial-gradient(circle at 50% -10%, rgba(236, 72, 153, 0.10) 0%, rgba(246, 247, 251, 0) 58%);
+}
+
+.topbar {
+  height: 52px;
+  padding: 6px 14px;
+}
+
+/* 2-State Play Tab */
+#tab-play {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 150px);
+}
+
+#tab-play:not(.has-active-card) .play-card-view {
+  display: none;
+}
+
+#tab-play.has-active-card .play-turn-view {
+  display: none;
+}
+
+/* State A: TIID Turn Choice View */
+.play-turn-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 0 8px;
+  gap: 20px;
+}
+
+.turn-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 12px;
+}
+
+.turn-player-name {
+  font-size: clamp(32px, 8vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+.turn-sub {
+  margin: 10px 0 0;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.turn-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tiid-card {
+  width: 100%;
+  min-height: 86px;
+  padding: 20px 22px;
+  border-radius: 24px;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #FFFFFF;
+  cursor: pointer;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.16s ease;
+}
+
+.tiid-card:active {
+  transform: scale(0.975);
+}
+
+.tiid-card.truth {
+  background: linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%);
+}
+
+.tiid-card.dare {
+  background: linear-gradient(135deg, #E11D48 0%, #F97316 100%);
+}
+
+.tiid-card-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.tiid-icon-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tiid-label {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.tiid-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pill-random {
+  align-self: center;
+  margin-top: 4px;
+  padding: 10px 18px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+[data-theme="light"] .pill-random {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.05);
+}
+
+/* State B: Reveal Questions Card View */
+.play-card-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.card-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.play-card-view .live-stage {
+  position: relative;
+  background: var(--surface-card);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 28px;
+  padding: 30px 22px;
+  min-height: 270px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.42);
+}
+
+[data-theme="light"] .play-card-view .live-stage {
+  background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.10);
+}
+
+.play-card-view .stage-prompt {
+  font-size: clamp(21px, 5.4vw, 25px);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.cta-done {
+  width: 100%;
+  height: 56px;
+  border-radius: 28px;
+  border: none;
+  background: linear-gradient(135deg, #F97316 0%, #E11D48 100%);
+  color: #FFFFFF;
+  font-size: 17px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(236, 72, 153, 0.32);
+  transition: transform 0.15s ease;
+}
+
+.cta-done:active {
+  transform: scale(0.98);
+}
+
+.play-card-view .orbit-tools {
+  justify-content: center;
+  gap: 12px;
+}
+
+.impulse-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* TIID Mode List in Deck Sheet */
+.deck-item {
+  background: var(--surface-row);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 20px;
+  padding: 14px 16px;
+}
+
+[data-theme="light"] .deck-item {
+  background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.08);
+}

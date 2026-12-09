@@ -423,7 +423,26 @@
     }, 1000);
   }
 
+  function setPlayCardVisible(visible) {
+    const tab = document.getElementById('tab-play');
+    if (tab) tab.classList.toggle('has-active-card', !!visible);
+    const turnName = document.getElementById('turnPlayerName');
+    const turnSub = document.getElementById('turnSubLabel');
+    if (turnName) {
+      if (state.playMode === 'party' && state.partyPlayers.length) {
+        const cur = state.partyPlayers[state.partyTurnIdx % state.partyPlayers.length];
+        turnName.textContent = cur ? cur.name : (state.lang === 'en' ? 'Your turn' : 'Твой ход');
+      } else {
+        turnName.textContent = state.lang === 'en' ? 'Your turn' : 'Твой ход';
+      }
+    }
+    if (turnSub) {
+      turnSub.textContent = state.lang === 'en' ? 'Choose truth or dare' : 'Выбери правду или действие';
+    }
+  }
+
   function renderTaskOnStage(taskObj) {
+    setPlayCardVisible(true);
     state.currentTask = taskObj;
     const badge = document.getElementById('taskBadge');
     badge.textContent = taskObj.kind === 'dare' ? (state.lang === 'en' ? 'DARE' : 'ДЕЙСТВИЕ') : (state.lang === 'en' ? 'TRUTH' : 'ПРАВДА');
@@ -471,6 +490,8 @@
   document.getElementById('btnTruth').addEventListener('click', () => drawTask('truth'));
   document.getElementById('btnDare').addEventListener('click', () => drawTask('dare'));
   document.getElementById('btnRandom').addEventListener('click', () => drawTask('random'));
+  const btnBackToTurn = document.getElementById('btnBackToTurn');
+  if (btnBackToTurn) btnBackToTurn.addEventListener('click', () => setPlayCardVisible(false));
 
   // Kinetic Horizontal Swipe directly on Open Stage
   (() => {
