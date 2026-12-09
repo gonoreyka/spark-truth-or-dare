@@ -163,4 +163,46 @@ EN_CATEGORIES = {
             {"text": "Write 3 verbs that best describe you in bed.", "mode": "both"},
         ],
     },
+    "razvrat_21": {
+        "title": "Adult Heat 21+",
+        "emoji": "🔞",
+        "vip": True,
+        "truth": [
+            {"text": "What is the boldest sexual fantasy you have ever wanted to act out tonight?", "mode": "both"},
+            {"text": "Which body part of your partner drives you crazy within seconds of touch?", "mode": "duo"},
+            {"text": "Favorite position where you lose complete control?", "mode": "both"},
+            {"text": "What turns you on faster: dirty whispers, rough hands, or intense eye contact?", "mode": "both"},
+            {"text": "Where is the riskiest place you have ever hooked up or almost got caught?", "mode": "both"},
+            {"text": "Do you prefer taking full control in bed or surrendering completely?", "mode": "both"},
+            {"text": "What kink or roleplay scenario is at the very top of your wishlist?", "mode": "both"},
+            {"text": "What was the most unforgettable intimate night you have ever had?", "mode": "both"},
+        ],
+        "dare": [
+            {"text": "Lean in close to a player's ear and whisper your boldest midnight desire.", "mode": "both"},
+            {"text": "Remove or unbutton one item of clothing (above the waist/collarbone) for one round.", "mode": "both"},
+            {"text": "Trace your fingertips slowly along your partner's neck and collarbone for 15 seconds.", "mode": "duo"},
+            {"text": "Make intense silent eye contact from inches away for 20 seconds without smiling.", "mode": "both"},
+            {"text": "Leave a passionate kiss on your partner's neck or wrist right now.", "mode": "duo"},
+            {"text": "Give your partner a 30-second sensual back and shoulder rub.", "mode": "duo"},
+        ],
+    },
 }
+
+_EN_META = {
+    "classic": ("Classic", "🎯", False),
+    "party": ("Party", "🎉", False),
+    "confessions": ("Confessions", "💬", False),
+    "romantic": ("Romance", "💞", False),
+    "philosophical": ("Deep Talk", "🧠", False),
+    "funny": ("Comedy", "😂", False),
+    "voice_tasks": ("Voice 18+", "🎥", True),
+    "extreme": ("Extreme 18+", "😈", True),
+    "hardcore": ("Hardcore 18+", "🔥", True),
+    "intimate_18": ("Intimate 18+", "🌶️", True),
+    "razvrat_21": ("Adult Heat 21+", "🔞", True),
+}
+for _k, _meta in _EN_META.items():
+    if _k in EN_CATEGORIES:
+        EN_CATEGORIES[_k].setdefault("title", _meta[0])
+        EN_CATEGORIES[_k].setdefault("emoji", _meta[1])
+        EN_CATEGORIES[_k].setdefault("vip", _meta[2])

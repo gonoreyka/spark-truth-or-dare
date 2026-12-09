@@ -1559,3 +1559,289 @@ def get_disliked_task_hashes(user_id: int) -> set[str]:
             (user_id,),
         ).fetchall()
         return {r["task_hash"] for r in rows}
+
+
+SHOP_PRICES = {
+    "bailout_sc": 600,
+    "unpenalty": 300,
+    "trial_vip": 2500,
+}
+
+
+def reset_disliked_tasks(user_id: int) -> int:
+    if not user_id:
+        return 0
+    with _connect() as conn:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS user_task_feedback (
+                user_id INTEGER NOT NULL,
+                task_hash TEXT NOT NULL,
+                vote INTEGER NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, task_hash)
+            )"""
+        )
+        cur = conn.execute(
+            "DELETE FROM user_task_feedback WHERE user_id = ? AND vote = -1",
+            (user_id,),
+        )
+        return int(cur.rowcount or 0)
+
+
+def _ensure_confessions_tables(conn) -> None:
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS confessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            author_id INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            fire INTEGER DEFAULT 0,
+            heart INTEGER DEFAULT 0,
+            shock INTEGER DEFAULT 0,
+            hidden INTEGER DEFAULT 0,
+            reports INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS confession_reactions (
+            confession_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            reaction TEXT NOT NULL,
+            PRIMARY KEY (confession_id, user_id)
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS confession_reports (
+            confession_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            PRIMARY KEY (confession_id, user_id)
+        )"""
+    )
+
+
+def get_confessions_feed(limit: int = 20, viewer_id: int = 0) -> list[dict]:
+    with _connect() as conn:
+        _ensure_confessions_tables(conn)
+        rows = conn.execute(
+            """SELECT id, author_id, text, fire, heart, shock, reports, created_at
+               FROM confessions
+               WHERE hidden = 0
+               ORDER BY id DESC
+               LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        my_rx = {}
+        if viewer_id:
+            rx_rows = conn.execute(
+                "SELECT confession_id, reaction FROM confession_reactions WHERE user_id = ?",
+                (viewer_id,),
+            ).fetchall()
+            my_rx = {r["confession_id"]: r["reaction"] for r in rx_rows}
+        return [
+            {
+                "id": r["id"],
+                "text": r["text"],
+                "fire": int(r["fire"] or 0),
+                "heart": int(r["heart"] or 0),
+                "shock": int(r["shock"] or 0),
+                "my_reaction": my_rx.get(r["id"], ""),
+            }
+            for r in rows
+        ]
+
+
+def get_confession_by_offset(offset: int = 0, viewer_id: int = 0) -> tuple[dict | None, int, int]:
+    feed = get_confessions_feed(limit=100, viewer_id=viewer_id)
+    total = len(feed)
+    if total == 0:
+        return None, 0, 0
+    idx = offset % total
+    return feed[idx], idx, total
+
+
+def add_confession(author_id: int, text: str) -> tuple[bool, int | str]:
+    clean = (text or "").strip()
+    if len(clean) < 10:
+        return False, "too_short"
+    low = clean.lower()
+    if "@" in clean or "http://" in low or "https://" in low or "t.me/" in low:
+        return False, "links_forbidden"
+    with _connect() as conn:
+        _ensure_confessions_tables(conn)
+        row = conn.execute("SELECT banned FROM users WHERE user_id = ?", (author_id,)).fetchone()
+        if row and row["banned"]:
+            return False, "banned"
+        cur = conn.execute(
+            "INSERT INTO confessions (author_id, text) VALUES (?, ?)",
+            (author_id, clean[:500]),
+        )
+        return True, int(cur.lastrowid)
+
+
+def _inc_confession_col(conn, cid: int, rx: str, delta: int) -> None:
+    if rx == "fire":
+        conn.execute("UPDATE confessions SET fire = MAX(0, fire + ?) WHERE id = ?", (delta, cid))
+    elif rx == "heart":
+        conn.execute("UPDATE confessions SET heart = MAX(0, heart + ?) WHERE id = ?", (delta, cid))
+    elif rx == "shock":
+        conn.execute("UPDATE confessions SET shock = MAX(0, shock + ?) WHERE id = ?", (delta, cid))
+
+
+def react_confession(cid: int, user_id: int, reaction: str) -> dict | None:
+    if reaction not in ("fire", "heart", "shock") or not cid:
+        return None
+    with _connect() as conn:
+        _ensure_confessions_tables(conn)
+        row = conn.execute("SELECT * FROM confessions WHERE id = ? AND hidden = 0", (cid,)).fetchone()
+        if not row:
+            return None
+        prev = conn.execute(
+            "SELECT reaction FROM confession_reactions WHERE confession_id = ? AND user_id = ?",
+            (cid, user_id),
+        ).fetchone()
+        prev_rx = prev["reaction"] if prev else None
+        if prev_rx == reaction:
+            conn.execute(
+                "DELETE FROM confession_reactions WHERE confession_id = ? AND user_id = ?",
+                (cid, user_id),
+            )
+            _inc_confession_col(conn, cid, reaction, -1)
+            my_rx = ""
+        else:
+            if prev_rx:
+                _inc_confession_col(conn, cid, prev_rx, -1)
+            conn.execute(
+                """INSERT INTO confession_reactions (confession_id, user_id, reaction)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT(confession_id, user_id) DO UPDATE SET reaction = excluded.reaction""",
+                (cid, user_id, reaction),
+            )
+            _inc_confession_col(conn, cid, reaction, 1)
+            my_rx = reaction
+        upd = conn.execute("SELECT id, text, fire, heart, shock FROM confessions WHERE id = ?", (cid,)).fetchone()
+        if not upd:
+            return None
+        return {
+            "id": upd["id"],
+            "text": upd["text"],
+            "fire": int(upd["fire"] or 0),
+            "heart": int(upd["heart"] or 0),
+            "shock": int(upd["shock"] or 0),
+            "my_reaction": my_rx,
+        }
+
+
+def report_confession(cid: int, user_id: int) -> tuple[bool, dict | None, bool]:
+    if not cid:
+        return False, None, False
+    with _connect() as conn:
+        _ensure_confessions_tables(conn)
+        exists = conn.execute(
+            "SELECT 1 FROM confession_reports WHERE confession_id = ? AND user_id = ?",
+            (cid, user_id),
+        ).fetchone()
+        row = conn.execute("SELECT id, author_id, text, reports FROM confessions WHERE id = ?", (cid,)).fetchone()
+        if exists or not row:
+            return False, dict(row) if row else None, False
+        conn.execute(
+            "INSERT INTO confession_reports (confession_id, user_id) VALUES (?, ?)",
+            (cid, user_id),
+        )
+        new_reports = int(row["reports"] or 0) + 1
+        auto_hidden = new_reports >= 3
+        conn.execute(
+            "UPDATE confessions SET reports = ?, hidden = CASE WHEN ? >= 3 THEN 1 ELSE hidden END WHERE id = ?",
+            (new_reports, new_reports, cid),
+        )
+        return True, {"id": row["id"], "author_id": row["author_id"], "text": row["text"]}, auto_hidden
+
+
+def hide_confession(cid: int) -> None:
+    if not cid:
+        return
+    with _connect() as conn:
+        _ensure_confessions_tables(conn)
+        conn.execute("UPDATE confessions SET hidden = 1 WHERE id = ?", (cid,))
+
+
+def _ensure_compat_table(conn) -> None:
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS compat_sessions (
+            code TEXT PRIMARY KEY,
+            creator_id INTEGER NOT NULL,
+            creator_name TEXT NOT NULL,
+            creator_answers TEXT NOT NULL,
+            partner_id INTEGER DEFAULT 0,
+            partner_name TEXT DEFAULT '',
+            partner_answers TEXT DEFAULT '[]',
+            score_pct INTEGER DEFAULT 0,
+            matches INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )"""
+    )
+
+
+def compute_compatibility_score(ans1: list[int], ans2: list[int], seed: int = 0) -> tuple[int, int]:
+    matches = sum(1 for x, y in zip(ans1, ans2) if x == y)
+    total = max(1, min(len(ans1), len(ans2)))
+    base = 52 + int((matches / total) * 42) + (seed % 6)
+    return min(99, max(50, base)), matches
+
+
+def create_compat_session(creator_id: int, name1: str, answers1: list[int]) -> str:
+    import secrets
+    code = "CP" + secrets.token_hex(2).upper()
+    with _connect() as conn:
+        _ensure_compat_table(conn)
+        conn.execute(
+            """INSERT OR REPLACE INTO compat_sessions (code, creator_id, creator_name, creator_answers)
+               VALUES (?, ?, ?, ?)""",
+            (code, creator_id, name1 or "Player 1", json.dumps(answers1)),
+        )
+    return code
+
+
+def get_compat_session(code: str) -> dict | None:
+    with _connect() as conn:
+        _ensure_compat_table(conn)
+        row = conn.execute("SELECT * FROM compat_sessions WHERE code = ?", (code.upper(),)).fetchone()
+        if not row:
+            return None
+        return {
+            "code": row["code"],
+            "creator_id": int(row["creator_id"]),
+            "creator_name": row["creator_name"],
+            "creator_answers": json.loads(row["creator_answers"] or "[]"),
+            "partner_id": int(row["partner_id"] or 0),
+            "partner_name": row["partner_name"] or "",
+            "partner_answers": json.loads(row["partner_answers"] or "[]"),
+            "score_pct": int(row["score_pct"] or 0),
+            "matches": int(row["matches"] or 0),
+        }
+
+
+def complete_compat_session(code: str, partner_id: int, name2: str, answers2: list[int]) -> dict | None:
+    with _connect() as conn:
+        _ensure_compat_table(conn)
+        row = conn.execute("SELECT * FROM compat_sessions WHERE code = ?", (code.upper(),)).fetchone()
+        if not row:
+            return None
+        ans1 = json.loads(row["creator_answers"] or "[]")
+        pct, matches = compute_compatibility_score(ans1, answers2, seed=int(row["creator_id"]) + partner_id)
+        conn.execute(
+            """UPDATE compat_sessions
+               SET partner_id = ?, partner_name = ?, partner_answers = ?, score_pct = ?, matches = ?
+               WHERE code = ?""",
+            (partner_id, name2 or "Player 2", json.dumps(answers2), pct, matches, code.upper()),
+        )
+        return {
+            "code": row["code"],
+            "creator_id": int(row["creator_id"]),
+            "creator_name": row["creator_name"],
+            "creator_answers": ans1,
+            "partner_id": partner_id,
+            "partner_name": name2 or "Player 2",
+            "partner_answers": answers2,
+            "score_pct": pct,
+            "matches": matches,
+        }

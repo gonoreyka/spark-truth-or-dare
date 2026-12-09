@@ -139,6 +139,8 @@
   // --- Decks & Catalogs ---
   const DECKS = [
     { id: 'classic', label: 'Классика', icon: '🎯', desc: 'Лёгкие вопросы и задания для старта', heat: 1 },
+    { id: 'all_combo', label: 'Вся коллекция', icon: '👑', desc: 'Комбо абсолютно всех заданий и колод (1000+ карт)', heat: 4, vip: true },
+    { id: 'razvrat_21', label: 'Разврат 21+', icon: '🔞', desc: 'Максимально откровенная эротика для взрослых', heat: 4, vip: true },
     { id: 'romantic', label: 'Романтика', icon: '💞', desc: 'Флирт, сближение и искренние признания', heat: 2 },
     { id: 'party', label: 'Вечеринка', icon: '🎉', desc: 'Драйв и челленджи для компании', heat: 2 },
     { id: 'funny', label: 'Ржака', icon: '😂', desc: 'Абсурдные и смешные ситуации', heat: 1 },
@@ -226,6 +228,47 @@
   document.getElementById('btnBalance').addEventListener('click', () => {
     SoundFX.tap();
     document.querySelector('.dock-item[data-tab="vip"]').click();
+  });
+
+  function openProfileModal() {
+    SoundFX.tap();
+    const p = state.profile || {};
+    document.getElementById('profAvatar').textContent = UNAME.slice(0, 1).toUpperCase();
+    document.getElementById('profName').textContent = UNAME;
+    document.getElementById('profTitle').textContent = p.active_title || p.title || '⚡ Искра';
+    const vipPill = document.getElementById('profVipPill');
+    vipPill.textContent = p.vip ? 'VIP 18+ Активен 👑' : 'Базовый';
+    document.getElementById('profSC').textContent = (p.score ?? 0).toLocaleString('ru-RU');
+    document.getElementById('profStreak').textContent = p.streak ?? 0;
+    document.getElementById('profDuels').textContent = p.duels_won ?? 0;
+    document.getElementById('profXP').textContent = p.weekly_xp ?? 0;
+    document.getElementById('profileSheet').classList.remove('hidden');
+  }
+  const profBadge = document.getElementById('profileBadge');
+  if (profBadge) {
+    profBadge.addEventListener('click', openProfileModal);
+    profBadge.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openProfileModal(); });
+  }
+  document.getElementById('btnCloseProfile')?.addEventListener('click', () => document.getElementById('profileSheet').classList.add('hidden'));
+  document.getElementById('profileSheet')?.addEventListener('click', (e) => {
+    if (e.target.id === 'profileSheet') e.target.classList.add('hidden');
+  });
+  document.getElementById('btnProfVip')?.addEventListener('click', () => {
+    document.getElementById('profileSheet').classList.add('hidden');
+    document.querySelector('.dock-item[data-tab="vip"]').click();
+  });
+  document.getElementById('btnProfShare')?.addEventListener('click', () => {
+    document.getElementById('profileSheet').classList.add('hidden');
+    document.getElementById('btnShareRef').click();
+  });
+  document.getElementById('btnProfResetHidden')?.addEventListener('click', async () => {
+    SoundFX.tap();
+    try {
+      const r = await api('/api/task/feedback/reset', { method: 'POST', body: JSON.stringify({ user_id: UID }) });
+      showToast(r.cleared ? `Возвращено карт: ${r.cleared}` : 'Скрытых карт пока нет');
+    } catch {
+      showToast('Не удалось обновить');
+    }
   });
 
   const updateSoundIcon = () => {

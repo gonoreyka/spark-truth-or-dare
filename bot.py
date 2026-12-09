@@ -3500,6 +3500,7 @@ async def main() -> None:
             "unlocked_quizzes": u_quizzes,
             "weekly_xp": int(row["weekly_xp"] or 0),
             "couple_streak": int(row["couple_streak"] or 0),
+            "duels_won": int(row["duels_won"] or 0) if "duels_won" in row.keys() else 0,
             "inventory": {
                 "shields": int(row["bailout_shields"] or 0),
                 "mirrors": int(row["mirror_items"] or 0),
@@ -3686,19 +3687,61 @@ async def main() -> None:
             })
 
         cat_source = EN_CATEGORIES if (lang == "en" and EN_CATEGORIES) else CATEGORIES
+        if cat == "all_combo":
+            if not vip_active:
+                return web.json_response({
+                    "id": None,
+                    "category": "all_combo",
+                    "category_title": "All Collection" if lang == "en" else "Вся коллекция",
+                    "emoji": "👑",
+                    "kind": kind,
+                    "locked": True,
+                    "text": f"🔒 {'Unlock in VIP 18+' if lang == 'en' else 'Доступно в VIP 18+'}",
+                    "twist": "",
+                })
+            combo_pool = []
+            for cobj in cat_source.values():
+                for item in cobj.get(kind, []):
+                    combo_pool.append(item["text"] if isinstance(item, dict) else str(item))
+            if lang != "en":
+                for dobj in tasks_extended.SCOINS_DECKS.values():
+                    for txt in dobj.get(kind, []):
+                        combo_pool.append(txt)
+            chosen_text = pick_non_repeating(uid or 0, _filter_disliked(combo_pool))
+            tid = _issue_web_task(uid, True)
+            return web.json_response({
+                "id": tid,
+                "category": "all_combo",
+                "category_title": "All Collection" if lang == "en" else "Вся коллекция",
+                "emoji": "👑",
+                "kind": kind,
+                "locked": False,
+                "text": chosen_text,
+                "twist": pick_twist(kind, lang),
+            })
+
+        def _cat_meta(k: str, cobj: dict) -> tuple[bool, str, str]:
+            base = CATEGORIES.get(k, {})
+            return (
+                bool(cobj.get("vip", base.get("vip", False))),
+                str(cobj.get("title", base.get("title", k.title()))),
+                str(cobj.get("emoji", base.get("emoji", "⚡"))),
+            )
+
         if cat == "mix":
-            avail_keys = [k for k, c in cat_source.items() if not c["vip"] or vip_active]
+            avail_keys = [k for k, c in cat_source.items() if not _cat_meta(k, c)[0] or vip_active]
             cat = random.choice(avail_keys) if avail_keys else "classic"
         elif cat not in cat_source:
             cat = "classic"
 
         cat_obj = cat_source[cat]
-        if cat_obj["vip"] and not vip_active:
+        is_vip_cat, cat_title, cat_emoji = _cat_meta(cat, cat_obj)
+        if is_vip_cat and not vip_active:
             return web.json_response({
                 "id": None,
                 "category": cat,
-                "category_title": cat_obj["title"],
-                "emoji": cat_obj["emoji"],
+                "category_title": cat_title,
+                "emoji": cat_emoji,
                 "kind": kind,
                 "locked": True,
                 "text": f"🔒 {'Unlock in VIP 18+' if lang == 'en' else 'Доступно в VIP 18+'}",
@@ -3706,12 +3749,12 @@ async def main() -> None:
             })
 
         chosen_item = pick_non_repeating(uid or 0, _filter_disliked(cat_obj[kind], text_fn=lambda x: x["text"]), text_fn=lambda x: x["text"])
-        tid = _issue_web_task(uid, bool(cat_obj["vip"]))
+        tid = _issue_web_task(uid, is_vip_cat)
         return web.json_response({
             "id": tid,
             "category": cat,
-            "category_title": cat_obj["title"],
-            "emoji": cat_obj["emoji"],
+            "category_title": cat_title,
+            "emoji": cat_emoji,
             "kind": kind,
             "locked": False,
             "text": chosen_item["text"],
@@ -4070,8 +4113,21 @@ async def main() -> None:
             db.set_task_feedback(uid, text, vote)
         return web.json_response({"ok": True, "vote": vote})
 
+    async def handle_api_task_feedback_reset(request: web.Request) -> web.Response:
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+        raw_uid = int(data.get("user_id") or 0)
+        uid, _ = _verify_tma_user(request, raw_uid, "Player")
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
+        cleared = db.reset_disliked_tasks(uid) if uid > 0 else 0
+        return web.json_response({"ok": True, "cleared": cleared})
+
     app.router.add_get("/api/task", handle_api_task)
     app.router.add_post("/api/task/feedback", handle_api_task_feedback)
+    app.router.add_post("/api/task/feedback/reset", handle_api_task_feedback_reset)
     app.router.add_get("/api/profile", handle_api_profile)
     app.router.add_post("/api/complete", handle_api_complete)
     app.router.add_post("/api/bonus", handle_api_bonus)

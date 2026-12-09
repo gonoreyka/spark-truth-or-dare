@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/spark.css?v=20261209c" />
+  <link rel="stylesheet" href="/spark.css?v=20261209d" />
 </head>
 <body>
   <div class="ambient-canvas" aria-hidden="true">
@@ -20,7 +20,7 @@
 
   <!-- Minimal Translucent Topbar -->
   <header class="topbar">
-    <div class="topbar-left" id="profileBadge">
+    <div class="topbar-left" id="profileBadge" role="button" tabindex="0" aria-label="Открыть профиль">
       <div class="avatar-orb" id="avatarInitial">S</div>
       <div class="user-meta">
         <span class="user-name" id="userName">Игрок</span>
@@ -462,6 +462,38 @@
     </div>
   </div>
 
+  <!-- Profile Sheet -->
+  <div id="profileSheet" class="sheet-backdrop hidden">
+    <div class="bottom-sheet liquid-glass">
+      <div class="sheet-handle"></div>
+      <div class="row-between">
+        <h2 class="screen-title">Профиль игрока</h2>
+        <button class="circle-btn" id="btnCloseProfile" type="button" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="profile-hero">
+        <div class="profile-avatar-lg" id="profAvatar">S</div>
+        <h3 class="screen-title" id="profName">Игрок</h3>
+        <div class="row-gap">
+          <span class="subtle-pill" id="profTitle">Искра</span>
+          <span class="gold-pill" id="profVipPill">Обычный</span>
+        </div>
+      </div>
+      <div class="profile-stats-grid">
+        <div class="stat-tile"><div class="stat-val tabular" id="profSC">0</div><div class="caption">SCoins</div></div>
+        <div class="stat-tile"><div class="stat-val tabular" id="profStreak">0</div><div class="caption">Серия дней</div></div>
+        <div class="stat-tile"><div class="stat-val tabular" id="profDuels">0</div><div class="caption">Побед в дуэлях</div></div>
+        <div class="stat-tile"><div class="stat-val tabular" id="profXP">0</div><div class="caption">XP недели</div></div>
+      </div>
+      <div class="vip-cta-wrap">
+        <button class="btn-primary-pill" id="btnProfVip" type="button">Открыть Spark VIP 18+</button>
+        <button class="btn-ghost-pill" id="btnProfShare" type="button">Позвать друга (+150 SC)</button>
+        <button class="btn-ghost-pill" id="btnProfResetHidden" type="button">Вернуть скрытые задания</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Liquid-Glass 4-Tab Pill Dock -->
   <nav class="glass-dock liquid-glass" aria-label="Навигация">
     <button class="dock-item active" data-tab="play" type="button">
@@ -482,6 +514,6 @@
     </button>
   </nav>
 
-  <script src="/spark.js?v=20261209c"></script>
+  <script src="/spark.js?v=20261209d"></script>
 </body>
 </html>
