@@ -1,20 +1,332 @@
 <!DOCTYPE html>
-<html lang="ru" class="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Spark — Правда или действие</title>
-    <meta name="description" content="Минималистичная Telegram Mini App игра «Правда или действие» с живой 3D-моделью Спарка, комбо-системой, оффлайн-вечеринкой, дуэлями, стеной признаний, тестом совместимости и колесом фортуны." />
-    <meta property="og:title" content="Spark — Правда или действие" />
-    <meta property="og:description" content="Живой 3D-Спарк, 14 колод и 1400+ заданий, комбо-лихорадка, бутылочка для компании, дуэли 1 на 1 и стена признаний." />
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="/assets/index-BsCCwutR.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-CJYY3v1w.css">
-  </head>
-  <body class="bg-[#09090D] text-[#F4F5F8] antialiased selection:bg-[#38BDF8]/30 selection:text-white">
-    <div id="root"></div>
-  </body>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Spark — Правда или Действие</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+  <link rel="stylesheet" href="/spark.css" />
+</head>
+<body>
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <!-- Top Minimal Header (Max 2 elements) -->
+  <header class="topbar">
+    <div class="topbar-left" id="profileBadge">
+      <div class="avatar-dot" id="avatarInitial">S</div>
+      <div class="user-meta">
+        <span class="user-name" id="userName">Игрок</span>
+        <span class="user-sub" id="userSub">🔥 0 · ⚡ Искра</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="pill-balance" id="btnBalance" type="button" aria-label="Баланс SCoins">
+        <span class="coin-dot"></span>
+        <span id="scBalance" class="tabular">0 SC</span>
+      </button>
+      <button class="icon-btn" id="btnSound" type="button" aria-label="Звук">
+        <svg id="soundIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="soundIconOff" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="viewport" id="viewport">
+    <!-- TAB 1: ИГРА -->
+    <section id="tab-play" class="tab-panel active">
+      <div class="segmented" id="playModeSwitch">
+        <button class="seg-btn active" data-mode="couple" type="button">Вдвоём</button>
+        <button class="seg-btn" data-mode="party" type="button">Компания</button>
+        <button class="seg-btn" data-mode="online" type="button">Онлайн</button>
+      </div>
+
+      <!-- 3D Animated Mascot Stage -->
+      <div class="mascot-hero" id="mascotHero">
+        <div class="mascot-aura" id="mascotAura"></div>
+        <model-viewer
+          id="sparkModel"
+          class="mascot-media"
+          src="/spark.glb"
+          poster="/spark-mascot.png"
+          alt="Spark 3D Mascot"
+          autoplay
+          animation-name="Idle"
+          camera-controls
+          disable-zoom
+          interaction-prompt="none"
+          shadow-intensity="0.4"
+          exposure="1.15"
+        ></model-viewer>
+      </div>
+
+      <!-- Horizontal Snap Deck Selector -->
+      <div class="section-label">Колода</div>
+      <div class="deck-strip" id="deckStrip"></div>
+
+      <!-- Primary Action Dock -->
+      <div class="action-dock">
+        <button class="btn-truth" id="btnTruth" type="button">Правда</button>
+        <button class="btn-dare" id="btnDare" type="button">Действие</button>
+      </div>
+      <button class="btn-ghost-full" id="btnRandom" type="button">Случайный выбор (+5 SC)</button>
+    </section>
+
+    <!-- TAB 2: АРЕНА -->
+    <section id="tab-arena" class="tab-panel">
+      <div class="segmented" id="arenaModeSwitch">
+        <button class="seg-btn active" data-amode="local" type="button">На одном экране</button>
+        <button class="seg-btn" data-amode="online" type="button">Онлайн по ссылке</button>
+      </div>
+
+      <div id="onlineRoomBar" class="online-bar hidden">
+        <div class="online-row">
+          <span class="caption">Код комнаты: <strong id="roomCodeLabel" class="tabular">—</strong></span>
+          <div class="online-actions">
+            <button class="chip-btn" id="btnCreateRoom" type="button">Создать</button>
+            <button class="chip-btn accent" id="btnInviteRoom" type="button">Пригласить</button>
+          </div>
+        </div>
+        <div class="join-row">
+          <input id="joinCodeInput" class="clean-input" placeholder="Ввести код (напр. SP84K2)" maxlength="8" />
+          <button class="chip-btn" id="btnJoinRoom" type="button">Войти</button>
+        </div>
+      </div>
+
+      <div class="arena-setup-strip">
+        <select id="arenaDeckSelect" class="clean-select" aria-label="Колода наказаний">
+          <option value="classic">Классика</option>
+          <option value="romantic">Флирт</option>
+          <option value="party">Вечеринка</option>
+          <option value="intimate">18+ Интим 🔒</option>
+        </select>
+        <select id="arenaStakeSelect" class="clean-select" aria-label="Ставка">
+          <option value="0">Без ставки</option>
+          <option value="100">100 SC</option>
+          <option value="500">500 SC</option>
+          <option value="gift15">Трофей 15 ⭐</option>
+        </select>
+      </div>
+
+      <div class="game-pills" id="arenaGameTabs">
+        <button class="pill-chip active" data-game="tictac" type="button">Крестики 3×3</button>
+        <button class="pill-chip" data-game="mines" type="button">Искры-Мины</button>
+        <button class="pill-chip" data-game="reflex" type="button">Реакция</button>
+        <button class="pill-chip" data-game="desire" type="button">Тайное совпадение</button>
+        <button class="pill-chip" data-game="quiz" type="button">Правда или Ложь</button>
+      </div>
+
+      <div id="arenaStage" class="arena-stage"></div>
+    </section>
+
+    <!-- TAB 3: СОЦИАЛКА -->
+    <section id="tab-social" class="tab-panel">
+      <div class="segmented" id="socialSubSwitch">
+        <button class="seg-btn active" data-sub="confessions" type="button">Признания</button>
+        <button class="seg-btn" data-sub="compat" type="button">Совместимость</button>
+        <button class="seg-btn" data-sub="league" type="button">Лига недели</button>
+      </div>
+
+      <div id="social-confessions" class="sub-view active">
+        <div class="row-between">
+          <span class="section-label">Анонимная стена</span>
+          <button class="chip-btn accent" id="btnNewConfession" type="button">+ Написать</button>
+        </div>
+        <div id="confessionsList" class="editorial-list"></div>
+      </div>
+
+      <div id="social-compat" class="sub-view">
+        <div class="compat-box">
+          <svg class="compat-ring" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" class="ring-bg" />
+            <circle cx="60" cy="60" r="52" class="ring-fg" id="compatCircle" />
+          </svg>
+          <div class="compat-pct tabular" id="compatPct">0%</div>
+        </div>
+        <div class="compat-inputs">
+          <input id="compatName1" class="clean-input" placeholder="Твоё имя" />
+          <input id="compatName2" class="clean-input" placeholder="Имя партнёра" />
+        </div>
+        <button class="btn-primary-cta" id="btnCalcCompat" type="button">Проверить совместимость</button>
+        <p id="compatResultText" class="caption center-text"></p>
+      </div>
+
+      <div id="social-league" class="sub-view">
+        <div class="couple-streak-bar">
+          <div>
+            <div class="row-title">Серия дней вдвоём: <span id="coupleStreakVal" class="tabular">0</span> 🔥</div>
+            <div class="caption">Играйте 3+ карты в день</div>
+          </div>
+          <button class="chip-btn" id="btnFreezeStreak" type="button">Заморозить · 12 ⭐</button>
+        </div>
+        <div class="section-label">Топ-20 недели</div>
+        <div id="leagueList" class="editorial-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: БОНУСЫ -->
+    <section id="tab-bonus" class="tab-panel">
+      <div class="wheel-wrap">
+        <div class="wheel-pointer"></div>
+        <div class="wheel-disc" id="wheelDisc"></div>
+        <button class="wheel-center" id="btnSpinWheel" type="button">КРУТИТЬ</button>
+      </div>
+      <div class="bonus-actions">
+        <button class="btn-primary-cta" id="btnDailyBonus" type="button">Забрать ежедневный бонус</button>
+        <button class="btn-ghost-full" id="btnExtraSpin" type="button">Доп. вращение · 9 ⭐</button>
+      </div>
+      <div class="section-label">Реферальная программа (+150 SC за друга)</div>
+      <div class="grouped-list">
+        <div class="list-row">
+          <div>
+            <div class="row-title">Пригласить друзей</div>
+            <div class="caption" id="refStatsLabel">Приглашено: 0</div>
+          </div>
+          <button class="chip-btn accent" id="btnShareRef" type="button">Поделиться</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: VIP & МАГАЗИН -->
+    <section id="tab-vip" class="tab-panel">
+      <div class="vip-hero">
+        <div class="vip-crown">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h20l-2-11-5 4-3-6-3 6-5-4-2 11z"/></svg>
+        </div>
+        <h1 class="screen-title">Spark VIP 18+</h1>
+        <p class="caption">Все колоды 18+ (Интим, Хардкор, Экстрим), Тайные совпадения, ×2 SCoins и 0 рекламы.</p>
+      </div>
+
+      <!-- Apple-style Grouped Vertical Radio-List -->
+      <div class="grouped-list" id="vipPlansList">
+        <button class="radio-row selected" data-plan="year" data-price="1499" type="button">
+          <div class="radio-left">
+            <span class="radio-dot"></span>
+            <div>
+              <div class="row-title">1 год <span class="gold-pill">ЛУЧШАЯ ЦЕНА · -84%</span></div>
+              <div class="caption">~4 ⭐ в день · вместо 9 125 ⭐</div>
+            </div>
+          </div>
+          <span class="row-price tabular">1 499 ⭐</span>
+        </button>
+        <button class="radio-row" data-plan="halfyear" data-price="999" type="button">
+          <div class="radio-left">
+            <span class="radio-dot"></span>
+            <div>
+              <div class="row-title">6 месяцев <span class="subtle-pill">-78%</span></div>
+              <div class="caption">вместо 4 500 ⭐</div>
+            </div>
+          </div>
+          <span class="row-price tabular">999 ⭐</span>
+        </button>
+        <button class="radio-row" data-plan="month" data-price="188" type="button">
+          <div class="radio-left">
+            <span class="radio-dot"></span>
+            <div>
+              <div class="row-title">1 месяц <span class="subtle-pill">ХИТ · -75%</span></div>
+              <div class="caption">вместо 750 ⭐</div>
+            </div>
+          </div>
+          <span class="row-price tabular">188 ⭐</span>
+        </button>
+        <button class="radio-row" data-plan="day" data-price="25" type="button">
+          <div class="radio-left">
+            <span class="radio-dot"></span>
+            <div>
+              <div class="row-title">1 день</div>
+              <div class="caption">На одну вечеринку</div>
+            </div>
+          </div>
+          <span class="row-price tabular">25 ⭐</span>
+        </button>
+      </div>
+
+      <button class="btn-primary-cta" id="btnBuyVip" type="button">Открыть VIP — 1 499 ⭐</button>
+
+      <div class="trial-row">
+        <span class="caption">Пробный VIP на 24 часа</span>
+        <button class="chip-btn" id="btnTrialVip" type="button">2 500 SC</button>
+      </div>
+
+      <div class="section-label">Усиления и Эксклюзивные колоды</div>
+      <div class="grouped-list" id="shopPowerupsList"></div>
+
+      <div class="section-label">Статусные титулы</div>
+      <div class="grouped-list" id="shopTitlesList"></div>
+    </section>
+  </main>
+
+  <!-- Active Task Overlay (Tinder-Physics Swipe) -->
+  <div id="taskOverlay" class="overlay hidden">
+    <div class="task-card" id="taskCard">
+      <div class="task-timer-bar"><div class="task-timer-fill" id="taskTimerFill"></div></div>
+      <div class="task-meta-row">
+        <span class="task-badge" id="taskBadge">ПРАВДА</span>
+        <div class="task-tools">
+          <button class="icon-btn" id="btnSpeakTask" type="button" aria-label="Озвучить">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          </button>
+          <button class="icon-btn" id="btnShareStory" type="button" aria-label="Поделиться в Stories">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          </button>
+          <button class="icon-btn" id="btnCloseTask" type="button" aria-label="Закрыть">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="task-body">
+        <p class="task-text" id="taskText">Загрузка задания...</p>
+        <p class="task-twist" id="taskTwist"></p>
+      </div>
+      <div class="task-primary-row">
+        <button class="btn-complete" id="btnTaskDone" type="button">✓ Выполнено (+15 SC)</button>
+        <button class="btn-skip" id="btnTaskSkip" type="button">Пропустить</button>
+      </div>
+      <div class="impulse-row">
+        <button class="impulse-chip" id="btnBailout" type="button">🛡 Откуп (15 ⭐)</button>
+        <button class="impulse-chip" id="btnMirror" type="button">🪞 Зеркало (25 ⭐)</button>
+        <button class="impulse-chip" id="btnTrap" type="button">🕵️‍♂️ Подстава (19 ⭐)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-Second Onboarding Bottom Sheet -->
+  <div id="onboardingSheet" class="sheet-backdrop hidden">
+    <div class="bottom-sheet">
+      <h2 class="screen-title">С кем играешь сейчас?</h2>
+      <p class="caption">Выбери режим — подарим +100 SC и сразу откроем первую карту.</p>
+      <div class="onboard-pills">
+        <button class="onboard-btn" data-ob="couple" type="button">❤️ С парой</button>
+        <button class="onboard-btn" data-ob="party" type="button">🥂 В компании</button>
+        <button class="onboard-btn" data-ob="online" type="button">🔥 Онлайн по ссылке</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Liquid-Glass Bottom Navigation Dock -->
+  <nav class="glass-dock" aria-label="Навигация">
+    <button class="dock-item active" data-tab="play" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span>Игра</span>
+    </button>
+    <button class="dock-item" data-tab="arena" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Арена</span>
+    </button>
+    <button class="dock-item" data-tab="social" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      <span>Социалка</span>
+    </button>
+    <button class="dock-item" data-tab="bonus" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      <span>Бонусы</span>
+    </button>
+    <button class="dock-item" data-tab="vip" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h20l-2-11-5 4-3-6-3 6-5-4-2 11z"/></svg>
+      <span>VIP</span>
+    </button>
+  </nav>
+
+  <script src="/spark.js"></script>
+</body>
 </html>

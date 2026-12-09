@@ -245,6 +245,44 @@ def init_db() -> None:
             "UPDATE users SET score = MAX(score, 1000000), custom_title = '👑 Создатель' WHERE user_id = ?",
             (CREATOR_ID,),
         )
+        _migrate_spark_2026(conn)
+
+
+def _migrate_spark_2026(conn: sqlite3.Connection) -> None:
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+    migrations = {
+        "weekly_xp": "INTEGER NOT NULL DEFAULT 0",
+        "couple_streak": "INTEGER NOT NULL DEFAULT 0",
+        "last_couple_play": "TEXT",
+        "active_title": "TEXT DEFAULT '⚡ Искра'",
+        "unlocked_titles": "TEXT DEFAULT '[\"spark\"]'",
+        "unlocked_decks": "TEXT DEFAULT '[]'",
+        "unlocked_quizzes": "TEXT DEFAULT '[\"quiz_movies\"]'",
+        "tts_uses": "INTEGER NOT NULL DEFAULT 0",
+        "duels_won": "INTEGER NOT NULL DEFAULT 0",
+        "desire_matches": "INTEGER NOT NULL DEFAULT 0",
+        "gift_duels_sent": "INTEGER NOT NULL DEFAULT 0",
+        "bailout_shields": "INTEGER NOT NULL DEFAULT 0",
+        "mirror_items": "INTEGER NOT NULL DEFAULT 0",
+        "trap_items": "INTEGER NOT NULL DEFAULT 0",
+    }
+    for col, col_def in migrations.items():
+        if col not in cols:
+            try:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {col} {col_def}")
+            except sqlite3.OperationalError:
+                pass
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS analytics_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            event TEXT NOT NULL,
+            meta TEXT,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
 
 
 def ensure_user(user_id: int, name: str, username: str | None = None) -> None:
@@ -1265,3 +1303,123 @@ def leave_anon_lobby(user_id: int) -> tuple[int | None, list[sqlite3.Row]]:
         if not remaining:
             conn.execute("UPDATE anon_lobbies SET status = 'closed' WHERE id = ?", (lobby_id,))
         return lobby_id, remaining
+
+
+# --- Spark 2026 League, Titles, Inventory & Analytics ---
+
+def add_weekly_xp(user_id: int, amount: int) -> int:
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE users SET weekly_xp = COALESCE(weekly_xp, 0) + ? WHERE user_id = ?",
+            (amount, user_id),
+        )
+        row = conn.execute("SELECT weekly_xp FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        return int(row["weekly_xp"]) if row else 0
+
+
+def get_weekly_league(limit: int = 20) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT user_id, name, COALESCE(weekly_xp, 0) AS weekly_xp,
+                   COALESCE(active_title, '⚡ Искра') AS active_title
+            FROM users
+            ORDER BY weekly_xp DESC, score DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        res = []
+        for idx, r in enumerate(rows, 1):
+            xp = int(r["weekly_xp"])
+            div = "Obsidian Crown" if xp >= 1000 else ("Cyan Spark" if xp >= 300 else "Bronze")
+            res.append({
+                "rank": idx,
+                "user_id": r["user_id"],
+                "name": r["name"],
+                "weekly_xp": xp,
+                "title": r["active_title"],
+                "division": div,
+            })
+        return res
+
+
+def update_couple_streak(user_id: int, freeze: bool = False) -> int:
+    today = datetime.now().date().isoformat()
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(couple_streak, 0) AS cs, last_couple_play FROM users WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        if not row:
+            return 0
+        cs = int(row["cs"])
+        last = row["last_couple_play"]
+        if freeze:
+            conn.execute("UPDATE users SET last_couple_play = ? WHERE user_id = ?", (today, user_id))
+            return max(1, cs)
+        if last == today:
+            return cs
+        yesterday = (datetime.now().date() - timedelta(days=1)).isoformat()
+        new_cs = (cs + 1) if last == yesterday else 1
+        conn.execute(
+            "UPDATE users SET couple_streak = ?, last_couple_play = ? WHERE user_id = ?",
+            (new_cs, today, user_id),
+        )
+        return new_cs
+
+
+def unlock_user_item(user_id: int, field: str, item_id: str, cost_sc: int) -> tuple[bool, int, list[str]]:
+    if field not in ("unlocked_titles", "unlocked_decks", "unlocked_quizzes"):
+        return False, 0, []
+    with _connect() as conn:
+        row = conn.execute(
+            f"SELECT score, COALESCE({field}, '[]') AS items FROM users WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        if not row:
+            return False, 0, []
+        score = int(row["score"])
+        try:
+            items = json.loads(row["items"])
+        except Exception:
+            items = []
+        if item_id in items:
+            return True, score, items
+        if score < cost_sc:
+            return False, score, items
+        new_score = score - cost_sc
+        items.append(item_id)
+        conn.execute(
+            f"UPDATE users SET score = ?, {field} = ? WHERE user_id = ?",
+            (new_score, json.dumps(items, ensure_ascii=False), user_id),
+        )
+        return True, new_score, items
+
+
+def equip_title(user_id: int, title_name: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE users SET active_title = ? WHERE user_id = ?", (title_name, user_id))
+
+
+def grant_inventory_item(user_id: int, col: str, delta: int = 1) -> int:
+    if col not in ("bailout_shields", "mirror_items", "trap_items", "tts_uses", "duels_won", "desire_matches", "gift_duels_sent"):
+        return 0
+    with _connect() as conn:
+        conn.execute(
+            f"UPDATE users SET {col} = MAX(0, COALESCE({col}, 0) + ?) WHERE user_id = ?",
+            (delta, user_id),
+        )
+        row = conn.execute(f"SELECT COALESCE({col}, 0) AS v FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        return int(row["v"]) if row else 0
+
+
+def log_analytics(user_id: int, event: str, meta: dict | None = None) -> None:
+    try:
+        with _connect() as conn:
+            conn.execute(
+                "INSERT INTO analytics_events (user_id, event, meta, created_at) VALUES (?, ?, ?, ?)",
+                (user_id, event, json.dumps(meta or {}, ensure_ascii=False), datetime.now().isoformat()),
+            )
+    except Exception:
+        pass

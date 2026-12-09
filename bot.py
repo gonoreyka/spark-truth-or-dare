@@ -1,10 +1,13 @@
 import asyncio
 from collections import deque
+import json
 import logging
 import os
 import random
 import secrets
+import string
 import time
+import tasks_extended
 from datetime import date
 from html import escape
 
@@ -3276,6 +3279,43 @@ async def on_payment_success(message: Message, bot: Bot) -> None:
         )
         return
 
+    if payload == "item_bailout":
+        db.grant_inventory_item(message.from_user.id, "bailout_shields", 1)
+        await message.answer("🛡 <b>Щит от наказания активирован!</b>", parse_mode="HTML")
+        return
+    if payload == "item_reverse":
+        db.grant_inventory_item(message.from_user.id, "mirror_items", 1)
+        await message.answer("🪞 <b>Зеркало сопернику добавлено в инвентарь!</b>", parse_mode="HTML")
+        return
+    if payload == "item_trap":
+        db.grant_inventory_item(message.from_user.id, "trap_items", 1)
+        await message.answer("🕵️‍♂️ <b>Тайная карта-подстава готова к использованию!</b>", parse_mode="HTML")
+        return
+    if payload == "item_desire":
+        db.unlock_user_item(message.from_user.id, "unlocked_decks", "desire_18", 0)
+        await message.answer("🔥 <b>Пакет 18+ «Тайные совпадения» открыт!</b>", parse_mode="HTML")
+        return
+    if payload == "item_spin":
+        await message.answer("🎡 <b>Дополнительное вращение колеса начислено!</b>", parse_mode="HTML")
+        return
+    if payload == "item_streak_freeze":
+        db.update_couple_streak(message.from_user.id, freeze=True)
+        await message.answer("❄️ <b>Серия дней заморожена и спасена!</b>", parse_mode="HTML")
+        return
+    if payload.startswith("duel_gift:"):
+        opp_id = int(payload.split(":", 1)[1] or 0)
+        db.grant_inventory_item(message.from_user.id, "gift_duels_sent", 1)
+        db.unlock_user_item(message.from_user.id, "unlocked_titles", "patron", 0)
+        if opp_id > 0:
+            db.grant_vip(opp_id, "Champion", 1)
+            db.add_score(opp_id, "Champion", 1000)
+            try:
+                await bot.send_message(opp_id, "👑 <b>Вы получили Трофей Дуэли!</b>\n+24ч Spark VIP и +1 000 SCoins!", parse_mode="HTML")
+            except Exception:
+                pass
+        await message.answer("👑 <b>Трофей победителю отправлен!</b>", parse_mode="HTML")
+        return
+
     days = 365 if payload == "vip_year" else (180 if payload == "vip_halfyear" else (30 if payload == "vip_month" else 1))
     until = db.grant_vip(message.from_user.id, message.from_user.full_name, days)
     await message.answer(
@@ -3382,11 +3422,35 @@ async def main() -> None:
         vip_flag = db.is_vip(uid)
         lang = db.get_user_lang(uid) or "ru"
         today_str = date.today().isoformat()
+        try:
+            u_titles = json.loads(row["unlocked_titles"] or '["spark"]')
+        except Exception:
+            u_titles = ["spark"]
+        try:
+            u_decks = json.loads(row["unlocked_decks"] or '[]')
+        except Exception:
+            u_decks = []
+        try:
+            u_quizzes = json.loads(row["unlocked_quizzes"] or '["quiz_movies"]')
+        except Exception:
+            u_quizzes = ["quiz_movies"]
         return {
+            "bot_username": BOT_USERNAME,
             "score": int(row["score"]),
             "vip": vip_flag,
             "vip_until": db.get_vip_until(uid),
-            "title": get_title(int(row["completed"]), vip_flag, row["custom_title"], lang),
+            "title": row["active_title"] or get_title(int(row["completed"]), vip_flag, row["custom_title"], lang),
+            "active_title": row["active_title"] or "⚡ Искра",
+            "unlocked_titles": u_titles,
+            "unlocked_decks": u_decks,
+            "unlocked_quizzes": u_quizzes,
+            "weekly_xp": int(row["weekly_xp"] or 0),
+            "couple_streak": int(row["couple_streak"] or 0),
+            "inventory": {
+                "shields": int(row["bailout_shields"] or 0),
+                "mirrors": int(row["mirror_items"] or 0),
+                "traps": int(row["trap_items"] or 0),
+            },
             "completed": int(row["completed"]),
             "penalties": int(row["penalties"]),
             "streak": int(row["streak"]),
@@ -3434,6 +3498,12 @@ async def main() -> None:
     async def handle_spark_anim(request: web.Request) -> web.Response:
         if spark_anim_webp.exists():
             return web.FileResponse(spark_anim_webp, headers={"Cache-Control": "public, max-age=86400"})
+        return web.Response(status=404)
+
+    async def handle_spark_glb(request: web.Request) -> web.Response:
+        glb_path = Path(__file__).resolve().parent / "webapp" / "spark.glb"
+        if glb_path.exists():
+            return web.FileResponse(glb_path, headers={"Cache-Control": "public, max-age=86400", "Content-Type": "model/gltf-binary"})
         return web.Response(status=404)
 
     async def handle_api_categories(request: web.Request) -> web.Response:
@@ -3519,6 +3589,40 @@ async def main() -> None:
                 })
             cat = "classic"
 
+        if cat in tasks_extended.SCOINS_DECKS:
+            deck = tasks_extended.SCOINS_DECKS[cat]
+            unlocked = []
+            if uid > 0:
+                try:
+                    unlocked = json.loads(db.get_user_profile(uid, "Player")["unlocked_decks"] or "[]")
+                except Exception:
+                    unlocked = []
+            if cat not in unlocked and not vip_active:
+                return web.json_response({
+                    "id": None,
+                    "category": cat,
+                    "category_title": deck["title"],
+                    "emoji": "🪙",
+                    "kind": kind,
+                    "locked": True,
+                    "cost_sc": deck["cost_sc"],
+                    "text": f"🔒 Колода «{deck['title']}» открывается за {deck['cost_sc']} SCoins в Магазине!",
+                    "twist": "",
+                })
+            chosen_text = pick_non_repeating(uid, deck[kind])
+            tid = secrets.token_hex(8)
+            _WEB_ISSUED_TASKS[tid] = (uid, cat == "blitz_madness", time.monotonic())
+            return web.json_response({
+                "id": tid,
+                "category": cat,
+                "category_title": deck["title"],
+                "emoji": "⚡" if cat == "blitz_madness" else "🎭",
+                "kind": kind,
+                "locked": False,
+                "text": chosen_text,
+                "twist": "⏱ Блиц 15 сек · ×2 SCoins!" if cat == "blitz_madness" else pick_twist(kind, "ru"),
+            })
+
         if cat == "mix":
             avail_keys = [k for k, c in CATEGORIES.items() if not c["vip"] or vip_active]
             cat = random.choice(avail_keys) if avail_keys else "classic"
@@ -3602,6 +3706,45 @@ async def main() -> None:
         uid = int(data.get("user_id", 0) or 0)
         name = str(data.get("name", "Player"))
         item_key = str(data.get("item_key", ""))
+        if uid <= 0:
+            return web.json_response({"ok": False, "error": "Откройте Spark внутри Telegram"})
+        if item_key.startswith("deck:"):
+            deck_id = item_key.split(":", 1)[1]
+            deck = tasks_extended.SCOINS_DECKS.get(deck_id)
+            if not deck:
+                return web.json_response({"ok": False, "error": "Колода не найдена"})
+            ok, bal, _ = db.unlock_user_item(uid, "unlocked_decks", deck_id, deck["cost_sc"])
+            return web.json_response({"ok": ok, "score": bal, "reason": "ok" if ok else "Недостаточно SCoins", "profile": _profile_payload(uid, name)})
+        if item_key.startswith("quiz:"):
+            qid = item_key.split(":", 1)[1]
+            qpack = tasks_extended.QUIZ_PACKS.get(qid)
+            if not qpack:
+                return web.json_response({"ok": False, "error": "Пакет не найден"})
+            ok, bal, _ = db.unlock_user_item(uid, "unlocked_quizzes", qid, qpack["cost_sc"])
+            return web.json_response({"ok": ok, "score": bal, "reason": "ok" if ok else "Недостаточно SCoins", "profile": _profile_payload(uid, name)})
+        if item_key.startswith("title:"):
+            tid = item_key.split(":", 1)[1]
+            t_obj = next((t for t in tasks_extended.TITLES_CATALOG if t["id"] == tid), None)
+            if not t_obj:
+                return web.json_response({"ok": False, "error": "Титул не найден"})
+            ok, bal, _ = db.unlock_user_item(uid, "unlocked_titles", tid, t_obj["cost_sc"])
+            if ok:
+                db.equip_title(uid, t_obj["name"])
+            return web.json_response({"ok": ok, "score": bal, "reason": "ok" if ok else "Недостаточно SCoins", "profile": _profile_payload(uid, name)})
+        if item_key.startswith("equip_title:"):
+            tid = item_key.split(":", 1)[1]
+            t_obj = next((t for t in tasks_extended.TITLES_CATALOG if t["id"] == tid), None)
+            if t_obj:
+                db.equip_title(uid, t_obj["name"])
+                return web.json_response({"ok": True, "profile": _profile_payload(uid, name)})
+            return web.json_response({"ok": False, "error": "Титул не найден"})
+        if item_key == "bailout_sc":
+            row = db.get_user_profile(uid, name)
+            if int(row["score"]) < 600:
+                return web.json_response({"ok": False, "reason": "Нужно 600 SCoins", "score": int(row["score"])})
+            bal = db.add_score(uid, name, -600)
+            db.grant_inventory_item(uid, "bailout_shields", 1)
+            return web.json_response({"ok": True, "score": bal, "profile": _profile_payload(uid, name)})
         ok, balance, reason = db.buy_shop_item(uid, name, item_key)
         err_messages = {
             "unauthorized": "Откройте Spark внутри Telegram",
@@ -3619,11 +3762,19 @@ async def main() -> None:
     async def handle_api_invoice(request: web.Request) -> web.Response:
         data = await request.json()
         plan = str(data.get("plan", "day"))
+        opponent_id = int(data.get("opponent_id", 0) or 0)
         plans = {
             "day": ("Spark VIP 18+ (1 день)", 25, "vip_day"),
             "month": ("Spark VIP 18+ (1 месяц, -75%)", 188, "vip_month"),
             "halfyear": ("Spark VIP 18+ (6 месяцев, -78%)", 999, "vip_halfyear"),
             "year": ("Spark VIP 18+ (1 год, -84%)", 1499, "vip_year"),
+            "bailout_15": ("Щит: Откуп от наказания", 15, "item_bailout"),
+            "reverse_25": ("Зеркало: Перевод задания сопернику", 25, "item_reverse"),
+            "trap_19": ("Тайная карта-подстава", 19, "item_trap"),
+            "desire_29": ("Пакет 18+ Тайные совпадения", 29, "item_desire"),
+            "spin_9": ("Дополнительное вращение колеса", 9, "item_spin"),
+            "duel_gift_15": ("Трофей победителю дуэли (24ч VIP + 1000 SC)", 15, f"duel_gift:{opponent_id}"),
+            "streak_freeze_12": ("Заморозка серии дней", 12, "item_streak_freeze"),
         }
         title, amount, payload = plans.get(plan, plans["day"])
         try:
@@ -3804,6 +3955,7 @@ async def main() -> None:
     app.router.add_get("/spark-mascot.png", handle_mascot_png)
     app.router.add_get("/spark-anim.mp4", handle_mascot_mp4)
     app.router.add_get("/spark-anim.webp", handle_spark_anim)
+    app.router.add_get("/spark.glb", handle_spark_glb)
     if (webapp_dir / "assets").is_dir():
         app.router.add_static("/assets", webapp_dir / "assets")
     app.router.add_get("/api/categories", handle_api_categories)
@@ -3845,7 +3997,163 @@ async def main() -> None:
     app.router.add_post("/api/confessions/react", handle_api_confessions_react)
     app.router.add_post("/api/confessions/report", handle_api_confessions_report)
     app.router.add_get("/api/compat", handle_api_compat_get)
+    ROOMS: dict[str, dict] = {}
+
+    def _prune_rooms() -> None:
+        now = time.time()
+        stale = [k for k, v in ROOMS.items() if now - v.get("updated_at", 0) > 1800]
+        for k in stale:
+            ROOMS.pop(k, None)
+
+    def _pick_dare(deck: str) -> str:
+        if deck in tasks_extended.SCOINS_DECKS:
+            return random.choice(tasks_extended.SCOINS_DECKS[deck]["dare"])
+        cat_obj = CATEGORIES.get(deck) or CATEGORIES.get("classic")
+        return random.choice(cat_obj["dare"]) if cat_obj and cat_obj.get("dare") else "Сделай комплимент сопернику!"
+
+    async def handle_api_room_create(request: web.Request) -> web.Response:
+        _prune_rooms()
+        data = await request.json()
+        uid = int(data.get("user_id", 0) or 0)
+        name = str(data.get("name", "Игрок 1"))[:32]
+        game = str(data.get("game", "tictac"))
+        deck = str(data.get("deck", "classic"))
+        stake_sc = max(0, int(data.get("stake_sc", 0) or 0))
+        code = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
+        ROOMS[code] = {
+            "code": code,
+            "game": game,
+            "deck": deck,
+            "stake_sc": stake_sc,
+            "updated_at": time.time(),
+            "players": [{"id": uid, "name": name}],
+            "turn": 0,
+            "board": [""] * 9,
+            "movesX": [],
+            "movesO": [],
+            "mine_idx": random.randint(0, 8),
+            "revealed": [],
+            "winner": None,
+            "loser": None,
+            "punishment": None,
+            "desire": {},
+            "traps": [],
+        }
+        return web.json_response({"ok": True, "code": code, "room": ROOMS[code]})
+
+    async def handle_api_room_join(request: web.Request) -> web.Response:
+        _prune_rooms()
+        data = await request.json()
+        code = str(data.get("code", "")).strip().upper()
+        uid = int(data.get("user_id", 0) or 0)
+        name = str(data.get("name", "Игрок 2"))[:32]
+        room = ROOMS.get(code)
+        if not room:
+            return web.json_response({"ok": False, "error": "Комната не найдена или устарела"})
+        if not any(p["id"] == uid for p in room["players"]):
+            room["players"].append({"id": uid, "name": name})
+        room["updated_at"] = time.time()
+        return web.json_response({"ok": True, "code": code, "room": room})
+
+    async def handle_api_room_state(request: web.Request) -> web.Response:
+        code = str(request.query.get("code", "")).strip().upper()
+        room = ROOMS.get(code)
+        if not room:
+            return web.json_response({"ok": False, "error": "Комната не найдена"})
+        safe = dict(room)
+        if room["winner"] is None:
+            safe["mine_idx"] = -1
+        return web.json_response({"ok": True, "room": safe})
+
+    async def handle_api_room_action(request: web.Request) -> web.Response:
+        data = await request.json()
+        code = str(data.get("code", "")).strip().upper()
+        uid = int(data.get("user_id", 0) or 0)
+        action = str(data.get("action", ""))
+        room = ROOMS.get(code)
+        if not room:
+            return web.json_response({"ok": False, "error": "Комната не найдена"})
+        room["updated_at"] = time.time()
+        if action == "tictac_tap":
+            idx = int(data.get("index", -1))
+            if 0 <= idx <= 8 and room["board"][idx] == "" and room["winner"] is None:
+                mark = "X" if room["turn"] == 0 else "O"
+                q = room["movesX"] if mark == "X" else room["movesO"]
+                if len(q) >= 3:
+                    old = q.pop(0)
+                    room["board"][old] = ""
+                q.append(idx)
+                room["board"][idx] = mark
+                wins = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
+                if any(room["board"][a] == room["board"][b] == room["board"][c] == mark for a,b,c in wins):
+                    room["winner"] = room["turn"]
+                    room["loser"] = 1 - room["turn"]
+                    room["punishment"] = _pick_dare(room["deck"])
+                else:
+                    room["turn"] = 1 - room["turn"]
+        elif action == "mines_tap":
+            idx = int(data.get("index", -1))
+            if 0 <= idx <= 8 and idx not in room["revealed"] and room["winner"] is None:
+                room["revealed"].append(idx)
+                if idx == room["mine_idx"]:
+                    room["loser"] = room["turn"]
+                    room["winner"] = 1 - room["turn"]
+                    room["punishment"] = _pick_dare(room["deck"])
+                else:
+                    room["turn"] = 1 - room["turn"]
+        elif action == "reset":
+            room["board"] = [""] * 9
+            room["movesX"] = []
+            room["movesO"] = []
+            room["mine_idx"] = random.randint(0, 8)
+            room["revealed"] = []
+            room["winner"] = None
+            room["loser"] = None
+            room["punishment"] = None
+            room["turn"] = 0
+        return web.json_response({"ok": True, "room": room})
+
+    async def handle_api_league(request: web.Request) -> web.Response:
+        return web.json_response({"ok": True, "league": db.get_weekly_league(20)})
+
+    async def handle_api_analytics(request: web.Request) -> web.Response:
+        data = await request.json()
+        uid = int(data.get("user_id", 0) or 0)
+        ev = str(data.get("event", ""))[:64]
+        meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+        if ev:
+            db.log_analytics(uid, ev, meta)
+        return web.json_response({"ok": True})
+
+    async def handle_api_desire_cards(request: web.Request) -> web.Response:
+        uid = int(request.query.get("user_id", "0") or 0)
+        vip_flag = db.is_vip(uid) if uid > 0 else False
+        cards = [c for c in tasks_extended.DESIRE_CARDS if not c["vip"] or vip_flag]
+        return web.json_response({"ok": True, "vip": vip_flag, "cards": cards})
+
+    async def handle_api_quiz_pack(request: web.Request) -> web.Response:
+        pid = str(request.query.get("pack", "quiz_movies"))
+        uid = int(request.query.get("user_id", "0") or 0)
+        pack = tasks_extended.QUIZ_PACKS.get(pid, tasks_extended.QUIZ_PACKS["quiz_movies"])
+        vip_flag = db.is_vip(uid) if uid > 0 else False
+        unlocked = ["quiz_movies"]
+        if uid > 0:
+            try:
+                unlocked = json.loads(db.get_user_profile(uid, "Player")["unlocked_quizzes"] or '["quiz_movies"]')
+            except Exception:
+                pass
+        locked = (pid not in unlocked) and (not (pack["vip_only"] and vip_flag)) and pack["cost_sc"] > 0
+        return web.json_response({"ok": True, "id": pid, "title": pack["title"], "cost_sc": pack["cost_sc"], "locked": locked, "items": [] if locked else pack["items"]})
+
     app.router.add_post("/api/compat", handle_api_compat_post)
+    app.router.add_post("/api/room/create", handle_api_room_create)
+    app.router.add_post("/api/room/join", handle_api_room_join)
+    app.router.add_get("/api/room/state", handle_api_room_state)
+    app.router.add_post("/api/room/action", handle_api_room_action)
+    app.router.add_get("/api/league", handle_api_league)
+    app.router.add_post("/api/analytics", handle_api_analytics)
+    app.router.add_get("/api/desire/cards", handle_api_desire_cards)
+    app.router.add_get("/api/quiz/pack", handle_api_quiz_pack)
 
     try:
         if webhook_base and (os.getenv("WEBHOOK_URL") or os.getenv("RAILWAY_PUBLIC_DOMAIN")):
