@@ -599,7 +599,7 @@ async def ensure_ready(message: Message, user_id: int, name: str, username: str 
 def format_pulse_banner(pulse: dict, lang: str = "ru") -> str:
     online_s = fmt_num(pulse["online_users"])
     total_s = fmt_num(pulse["total_users"])
-    live_waiting = pulse["waiting_1v1"] + sum(pulse["waiting_by_size"].values())
+    live_waiting = pulse.get("waiting_1v1", 0) + sum(pulse.get("waiting_by_size", {}).values())
     if lang == "en":
         base = f"🟢 Online now: <b>{online_s}</b>  •  👥 Total players: <b>{total_s}</b>"
         if live_waiting > 0:
@@ -3804,6 +3804,8 @@ async def main() -> None:
     app.router.add_get("/spark-mascot.png", handle_mascot_png)
     app.router.add_get("/spark-anim.mp4", handle_mascot_mp4)
     app.router.add_get("/spark-anim.webp", handle_spark_anim)
+    if (webapp_dir / "assets").is_dir():
+        app.router.add_static("/assets", webapp_dir / "assets")
     app.router.add_get("/api/categories", handle_api_categories)
     app.router.add_get("/api/stats", handle_api_stats)
     app.router.add_get("/api/task", handle_api_task)
