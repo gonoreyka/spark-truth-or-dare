@@ -283,6 +283,8 @@ def _migrate_spark_2026(conn: sqlite3.Connection) -> None:
         "last_wheel_date": "TEXT",
         "daily_card_sc": "INTEGER NOT NULL DEFAULT 0",
         "daily_card_sc_date": "TEXT NOT NULL DEFAULT ''",
+        "active_skin": "TEXT DEFAULT 'imp_classic'",
+        "unlocked_skins": "TEXT DEFAULT '[\"imp_classic\"]'",
     }
     for col, col_def in migrations.items():
         if col not in cols:
@@ -1424,11 +1426,13 @@ _UNLOCK_SELECT = {
     "unlocked_titles": "SELECT score, COALESCE(unlocked_titles, '[]') AS items FROM users WHERE user_id = ?",
     "unlocked_decks": "SELECT score, COALESCE(unlocked_decks, '[]') AS items FROM users WHERE user_id = ?",
     "unlocked_quizzes": "SELECT score, COALESCE(unlocked_quizzes, '[]') AS items FROM users WHERE user_id = ?",
+    "unlocked_skins": "SELECT score, COALESCE(unlocked_skins, '[\"imp_classic\"]') AS items FROM users WHERE user_id = ?",
 }
 _UNLOCK_UPDATE = {
     "unlocked_titles": "UPDATE users SET score = score - ?, unlocked_titles = ? WHERE user_id = ? AND score >= ?",
     "unlocked_decks": "UPDATE users SET score = score - ?, unlocked_decks = ? WHERE user_id = ? AND score >= ?",
     "unlocked_quizzes": "UPDATE users SET score = score - ?, unlocked_quizzes = ? WHERE user_id = ? AND score >= ?",
+    "unlocked_skins": "UPDATE users SET score = score - ?, unlocked_skins = ? WHERE user_id = ? AND score >= ?",
 }
 
 
@@ -1463,6 +1467,11 @@ def unlock_user_item(user_id: int, field: str, item_id: str, cost_sc: int) -> tu
 def equip_title(user_id: int, title_name: str) -> None:
     with _connect() as conn:
         conn.execute("UPDATE users SET active_title = ? WHERE user_id = ?", (title_name, user_id))
+
+
+def equip_skin(user_id: int, skin_id: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE users SET active_skin = ? WHERE user_id = ?", (skin_id, user_id))
 
 
 _INV_UPDATE = {

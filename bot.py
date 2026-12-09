@@ -285,7 +285,7 @@ def get_title(completed: int, is_vip: bool, custom_title: str | None, lang: str)
             return "🎭 Master of Truth"
         if completed >= 5:
             return "⚡ Bold Player"
-        return "🐣 Rookie"
+        return "Rookie"
     if is_vip and completed >= 20:
         return "👑 Легенда 18+"
     if completed >= 30:
@@ -294,7 +294,7 @@ def get_title(completed: int, is_vip: bool, custom_title: str | None, lang: str)
         return "🎭 Мастер правды"
     if completed >= 5:
         return "⚡ Смелый игрок"
-    return "🐣 Новичок"
+    return "Новичок"
 
 
 def lang_of(user_id: int) -> str:
@@ -382,20 +382,20 @@ def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyb
                 InlineKeyboardButton(text="🔥 Dare", callback_data="pick:dare"),
             ],
             [
-                InlineKeyboardButton(text="📱 Offline Party", callback_data="offline:start"),
-                InlineKeyboardButton(text="🌐 Online Mode", callback_data="menu:online"),
+                InlineKeyboardButton(text="🌐 Online 1v1", callback_data="menu:online"),
+                InlineKeyboardButton(text="📱 Company Mode", callback_data="offline:start"),
             ],
             [
-                InlineKeyboardButton(text="💘 Compatibility", callback_data="menu:compat"),
-                InlineKeyboardButton(text="🎭 Confessions Wall", callback_data="menu:wall"),
-            ],
-            [
-                InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"),
+                InlineKeyboardButton(text="📂 Decks", callback_data="menu:categories"),
                 InlineKeyboardButton(text="🎁 Daily Bonus", callback_data="menu:bonus"),
+            ],
+            [
+                InlineKeyboardButton(text="👑 VIP 18+", callback_data="menu:vip"),
+                InlineKeyboardButton(text="👤 Profile", callback_data="menu:profile"),
             ],
         ]
         if webapp_url:
-            rows.insert(0, [InlineKeyboardButton(text="🔥 Open Mini App", web_app=WebAppInfo(url=webapp_url))])
+            rows.insert(0, [InlineKeyboardButton(text="⚡ Open Spark Mini App", web_app=WebAppInfo(url=webapp_url))])
         return InlineKeyboardMarkup(inline_keyboard=rows)
     rows = [
         [
@@ -404,20 +404,20 @@ def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyb
             InlineKeyboardButton(text="🔥 Действие", callback_data="pick:dare"),
         ],
         [
-            InlineKeyboardButton(text="📱 Оффлайн-компания", callback_data="offline:start"),
-            InlineKeyboardButton(text="🌐 Онлайн-режим", callback_data="menu:online"),
+            InlineKeyboardButton(text="🌐 Онлайн 1v1", callback_data="menu:online"),
+            InlineKeyboardButton(text="📱 Компания", callback_data="offline:start"),
         ],
         [
-            InlineKeyboardButton(text="💘 Совместимость", callback_data="menu:compat"),
-            InlineKeyboardButton(text="🎭 Стена признаний", callback_data="menu:wall"),
-        ],
-        [
-            InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"),
+            InlineKeyboardButton(text="📂 Колоды", callback_data="menu:categories"),
             InlineKeyboardButton(text="🎁 Бонус дня", callback_data="menu:bonus"),
+        ],
+        [
+            InlineKeyboardButton(text="👑 VIP 18+", callback_data="menu:vip"),
+            InlineKeyboardButton(text="👤 Профиль", callback_data="menu:profile"),
         ],
     ]
     if webapp_url:
-        rows.insert(0, [InlineKeyboardButton(text="🔥 Открыть Mini App", web_app=WebAppInfo(url=webapp_url))])
+        rows.insert(0, [InlineKeyboardButton(text="⚡ Играть в Spark (Mini App)", web_app=WebAppInfo(url=webapp_url))])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -490,18 +490,18 @@ def task_action_keyboard(kind: str, lang: str = "ru") -> InlineKeyboardMarkup:
 def vip_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     if lang == "en":
         rows = [
-            [InlineKeyboardButton(text="🔥 1 Day — 25 ⭐ (base)", callback_data="buy:day")],
-            [InlineKeyboardButton(text="🪙 1 Month — 188 ⭐ (was 750 ⭐, -75%)", callback_data="buy:month")],
-            [InlineKeyboardButton(text="💎 6 Months — 999 ⭐ (was 4500 ⭐, -78%)", callback_data="buy:halfyear")],
-            [InlineKeyboardButton(text="👑 1 Year — 1499 ⭐ (was 9125 ⭐, -84%)", callback_data="buy:year")],
+            [InlineKeyboardButton(text="👑 1 Year — 1 499 ⭐ (-84% BEST)", callback_data="buy:year")],
+            [InlineKeyboardButton(text="💎 6 Months — 999 ⭐ (-78%)", callback_data="buy:halfyear")],
+            [InlineKeyboardButton(text="🪙 1 Month — 188 ⭐ (-75%)", callback_data="buy:month")],
+            [InlineKeyboardButton(text="🔥 1 Day — 25 ⭐", callback_data="buy:day")],
             [InlineKeyboardButton(text="⬅️ Back", callback_data="menu:home")],
         ]
     else:
         rows = [
-            [InlineKeyboardButton(text="🔥 1 день — 25 ⭐ (базовая)", callback_data="buy:day")],
-            [InlineKeyboardButton(text="🪙 1 месяц — 188 ⭐ (было 750 ⭐, -75%)", callback_data="buy:month")],
-            [InlineKeyboardButton(text="💎 6 месяцев — 999 ⭐ (было 4500 ⭐, -78%)", callback_data="buy:halfyear")],
-            [InlineKeyboardButton(text="👑 1 год — 1499 ⭐ (было 9125 ⭐, -84%)", callback_data="buy:year")],
+            [InlineKeyboardButton(text="👑 1 год — 1 499 ⭐ (-84% ЛУЧШАЯ)", callback_data="buy:year")],
+            [InlineKeyboardButton(text="💎 6 месяцев — 999 ⭐ (-78%)", callback_data="buy:halfyear")],
+            [InlineKeyboardButton(text="🪙 1 месяц — 188 ⭐ (-75%)", callback_data="buy:month")],
+            [InlineKeyboardButton(text="🔥 1 день — 25 ⭐", callback_data="buy:day")],
             [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu:home")],
         ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -679,19 +679,19 @@ async def send_home(message: Message, user_id: int, name: str, username: str | N
     if lang == "en":
         vip_line = f"👑 Status: <b>{vip_str}</b>" if vip_str else "🔒 VIP 18+: inactive"
         text = (
-            "✨ <b>Spark: Truth or Dare</b>\n"
+            "⚡ <b>Spark — Truth or Dare</b>\n"
             f"{format_pulse_banner(pulse, lang)}\n\n"
-            f"📂 Decks: {format_categories_summary(user_id, message.chat.id, lang)}\n"
-            f"🎛 Mode: <b>{mode_lbl}</b> | 🪙 SCoins: <b>{row['score']}</b>\n"
+            f"📂 Active decks: {format_categories_summary(user_id, message.chat.id, lang)}\n"
+            f"🎛 Mode: <b>{mode_lbl}</b>  •  🪙 <b>{fmt_num(int(row['score']))} SCoins</b>\n"
             f"{vip_line}"
         )
     else:
         vip_line = f"👑 Статус: <b>{vip_str}</b>" if vip_str else "🔒 VIP 18+: не активен"
         text = (
-            "✨ <b>Spark: Правда или действие</b>\n"
+            "⚡ <b>Spark — Правда или Действие</b>\n"
             f"{format_pulse_banner(pulse, lang)}\n\n"
             f"📂 Колоды: {format_categories_summary(user_id, message.chat.id, lang)}\n"
-            f"🎛 Режим: <b>{mode_lbl}</b> | 🪙 SCoins: <b>{row['score']}</b>\n"
+            f"🎛 Режим: <b>{mode_lbl}</b>  •  🪙 <b>{fmt_num(int(row['score']))} SCoins</b>\n"
             f"{vip_line}"
         )
     if not is_group:
@@ -2572,16 +2572,16 @@ async def cb_vip(callback: CallbackQuery) -> None:
     await safe_delete(callback.message)
     await callback.message.answer(
         ("⭐ <b>VIP 18+</b>\n\n"
-     "• 1 Day: <b>25 ⭐</b>\n"
+     "• 1 Year: <s>9 125 ⭐</s> → <b>1 499 ⭐</b> (-84%)\n"
+     "• 6 Months: <s>4 500 ⭐</s> → <b>999 ⭐</b> (-78%)\n"
      "• 1 Month: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
-     "• 6 Months: <s>4500 ⭐</s> → <b>999 ⭐</b> (-78%)\n"
-     "• 1 Year: <s>9125 ⭐</s> → <b>1499 ⭐</b> (-84%)")
+     "• 1 Day: <b>25 ⭐</b>")
     if lang == "en" else
     ("⭐ <b>VIP 18+</b>\n\n"
-     "• 1 день: <b>25 ⭐</b>\n"
+     "• 1 год: <s>9 125 ⭐</s> → <b>1 499 ⭐</b> (-84%)\n"
+     "• 6 месяцев: <s>4 500 ⭐</s> → <b>999 ⭐</b> (-78%)\n"
      "• 1 месяц: <s>750 ⭐</s> → <b>188 ⭐</b> (-75%)\n"
-     "• 6 месяцев: <s>4500 ⭐</s> → <b>999 ⭐</b> (-78%)\n"
-     "• 1 год: <s>9125 ⭐</s> → <b>1499 ⭐</b> (-84%)"),
+     "• 1 день: <b>25 ⭐</b>"),
         parse_mode="HTML",
         reply_markup=vip_keyboard(lang),
     )
@@ -3446,6 +3446,51 @@ async def main() -> None:
     mascot_png = webapp_dir / "spark-mascot.png"
     spark_anim_webp = webapp_dir / "spark-anim.webp"
 
+    SKINS_CATALOG = [
+        {"id": "imp_classic", "name": "Чертёнок Огонь", "desc": "Классический пиксельный чертёнок", "cost_sc": 0},
+        {"id": "cyber_arcade", "name": "Кибер-Аркада", "desc": "Электрик-визор и неон-звёзды", "cost_sc": 500},
+        {"id": "ice_pixel", "name": "Ледяной Пиксель", "desc": "Ледяной чертёнок и снежный пиксель-вайб", "cost_sc": 800},
+        {"id": "gold_king", "name": "Золотой Король", "desc": "Королевское золото и салют искр", "cost_sc": 1200},
+        {"id": "lava_hardcore", "name": "Лава-Хардкор", "desc": "Вулканический красный чертёнок 18+", "cost_sc": 1500},
+        {"id": "pixel_rave", "name": "Пиксель-Рейв", "desc": "Кислотный рейв-костюм и взрыв конфетти", "cost_sc": 2000},
+    ]
+
+    WINS_4X4 = [
+        (0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11), (12, 13, 14, 15),
+        (0, 4, 8, 12), (1, 5, 9, 13), (2, 6, 10, 14), (3, 7, 11, 15),
+        (0, 5, 10, 15), (3, 6, 9, 12),
+    ]
+
+    def _pick_bot_tictac_4x4(board: list[str], moves_o: list[int]) -> int | None:
+        avail = [i for i, v in enumerate(board) if v == ""]
+        if not avail:
+            return None
+        # 1. Immediate win for Bot ('O') taking into account sliding max-5 queue
+        for idx in avail:
+            b2 = list(board)
+            if len(moves_o) >= 5:
+                b2[moves_o[0]] = ""
+            b2[idx] = "O"
+            if any(b2[a] == b2[b] == b2[c] == b2[d] == "O" for a, b, c, d in WINS_4X4):
+                return idx
+        # 2. Block player ('X') 3-in-a-row threat
+        for a, b, c, d in WINS_4X4:
+            line = [board[a], board[b], board[c], board[d]]
+            if line.count("X") == 3 and line.count("") == 1:
+                return [a, b, c, d][line.index("")]
+        # 3. Extend Bot 2-in-a-row or block X 2-in-a-row
+        for a, b, c, d in WINS_4X4:
+            vals = (board[a], board[b], board[c], board[d])
+            if vals.count("O") == 2 and vals.count("X") == 0:
+                empties = [pos for pos in (a, b, c, d) if board[pos] == ""]
+                if empties:
+                    return random.choice(empties)
+        # 4. Control inner core squares first
+        centers = [pos for pos in (5, 6, 9, 10) if board[pos] == ""]
+        if centers:
+            return random.choice(centers)
+        return random.choice(avail)
+
     def _profile_payload(uid: int, name: str) -> dict:
         pulse = db.get_live_pulse()
         if uid <= 0:
@@ -3453,7 +3498,10 @@ async def main() -> None:
                 "score": 0,
                 "vip": False,
                 "vip_until": None,
-                "title": "🐣 Новичок",
+                "title": "Новичок",
+                "active_title": "⚡ Искра",
+                "active_skin": "imp_classic",
+                "unlocked_skins": ["imp_classic"],
                 "completed": 0,
                 "penalties": 0,
                 "streak": 0,
@@ -3487,6 +3535,11 @@ async def main() -> None:
             u_quizzes = json.loads(row["unlocked_quizzes"] or '["quiz_movies"]')
         except Exception:
             u_quizzes = ["quiz_movies"]
+        try:
+            u_skins = json.loads((row["unlocked_skins"] if "unlocked_skins" in row.keys() else None) or '["imp_classic"]')
+        except Exception:
+            u_skins = ["imp_classic"]
+        active_skin = (row["active_skin"] if "active_skin" in row.keys() else None) or "imp_classic"
         return {
             "bot_username": BOT_USERNAME,
             "lang": lang,
@@ -3498,6 +3551,8 @@ async def main() -> None:
             "unlocked_titles": u_titles,
             "unlocked_decks": u_decks,
             "unlocked_quizzes": u_quizzes,
+            "active_skin": active_skin,
+            "unlocked_skins": u_skins,
             "weekly_xp": int(row["weekly_xp"] or 0),
             "couple_streak": int(row["couple_streak"] or 0),
             "duels_won": int(row["duels_won"] or 0) if "duels_won" in row.keys() else 0,
@@ -3862,6 +3917,26 @@ async def main() -> None:
                 db.equip_title(uid, t_obj["name"])
                 return web.json_response({"ok": True, "profile": _profile_payload(uid, name)})
             return web.json_response({"ok": False, "error": "Титул не найден"})
+        if item_key.startswith("skin:"):
+            sid = item_key.split(":", 1)[1]
+            s_obj = next((s for s in SKINS_CATALOG if s["id"] == sid), None)
+            if not s_obj:
+                return web.json_response({"ok": False, "error": "Скин не найден"})
+            eff_cost = 0 if db.is_vip(uid) else s_obj["cost_sc"]
+            ok, bal, _ = db.unlock_user_item(uid, "unlocked_skins", sid, eff_cost)
+            if ok:
+                db.equip_skin(uid, sid)
+            return web.json_response({"ok": ok, "score": bal, "reason": "ok" if ok else "Недостаточно SCoins", "profile": _profile_payload(uid, name)})
+        if item_key.startswith("equip_skin:"):
+            sid = item_key.split(":", 1)[1]
+            s_obj = next((s for s in SKINS_CATALOG if s["id"] == sid), None)
+            if not s_obj:
+                return web.json_response({"ok": False, "error": "Скин не найден"})
+            prof_now = _profile_payload(uid, name)
+            if s_obj["cost_sc"] == 0 or db.is_vip(uid) or sid in (prof_now.get("unlocked_skins") or []):
+                db.equip_skin(uid, sid)
+                return web.json_response({"ok": True, "profile": _profile_payload(uid, name)})
+            return web.json_response({"ok": False, "reason": "Сначала откройте скин"})
         if item_key == "bailout_sc":
             row = db.get_user_profile(uid, name)
             if int(row["score"]) < 600:
@@ -4146,7 +4221,8 @@ async def main() -> None:
     app.router.add_post("/api/shop", handle_api_shop)
     app.router.add_post("/api/invoice", handle_api_invoice)
 
-    _TTS_SEM = asyncio.Semaphore(2)
+    _TTS_SEM = asyncio.Semaphore(4)
+    _TTS_MEM_CACHE: dict[str, bytes] = {}
 
     async def handle_api_tts(request: web.Request) -> web.StreamResponse:
         import hashlib
@@ -4154,25 +4230,68 @@ async def main() -> None:
         if not text:
             return web.Response(status=400, text="empty text")
         lang = (request.query.get("lang") or "ru").lower()
-        voice = "en-US-EmmaMultilingualNeural" if lang.startswith("en") else "ru-RU-SvetlanaNeural"
+        voices = (
+            [("en-US-EmmaMultilingualNeural", "+6%"), ("en-US-AvaNeural", "+6%")]
+            if lang.startswith("en")
+            else [("ru-RU-DariyaNeural", "+8%"), ("ru-RU-SvetlanaNeural", "+6%")]
+        )
+        key = hashlib.sha256(f"{voices[0][0]}:{voices[0][1]}:{text}".encode("utf-8")).hexdigest()[:24]
+        cached_bytes = _TTS_MEM_CACHE.get(key)
+        if cached_bytes:
+            return web.Response(
+                body=cached_bytes,
+                content_type="audio/mpeg",
+                headers={"Cache-Control": "public, max-age=86400"},
+            )
         cache_dir = Path("/tmp/spark_tts_cache")
         cache_dir.mkdir(parents=True, exist_ok=True)
-        key = hashlib.sha256(f"{voice}:{text}".encode("utf-8")).hexdigest()[:24]
         mp3_path = cache_dir / f"{key}.mp3"
-        if not mp3_path.exists():
-            try:
-                import edge_tts
-                async with _TTS_SEM:
-                    if not mp3_path.exists():
-                        files = sorted(cache_dir.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
-                        for old in files[:-250]:
-                            old.unlink(missing_ok=True)
-                        comm = edge_tts.Communicate(text, voice, rate="+4%", pitch="+2Hz")
-                        await asyncio.wait_for(comm.save(str(mp3_path)), timeout=8.0)
-            except Exception as exc:
-                mp3_path.unlink(missing_ok=True)
-                return web.Response(status=503, text=f"tts unavailable: {exc}")
-        return web.FileResponse(mp3_path, headers={"Cache-Control": "public, max-age=86400"})
+        if mp3_path.exists() and mp3_path.stat().st_size > 256:
+            data = mp3_path.read_bytes()
+            if len(_TTS_MEM_CACHE) > 150:
+                _TTS_MEM_CACHE.pop(next(iter(_TTS_MEM_CACHE)), None)
+            _TTS_MEM_CACHE[key] = data
+            return web.Response(
+                body=data,
+                content_type="audio/mpeg",
+                headers={"Cache-Control": "public, max-age=86400"},
+            )
+
+        last_exc: Exception | None = None
+        try:
+            import edge_tts
+            async with _TTS_SEM:
+                if mp3_path.exists() and mp3_path.stat().st_size > 256:
+                    data = mp3_path.read_bytes()
+                else:
+                    files = sorted(cache_dir.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
+                    for old in files[:-250]:
+                        old.unlink(missing_ok=True)
+                    data = b""
+                    for idx_v, (voice, rate) in enumerate(voices):
+                        try:
+                            comm = edge_tts.Communicate(text, voice, rate=rate)
+                            await asyncio.wait_for(comm.save(str(mp3_path)), timeout=4.2 if idx_v == 0 else 5.0)
+                            if mp3_path.exists() and mp3_path.stat().st_size > 256:
+                                data = mp3_path.read_bytes()
+                                break
+                        except Exception as v_exc:
+                            last_exc = v_exc
+                            mp3_path.unlink(missing_ok=True)
+                    if not data:
+                        raise last_exc or RuntimeError("empty tts output")
+                if len(_TTS_MEM_CACHE) > 150:
+                    _TTS_MEM_CACHE.pop(next(iter(_TTS_MEM_CACHE)), None)
+                _TTS_MEM_CACHE[key] = data
+                return web.Response(
+                    body=data,
+                    content_type="audio/mpeg",
+                    headers={"Cache-Control": "public, max-age=86400"},
+                )
+        except Exception as exc:
+            mp3_path.unlink(missing_ok=True)
+            err_msg = f"{type(exc).__name__}: {exc}".strip(": ")
+            return web.Response(status=503, text=f"tts unavailable: {err_msg}")
 
     app.router.add_get("/api/tts", handle_api_tts)
     app.router.add_post("/api/custom", handle_api_custom)
@@ -4226,7 +4345,7 @@ async def main() -> None:
         game = str(data.get("game", "tod"))
         deck = str(data.get("deck", "classic"))
         stake_sc = min(5000, max(0, int(data.get("stake_sc", 0) or 0)))
-        mines_count = min(3, max(1, int(data.get("mines_count", 1) or 1)))
+        mines_count = min(8, max(2, int(data.get("mines_count", 3) or 3)))
         escrow_pot = 0
         if stake_sc > 0 and uid > 0:
             ok_pay, bal = db.transfer_escrow(uid, name, -stake_sc)
@@ -4234,11 +4353,12 @@ async def main() -> None:
                 return web.json_response({"ok": False, "error": f"Недостаточно SCoins для ставки {stake_sc} (баланс: {bal})"})
             escrow_pot = stake_sc
         code = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
-        mines = sorted(random.sample(range(9), mines_count))
+        mines = sorted(random.sample(range(16), mines_count))
         ROOMS[code] = {
             "code": code,
             "game": game,
             "deck": deck,
+            "grid_size": 4,
             "stake_sc": stake_sc,
             "escrow_pot": escrow_pot,
             "escrow_paid": False,
@@ -4247,7 +4367,7 @@ async def main() -> None:
             "players": [{"id": uid, "name": name}],
             "turn": 0,
             "pot_sc": 0,
-            "board": [""] * 9,
+            "board": [""] * 16,
             "movesX": [],
             "movesO": [],
             "mine_indices": mines,
@@ -4303,6 +4423,13 @@ async def main() -> None:
         if not room:
             return web.json_response({"ok": False, "error": "Комната не найдена"})
         room["updated_at"] = time.time()
+        has_bot = any(p["id"] == -1 for p in room["players"])
+        if has_bot and (action == "tod_draw" or (action == "switch_game" and str(data.get("game", "")) == "tod")):
+            return web.json_response({
+                "ok": False,
+                "error": "Правда/Действие — только с реальным игроком! С ботом играй в Мины 4×4 или Крестики 4×4",
+                "room": _safe_room(room),
+            })
         # Server-side turn guard when 2 distinct players are in an online room
         if action in ("tictac_tap", "mines_tap", "tod_draw", "tod_done") and len(room["players"]) >= 2:
             cur_player = room["players"][room["turn"]]
@@ -4333,16 +4460,15 @@ async def main() -> None:
             room["turn"] = 1 - room["turn"]
         elif action == "tictac_tap":
             idx = int(data.get("index", -1))
-            if 0 <= idx <= 8 and room["board"][idx] == "" and room["winner"] is None:
+            if 0 <= idx < 16 and room["board"][idx] == "" and room["winner"] is None:
                 mark = "X" if room["turn"] == 0 else "O"
                 q = room["movesX"] if mark == "X" else room["movesO"]
-                if len(q) >= 3:
+                if len(q) >= 5:
                     old = q.pop(0)
                     room["board"][old] = ""
                 q.append(idx)
                 room["board"][idx] = mark
-                wins = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
-                if any(room["board"][a] == room["board"][b] == room["board"][c] == mark for a,b,c in wins):
+                if any(room["board"][a] == room["board"][b] == room["board"][c] == room["board"][d] == mark for a, b, c, d in WINS_4X4):
                     room["winner"] = room["turn"]
                     room["loser"] = 1 - room["turn"]
                     room["punishment"] = _pick_dare(room["deck"])
@@ -4351,7 +4477,7 @@ async def main() -> None:
                     room["turn"] = 1 - room["turn"]
         elif action == "mines_tap":
             idx = int(data.get("index", -1))
-            if 0 <= idx <= 8 and idx not in room["revealed"] and room["winner"] is None:
+            if 0 <= idx < 16 and idx not in room["revealed"] and room["winner"] is None:
                 room["revealed"].append(idx)
                 if idx in room["mine_indices"]:
                     room["loser"] = room["turn"]
@@ -4360,16 +4486,24 @@ async def main() -> None:
                     _settle_room_escrow(room)
                 else:
                     room["pot_sc"] = int(room.get("pot_sc", 0)) + 15
-                    room["turn"] = 1 - room["turn"]
+                    safe_total = 16 - len(room["mine_indices"])
+                    if len(room["revealed"]) >= safe_total:
+                        room["winner"] = room["turn"]
+                        room["loser"] = 1 - room["turn"]
+                        room["punishment"] = _pick_dare(room["deck"])
+                        _settle_room_escrow(room)
+                    else:
+                        room["turn"] = 1 - room["turn"]
         elif action == "reset":
-            mines_count = min(3, max(1, int(data.get("mines_count", room.get("mines_count", 1)) or 1)))
+            mines_count = min(8, max(2, int(data.get("mines_count", room.get("mines_count", 3)) or 3)))
             room["mines_count"] = mines_count
-            room["board"] = [""] * 9
+            room["grid_size"] = 4
+            room["board"] = [""] * 16
             room["movesX"] = []
             room["movesO"] = []
             room["pot_sc"] = 0
             room["escrow_paid"] = False
-            room["mine_indices"] = sorted(random.sample(range(9), mines_count))
+            room["mine_indices"] = sorted(random.sample(range(16), mines_count))
             room["revealed"] = []
             room["winner"] = None
             room["loser"] = None
@@ -4379,6 +4513,9 @@ async def main() -> None:
         elif action == "add_bot":
             if len(room["players"]) == 1:
                 room["players"].append({"id": -1, "name": "Spark Bot"})
+                if room.get("game") == "tod":
+                    room["game"] = "tictac"
+                    room["card"] = None
         elif action == "switch_game":
             gname = str(data.get("game", "tod"))
             if gname in ("tod", "mines", "tictac"):
@@ -4388,22 +4525,21 @@ async def main() -> None:
                 room["punishment"] = None
                 room["card"] = None
 
-        # Auto-move if Player 2 is Spark Bot (-1)
+        # Smart Bot 4x4 auto-move if Player 2 is Spark Bot (-1)
         if room["winner"] is None and len(room["players"]) == 2 and room["players"][room["turn"]]["id"] == -1:
             if room["game"] == "tod":
+                room["game"] = "tictac"
                 room["card"] = None
                 room["turn"] = 0
             elif room["game"] == "tictac":
-                avail = [i for i, v in enumerate(room["board"]) if v == ""]
-                if avail:
-                    b_idx = random.choice(avail)
-                    if len(room["movesO"]) >= 3:
+                b_idx = _pick_bot_tictac_4x4(room["board"], room["movesO"])
+                if b_idx is not None:
+                    if len(room["movesO"]) >= 5:
                         old = room["movesO"].pop(0)
                         room["board"][old] = ""
                     room["movesO"].append(b_idx)
                     room["board"][b_idx] = "O"
-                    wins = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
-                    if any(room["board"][a] == room["board"][b] == room["board"][c] == "O" for a,b,c in wins):
+                    if any(room["board"][a] == room["board"][b] == room["board"][c] == room["board"][d] == "O" for a, b, c, d in WINS_4X4):
                         room["winner"] = 1
                         room["loser"] = 0
                         room["punishment"] = _pick_dare(room["deck"])
@@ -4411,7 +4547,7 @@ async def main() -> None:
                     else:
                         room["turn"] = 0
             elif room["game"] == "mines":
-                unrev = [i for i in range(9) if i not in room["revealed"]]
+                unrev = [i for i in range(16) if i not in room["revealed"]]
                 if unrev:
                     b_idx = random.choice(unrev)
                     room["revealed"].append(b_idx)
@@ -4422,7 +4558,14 @@ async def main() -> None:
                         _settle_room_escrow(room)
                     else:
                         room["pot_sc"] = int(room.get("pot_sc", 0)) + 15
-                        room["turn"] = 0
+                        safe_total = 16 - len(room["mine_indices"])
+                        if len(room["revealed"]) >= safe_total:
+                            room["winner"] = 1
+                            room["loser"] = 0
+                            room["punishment"] = _pick_dare(room["deck"])
+                            _settle_room_escrow(room)
+                        else:
+                            room["turn"] = 0
         return web.json_response({"ok": True, "room": _safe_room(room)})
 
     async def handle_api_wheel(request: web.Request) -> web.Response:
@@ -4476,18 +4619,19 @@ async def main() -> None:
             "code": code,
             "game": "tod",
             "deck": "classic",
+            "grid_size": 4,
             "stake_sc": 0,
             "escrow_pot": 0,
             "escrow_paid": False,
-            "mines_count": 1,
+            "mines_count": 3,
             "updated_at": time.time(),
             "players": [{"id": u1, "name": n1[:32]}, {"id": u2, "name": n2[:32]}],
             "turn": 0,
             "pot_sc": 0,
-            "board": [""] * 9,
+            "board": [""] * 16,
             "movesX": [],
             "movesO": [],
-            "mine_indices": sorted(random.sample(range(9), 1)),
+            "mine_indices": sorted(random.sample(range(16), 3)),
             "revealed": [],
             "winner": None,
             "loser": None,
