@@ -145,6 +145,7 @@ COMPAT_QUESTIONS = [
 
 _RECENT_TASKS: dict[int, deque[str]] = {}
 _WEB_ISSUED_TASKS: dict[str, tuple[int, bool, float]] = {}
+_TRAP_CARDS: dict[str, list[dict]] = {}
 
 
 def _issue_web_task(uid: int, is_vip_task: bool) -> str:
@@ -3685,6 +3686,25 @@ async def main() -> None:
         vip_active = db.is_vip(uid) if uid > 0 else False
         disliked = db.get_disliked_task_hashes(uid) if uid > 0 else set()
 
+        room_key = request.query.get("room", "").strip().upper()
+        trap_key = room_key if (room_key and _TRAP_CARDS.get(room_key)) else (str(uid) if _TRAP_CARDS.get(str(uid)) else "")
+        if trap_key:
+            trap = _TRAP_CARDS[trap_key].pop(0)
+            if not _TRAP_CARDS[trap_key]:
+                _TRAP_CARDS.pop(trap_key, None)
+            tid = _issue_web_task(uid, False)
+            return web.json_response({
+                "id": tid,
+                "category": "trap",
+                "category_title": "Secret Trap" if lang == "en" else "Тайная ловушка",
+                "emoji": "🕵️",
+                "kind": trap["kind"],
+                "locked": False,
+                "is_trap": True,
+                "text": trap["text"],
+                "twist": pick_twist(trap["kind"], lang),
+            })
+
         def _filter_disliked(items, text_fn=lambda x: x):
             if not disliked:
                 return items
@@ -3998,6 +4018,10 @@ async def main() -> None:
             "spin_9": ("Дополнительное вращение колеса", 9, "item_spin"),
             "duel_gift_15": ("Трофей победителю дуэли (24ч VIP + 1000 SC)", 15, f"duel_gift:{opponent_id}"),
             "streak_freeze_12": ("Заморозка серии дней", 12, "item_streak_freeze"),
+            "coins_500": ("500 Spark Coins", 10, "coins_500"),
+            "coins_1500": ("1 500 Spark Coins", 30, "coins_1500"),
+            "coins_5000": ("5 000 Spark Coins", 100, "coins_5000"),
+            "coins_12000": ("12 000 Spark Coins", 240, "coins_12000"),
         }
         title, amount, payload = plans.get(plan, plans["day"])
         try:
@@ -4046,6 +4070,49 @@ async def main() -> None:
         else:
             db.add_custom_task(uid, uid, kind, text)
         return web.json_response({"ok": True, "custom_count": db.count_local_custom_tasks(uid)})
+
+    async def handle_api_custom_list(request: web.Request) -> web.Response:
+        raw_uid = int(request.query.get("user_id", "0") or 0)
+        uid, _ = _verify_tma_user(request, raw_uid, "Player")
+        if not uid or uid <= 0:
+            return web.json_response({"items": []})
+        with db._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, kind, task_text FROM custom_tasks WHERE owner_id = ? AND chat_id = ? ORDER BY id DESC LIMIT 100",
+                (uid, uid),
+            ).fetchall()
+        items = [{"id": int(r[0]), "kind": str(r[1]), "text": str(r[2])} for r in rows]
+        return web.json_response({"items": items})
+
+    async def handle_api_custom_delete(request: web.Request) -> web.Response:
+        data = await request.json()
+        raw_uid = int(data.get("user_id", 0) or 0)
+        uid, _ = _verify_tma_user(request, raw_uid, "Player")
+        tid = int(data.get("id", 0) or 0)
+        if not uid or uid <= 0 or tid <= 0:
+            return web.json_response({"ok": False, "error": "Invalid params"}, status=400)
+        with db._connect() as conn:
+            conn.execute("DELETE FROM custom_tasks WHERE id = ? AND owner_id = ?", (tid, uid))
+        return web.json_response({"ok": True, "custom_count": db.count_local_custom_tasks(uid)})
+
+    async def handle_api_trap(request: web.Request) -> web.Response:
+        data = await request.json()
+        raw_uid = int(data.get("user_id", 0) or 0)
+        uid, _ = _verify_tma_user(request, raw_uid, "Player")
+        if uid is None:
+            return web.json_response({"ok": False, "error": "Invalid initData"}, status=401)
+        room = str(data.get("room", "")).strip().upper()
+        kind = str(data.get("kind", "dare"))
+        if kind not in ("truth", "dare"):
+            kind = "dare"
+        text = " ".join(str(data.get("text", "")).strip().split())[:280]
+        if len(text) < 4:
+            return web.json_response({"ok": False, "error": "Слишком короткий текст"}, status=400)
+        key = room if room else str(uid)
+        _TRAP_CARDS.setdefault(key, []).append({"kind": kind, "text": text, "from": uid})
+        if len(_TRAP_CARDS) > 1000:
+            _TRAP_CARDS.pop(next(iter(_TRAP_CARDS)), None)
+        return web.json_response({"ok": True})
 
     async def handle_api_confessions_get(request: web.Request) -> web.Response:
         uid = int(request.query.get("user_id", "0") or 0)
@@ -4304,7 +4371,10 @@ async def main() -> None:
             return web.Response(status=503, text=f"tts unavailable: {err_msg}")
 
     app.router.add_get("/api/tts", handle_api_tts)
+    app.router.add_get("/api/custom", handle_api_custom_list)
     app.router.add_post("/api/custom", handle_api_custom)
+    app.router.add_post("/api/custom/delete", handle_api_custom_delete)
+    app.router.add_post("/api/trap", handle_api_trap)
     app.router.add_get("/api/confessions", handle_api_confessions_get)
     app.router.add_post("/api/confessions", handle_api_confessions_post)
     app.router.add_post("/api/confessions/react", handle_api_confessions_react)
