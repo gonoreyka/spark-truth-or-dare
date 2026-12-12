@@ -3,93 +3,818 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#100E19" />
-  <title>Spark — Правда или Действие 18+</title>
+  <meta name="theme-color" content="#0E0C17" />
+  <title>SPARK — Правда или Действие 18+</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Unbounded:wght@700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/spark.css?v=202605" />
+  <link rel="stylesheet" href="/spark.css?v=20261212" />
 </head>
 <body>
-  <div id="app" class="app-shell">
-    <!-- TOP BAR -->
-    <header class="top-bar">
-      <div class="brand-cluster" id="brandHomeBtn">
-        <div class="brand-avatar">
-          <img src="/spark-mascot.png" alt="Spark" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
-          <span class="brand-fallback" style="display:none;">⚡</span>
-        </div>
-        <div class="brand-meta">
-          <div class="brand-title">SPARK <span class="badge-18">18+</span></div>
-          <div class="pulse-line"><span class="live-dot"></span><span id="onlineCount">Онлайн: …</span></div>
-        </div>
-      </div>
-      <div class="top-actions">
-        <button class="pill-stat pill-coins" id="btnTopCoins" type="button" title="SCoins и магазин">
-          <span>🪙</span><b id="coinsVal">0</b>
+  <div id="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-cyan"></div>
+    <div class="ambient-orb orb-pink"></div>
+  </div>
+  <div id="confetti-layer" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- FLOATING LIQUID GLASS TOP BAR -->
+    <header class="topbar">
+      <button class="glass-pill brand-pill" id="btn-home-brand" type="button" aria-label="SPARK">
+        <img src="/assets/spark-logo.svg" alt="S" class="brand-logo-svg" />
+        <span class="brand-wordmark">SPARK</span>
+        <span class="brand-age">18+</span>
+      </button>
+
+      <div class="topbar-metrics">
+        <button class="glass-pill metric-pill" id="btn-open-coins" type="button" title="SCoins">
+          <span class="metric-dot dot-gold"></span>
+          <span id="ui-score">0</span>
         </button>
-        <button class="pill-stat pill-streak" id="btnTopBonus" type="button" title="Ежедневный бонус и колесо">
-          <span>🔥</span><b id="streakVal">0</b>
+        <button class="glass-pill metric-pill" id="btn-open-streak" type="button" title="Стрик">
+          <span class="metric-fire">🔥</span>
+          <span id="ui-streak">0</span>
         </button>
-        <button class="icon-btn" id="btnMute" type="button" aria-label="Звук">🔊</button>
+        <button class="glass-pill vip-pill" id="btn-top-vip" type="button">VIP</button>
       </div>
     </header>
 
-    <!-- MAIN SCROLL VIEWPORT -->
-    <main class="main-stage" id="mainStage">
-      <!-- TAB 1: ИГРА -->
-      <section class="tab-view active" id="view-play" data-tab="play"></section>
+    <!-- MAIN CONTENT VIEWS -->
+    <main class="main-stage">
+      <!-- ==================== TAB 1: ИГРА (PLAY) ==================== -->
+      <section class="tab-view active" id="tab-play">
+        <!-- SUBVIEW: HOME / LOBBY -->
+        <div class="subview active" id="view-home">
+          <!-- Mode Switcher (Liquid Glass Segmented Control) -->
+          <div class="glass-segment mode-switcher" role="tablist" aria-label="Режим компании">
+            <button class="seg-btn active" data-play-mode="duo" type="button">Для пар</button>
+            <button class="seg-btn" data-play-mode="group" type="button">Компания</button>
+            <button class="seg-btn" data-play-mode="online" type="button">Онлайн</button>
+          </div>
 
-      <!-- TAB 2: АРЕНА -->
-      <section class="tab-view" id="view-arena" data-tab="arena"></section>
+          <!-- HERO CARD: ГРАДУС ВЕЧЕРА + MASCOT SPARKY -->
+          <div class="hero-heat-card" id="hero-heat-card" data-heat="medium">
+            <div class="hero-top-row">
+              <div class="hero-copy">
+                <div class="hero-eyebrow">
+                  <span class="pulse-dot"></span>
+                  <span id="ui-online-pulse">Онлайн сейчас</span>
+                </div>
+                <h1 class="hero-title">ГРАДУС ВЕЧЕРА</h1>
+                <p class="hero-subtitle">Настрой остроту заданий внутри выбранных колод</p>
+              </div>
 
-      <!-- TAB 3: СВОИ & СОЦИАЛКА -->
-      <section class="tab-view" id="view-custom" data-tab="custom"></section>
+              <div class="sparky-stage sparky-hero" id="hero-sparky-wrap" data-skin="imp_classic">
+                <img src="/spark-mascot.png" alt="Спарки" class="sparky-img" />
+                <span class="sparky-acc acc-glasses" aria-hidden="true"></span>
+                <span class="sparky-acc acc-crown" aria-hidden="true"></span>
+                <span class="sparky-acc acc-visor" aria-hidden="true"></span>
+              </div>
+            </div>
 
-      <!-- TAB 4: VIP & МАГАЗИН -->
-      <section class="tab-view" id="view-vip" data-tab="vip"></section>
+            <!-- Interactive 3-Level Slider -->
+            <div class="heat-slider-block">
+              <div class="heat-track-wrap">
+                <input
+                  type="range"
+                  id="heat-slider"
+                  class="heat-range"
+                  min="0"
+                  max="2"
+                  step="1"
+                  value="1"
+                  aria-label="Градус вечера"
+                />
+                <div class="heat-track-bg">
+                  <div class="heat-track-fill" id="heat-track-fill"></div>
+                </div>
+              </div>
+
+              <div class="heat-scale-labels">
+                <button type="button" class="heat-step-lbl" data-heat-val="0">Лёгкий</button>
+                <button type="button" class="heat-step-lbl active" data-heat-val="1">Средний</button>
+                <button type="button" class="heat-step-lbl" data-heat-val="2">Хардкор</button>
+              </div>
+
+              <!-- Active Mode Pill DIRECTLY BELOW the slider -->
+              <div class="heat-mode-row">
+                <div class="glass-pill heat-mode-pill" id="heat-mode-pill">
+                  Режим: <strong id="heat-mode-text">⚡ Средний</strong>
+                </div>
+                <span class="heat-mode-hint" id="heat-mode-hint">Флирт, смех и честные вопросы</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- QUICK ACTIONS ROW -->
+          <div class="quick-bar">
+            <button class="quick-chip primary-chip" id="btn-quick-mix" type="button">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+              <span>Микс дня</span>
+            </button>
+            <button class="quick-chip" id="btn-open-spinner" type="button">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+              <span>Бутылочка</span>
+            </button>
+            <button class="quick-chip" id="btn-open-players-inline" type="button">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span id="ui-players-badge">Игроки (2)</span>
+            </button>
+          </div>
+
+          <!-- DAILY BONUS BANNER (shown when unclaimed) -->
+          <button class="daily-banner hidden" id="btn-daily-banner" type="button">
+            <div class="daily-banner-left">
+              <span class="daily-icon">🎁</span>
+              <div>
+                <div class="daily-title">Ежедневный бонус готов</div>
+                <div class="daily-sub">Забери SCoins и продли стрик</div>
+              </div>
+            </div>
+            <span class="daily-cta">Забрать</span>
+          </button>
+
+          <!-- DECKS SECTION HEADER -->
+          <div class="section-head">
+            <h2 class="section-title">Колоды</h2>
+            <span class="section-meta" id="ui-decks-meta">14 категорий</span>
+          </div>
+
+          <!-- 2-COLUMN BENTO DECK GRID -->
+          <div class="deck-grid" id="deck-grid"></div>
+        </div>
+
+        <!-- SUBVIEW: TURN SCREEN -->
+        <div class="subview" id="view-turn">
+          <div class="subview-header">
+            <button class="glass-icon-btn" id="btn-turn-back" type="button" aria-label="Назад">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <div class="subview-title-wrap">
+              <span class="subview-eyebrow" id="turn-deck-heat">Режим: ⚡ Средний</span>
+              <h2 class="subview-title" id="turn-deck-title">Классика</h2>
+            </div>
+            <button class="glass-icon-btn" id="btn-turn-spinner" type="button" title="Кто ходит?">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+            </button>
+          </div>
+
+          <!-- Players Roster Strip -->
+          <div class="players-roster-card">
+            <div class="players-chips" id="turn-players-list"></div>
+            <div class="players-add-row">
+              <input type="text" id="input-new-player" class="dark-input" placeholder="Добавить игрока..." maxlength="20" />
+              <button class="btn-soft" id="btn-add-player" type="button">+ Добавить</button>
+            </div>
+          </div>
+
+          <!-- Active Player Spotlight + Sparky -->
+          <div class="turn-spotlight">
+            <div class="sparky-stage sparky-turn" id="turn-sparky-wrap" data-skin="imp_classic">
+              <img src="/spark-mascot.png" alt="Спарки" class="sparky-img" />
+              <span class="sparky-acc acc-glasses" aria-hidden="true"></span>
+              <span class="sparky-acc acc-crown" aria-hidden="true"></span>
+              <span class="sparky-acc acc-visor" aria-hidden="true"></span>
+            </div>
+            <div class="turn-label">Сейчас ходит</div>
+            <div class="turn-player-name" id="turn-current-player">Игрок 1</div>
+            <div class="turn-sub-hint">Выбери Правду или Действие — либо доверься случаю</div>
+          </div>
+
+          <!-- Truth / Dare Big Neon CTAs -->
+          <div class="turn-cta-grid">
+            <button class="turn-btn btn-truth" id="btn-pick-truth" type="button">
+              <span class="turn-btn-kicker">ЧЕСТНО</span>
+              <span class="turn-btn-main">ПРАВДА</span>
+            </button>
+            <button class="turn-btn btn-dare" id="btn-pick-dare" type="button">
+              <span class="turn-btn-kicker">СМЕЛО</span>
+              <span class="turn-btn-main">ДЕЙСТВИЕ</span>
+            </button>
+          </div>
+
+          <div class="turn-bottom-actions">
+            <button class="glass-pill action-pill" id="btn-pick-random" type="button">🎲 Случайный выбор</button>
+            <button class="glass-pill action-pill" id="btn-open-trap-modal" type="button">💣 Подкинуть ловушку 19 ⭐</button>
+          </div>
+        </div>
+
+        <!-- SUBVIEW: ACTIVE CARD -->
+        <div class="subview" id="view-card">
+          <div class="subview-header">
+            <button class="glass-icon-btn" id="btn-card-back" type="button" aria-label="Назад">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <div class="subview-title-wrap">
+              <span class="subview-eyebrow" id="card-player-meta">Игрок 1 · Средний</span>
+              <h2 class="subview-title" id="card-deck-meta">Классика</h2>
+            </div>
+            <div class="card-top-tools">
+              <button class="glass-icon-btn" id="btn-card-tts" type="button" title="Озвучить">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              </button>
+              <button class="glass-icon-btn" id="btn-card-poster" type="button" title="Постер в сторис">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- MINIMALIST TASK CARD WITH SWIPE + CIRCULAR TIMER + SPARKY PEEK -->
+          <div class="task-card-stage">
+            <div class="task-card" id="active-task-card" data-kind="truth">
+              <div class="task-card-head">
+                <span class="kind-badge" id="card-kind-badge">ПРАВДА</span>
+
+                <!-- Circular SVG Timer -->
+                <button class="timer-ring-btn" id="btn-card-timer" type="button" title="Таймер 60с">
+                  <svg class="timer-svg" viewBox="0 0 44 44">
+                    <circle class="timer-track" cx="22" cy="22" r="18"></circle>
+                    <circle class="timer-progress" id="timer-progress" cx="22" cy="22" r="18"></circle>
+                  </svg>
+                  <span class="timer-val" id="timer-val">60</span>
+                </button>
+              </div>
+
+              <div class="task-card-body">
+                <p class="task-text" id="card-task-text">Загружаем задание...</p>
+                <div class="twist-callout hidden" id="card-twist-box">
+                  <span class="twist-tag">⚡ ТВИСТ</span>
+                  <span id="card-twist-text"></span>
+                </div>
+              </div>
+
+              <div class="task-card-footer">
+                <!-- Group Vote / Reaction Pill -->
+                <div class="group-vote-pill" id="group-vote-pill">
+                  <span class="vote-label">Голос компании:</span>
+                  <button class="vote-btn" data-vote="fire" type="button">🔥 <span id="vote-fire">0</span></button>
+                  <button class="vote-btn" data-vote="laugh" type="button">😂 <span id="vote-laugh">0</span></button>
+                  <button class="vote-btn" data-vote="shock" type="button">😱 <span id="vote-shock">0</span></button>
+                </div>
+
+                <!-- Sparky Peek -->
+                <div class="sparky-stage sparky-peek" id="card-sparky-wrap" data-skin="imp_classic">
+                  <img src="/spark-mascot.png" alt="Спарки" class="sparky-img" />
+                  <span class="sparky-acc acc-glasses" aria-hidden="true"></span>
+                  <span class="sparky-acc acc-crown" aria-hidden="true"></span>
+                  <span class="sparky-acc acc-visor" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+            <div class="swipe-hint">Свайп вправо — выполнено · влево — пас</div>
+          </div>
+
+          <!-- PRIMARY CTA -->
+          <button class="btn-primary-glow card-done-cta" id="btn-card-done" type="button">
+            <span>✓ ВЫПОЛНЕНО</span>
+            <span class="cta-reward">+15 🪙</span>
+          </button>
+
+          <!-- CLEAN 3-BUTTON SECONDARY ROW -->
+          <div class="card-secondary-row">
+            <button class="sec-btn" id="btn-card-pass" type="button">
+              <span class="sec-ic">✕</span>
+              <span>Пас</span>
+            </button>
+            <button class="sec-btn" id="btn-card-bailout" type="button">
+              <span class="sec-ic">🛡</span>
+              <span>Откуп 15⭐</span>
+            </button>
+            <button class="sec-btn" id="btn-card-mirror" type="button">
+              <span class="sec-ic">🪞</span>
+              <span>Зеркало 25⭐</span>
+            </button>
+          </div>
+
+          <div class="card-extra-row">
+            <button class="text-link-btn" id="btn-card-twist" type="button">⚡ Добавить твист</button>
+            <button class="text-link-btn" id="btn-card-redraw" type="button">↻ Другая карта</button>
+          </div>
+        </div>
+
+        <!-- SUBVIEW: PARTY SPINNER (WHEEL + BOTTLE) -->
+        <div class="subview" id="view-spinner">
+          <div class="subview-header">
+            <button class="glass-icon-btn" id="btn-spinner-back" type="button" aria-label="Назад">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <div class="subview-title-wrap">
+              <span class="subview-eyebrow">КТО СЛЕДУЮЩИЙ?</span>
+              <h2 class="subview-title">Бутылочка и Колесо</h2>
+            </div>
+            <div style="width:40px"></div>
+          </div>
+
+          <div class="glass-segment spinner-mode-seg">
+            <button class="seg-btn active" data-spin-mode="bottle" type="button">🍾 Бутылочка</button>
+            <button class="seg-btn" data-spin-mode="wheel" type="button">🎡 Колесо игроков</button>
+          </div>
+
+          <div class="spinner-arena-card">
+            <div class="bottle-stage active" id="stage-bottle">
+              <div class="bottle-ring" id="bottle-ring"></div>
+              <div class="bottle-pointer" id="bottle-pointer">
+                <svg viewBox="0 0 80 180" class="bottle-svg">
+                  <defs>
+                    <linearGradient id="btlGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#00E5FF"/>
+                      <stop offset="100%" stop-color="#FF2A85"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M32 10 h16 v28 l16 28 v94 a14 14 0 0 1 -14 14 h-20 a14 14 0 0 1 -14 -14 v-94 l16 -28 z" fill="rgba(22,19,36,0.9)" stroke="url(#btlGrad)" stroke-width="4"/>
+                  <circle cx="40" cy="112" r="14" fill="none" stroke="#00E5FF" stroke-width="2.5" opacity="0.8"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="wheel-stage" id="stage-wheel">
+              <div class="wheel-pointer-top">▼</div>
+              <canvas id="players-wheel-canvas" width="280" height="280"></canvas>
+            </div>
+
+            <div class="spinner-result" id="spinner-result">Нажми, чтобы крутить</div>
+            <button class="btn-primary-glow" id="btn-spin-party" type="button">КРУТИТЬ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: АРЕНА (1v1 + ONLINE) ==================== -->
+      <section class="tab-view" id="tab-arena">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">АРЕНА ДУЭЛЕЙ</h1>
+            <p class="page-sub">Проигравший выполняет Действие</p>
+          </div>
+          <div class="glass-pill stake-pill">На кону: <strong>🔥 Действие</strong></div>
+        </div>
+
+        <!-- Online Room Compact Card -->
+        <div class="surface-card online-room-card" id="online-room-card">
+          <div class="online-room-top">
+            <div>
+              <div class="card-kicker">ОНЛАЙН-КОМНАТА 1v1</div>
+              <div class="card-desc" id="room-status-text">Играй на одном экране или создай комнату по коду</div>
+            </div>
+            <span class="status-badge" id="room-mode-badge">Локально</span>
+          </div>
+
+          <div class="room-actions-idle" id="room-actions-idle">
+            <button class="btn-cyan" id="btn-room-create" type="button">⚡ Создать комнату</button>
+            <div class="room-join-inline">
+              <input type="text" id="input-room-code" class="dark-input" placeholder="Код комнаты" maxlength="8" />
+              <button class="btn-soft" id="btn-room-join" type="button">Войти</button>
+            </div>
+          </div>
+
+          <div class="room-actions-active hidden" id="room-actions-active">
+            <div class="room-code-bar">
+              <span class="room-code-label">Код: <strong id="ui-room-code">----</strong></span>
+              <span class="room-players-label" id="ui-room-players">1/2</span>
+            </div>
+            <div class="room-btn-row">
+              <button class="btn-soft" id="btn-room-share" type="button">📤 Позвать</button>
+              <button class="btn-soft" id="btn-room-bot" type="button">🤖 Бот</button>
+              <button class="btn-soft" id="btn-room-reset" type="button">↻ Сброс</button>
+              <button class="btn-danger-soft" id="btn-room-leave" type="button">Выйти</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mini-Game Selector Pills -->
+        <div class="arena-pills-scroll" id="arena-game-pills">
+          <button class="arena-pill active" data-arena-game="tictac" type="button">✕○ Крестики ∞</button>
+          <button class="arena-pill" data-arena-game="mines" type="button">💣 Мины</button>
+          <button class="arena-pill" data-arena-game="reflex" type="button">⚡ Рефлекс</button>
+          <button class="arena-pill" data-arena-game="desire" type="button">💘 Совпадения 18+</button>
+          <button class="arena-pill" data-arena-game="quiz" type="button">🧠 Факт / Блеф</button>
+        </div>
+
+        <!-- ARENA BOARD CONTAINER -->
+        <div class="surface-card arena-stage-card">
+          <!-- 1. Infinity Tic-Tac-Toe -->
+          <div class="arena-game-pane active" id="pane-tictac">
+            <div class="arena-pane-head">
+              <div>
+                <h3 class="pane-title">Крестики-нолики ∞</h3>
+                <p class="pane-sub" id="ttt-sub">Не больше 3 фигур у каждого — 4-я стирает самую старую</p>
+              </div>
+              <button class="btn-mini" id="btn-ttt-reset" type="button">↻</button>
+            </div>
+            <div class="turn-chips-row">
+              <span class="turn-chip x-chip active" id="ttt-chip-x">✕ Игрок 1</span>
+              <span class="turn-chip o-chip" id="ttt-chip-o">○ Игрок 2</span>
+            </div>
+            <div class="ttt-board" id="ttt-board"></div>
+          </div>
+
+          <!-- 2. Mines -->
+          <div class="arena-game-pane" id="pane-mines">
+            <div class="arena-pane-head">
+              <div>
+                <h3 class="pane-title">Минное поле</h3>
+                <p class="pane-sub" id="mines-sub">Открывайте клетки по очереди — кто подорвался, выполняет Действие</p>
+              </div>
+              <button class="btn-mini" id="btn-mines-reset" type="button">↻</button>
+            </div>
+            <div class="turn-chips-row">
+              <span class="turn-chip x-chip active" id="mines-chip-1">Ход: Игрок 1</span>
+              <span class="turn-chip o-chip" id="mines-chip-2">Мины: 3</span>
+            </div>
+            <div class="mines-board" id="mines-board"></div>
+          </div>
+
+          <!-- 3. Reflex Duel -->
+          <div class="arena-game-pane" id="pane-reflex">
+            <div class="arena-pane-head">
+              <div>
+                <h3 class="pane-title">Дуэль на реакцию</h3>
+                <p class="pane-sub">Ждите неоновый сигнал «ЖМИ!» и коснитесь своей зоны быстрее</p>
+              </div>
+              <button class="btn-mini" id="btn-reflex-start" type="button">Старт</button>
+            </div>
+            <div class="reflex-arena" id="reflex-arena">
+              <button class="reflex-pad pad-top" id="reflex-pad-1" type="button">
+                <span>Игрок 1</span>
+                <small id="reflex-msg-1">Нажмите Старт</small>
+              </button>
+              <div class="reflex-center-status" id="reflex-status">ГОТОВЫ?</div>
+              <button class="reflex-pad pad-bot" id="reflex-pad-2" type="button">
+                <span>Игрок 2</span>
+                <small id="reflex-msg-2">Нажмите Старт</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. Desire Match 18+ -->
+          <div class="arena-game-pane" id="pane-desire">
+            <div class="arena-pane-head">
+              <div>
+                <h3 class="pane-title">Совпадения желаний 18+</h3>
+                <p class="pane-sub">Отметьте тайно — увидите только взаимные «Да»</p>
+              </div>
+              <button class="btn-mini" id="btn-desire-reset" type="button">↻</button>
+            </div>
+            <div id="desire-stage" class="desire-stage"></div>
+          </div>
+
+          <!-- 5. Fact / Bluff Quiz -->
+          <div class="arena-game-pane" id="pane-quiz">
+            <div class="arena-pane-head">
+              <div>
+                <h3 class="pane-title">Факт или Блеф</h3>
+                <p class="pane-sub">Угадай, правда это или выдумка — ошибка стоит Действия</p>
+              </div>
+              <span class="status-badge" id="quiz-score-badge">0 / 0</span>
+            </div>
+            <div class="quiz-card-box">
+              <p class="quiz-statement" id="quiz-statement">Загружаем вопрос...</p>
+              <div class="quiz-btns">
+                <button class="btn-cyan" id="btn-quiz-fact" type="button">✓ ФАКТ</button>
+                <button class="btn-pink" id="btn-quiz-bluff" type="button">✕ БЛЕФ</button>
+              </div>
+              <div class="quiz-feedback hidden" id="quiz-feedback"></div>
+            </div>
+          </div>
+
+          <!-- Live Taunt Reaction Bar -->
+          <div class="taunt-bar">
+            <span class="taunt-label">Реакция:</span>
+            <button class="taunt-btn" data-taunt="🔥" type="button">🔥</button>
+            <button class="taunt-btn" data-taunt="😂" type="button">😂</button>
+            <button class="taunt-btn" data-taunt="😱" type="button">😱</button>
+            <button class="taunt-btn" data-taunt="😈" type="button">😈</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: СТЕНА (WALL + CUSTOM + COMPAT) ==================== -->
+      <section class="tab-view" id="tab-wall">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">СТЕНА И СВОИ</h1>
+            <p class="page-sub">Анонимные признания, свои карты и тест пары</p>
+          </div>
+        </div>
+
+        <div class="glass-segment wall-sub-seg">
+          <button class="seg-btn active" data-wall-pane="confessions" type="button">Признания</button>
+          <button class="seg-btn" data-wall-pane="custom" type="button">Свои карты</button>
+          <button class="seg-btn" data-wall-pane="compat" type="button">Совместимость</button>
+        </div>
+
+        <!-- PANE: CONFESSIONS -->
+        <div class="wall-pane active" id="wall-confessions">
+          <div class="surface-card form-card">
+            <div class="card-kicker">АНОНИМНОЕ ПРИЗНАНИЕ · +5 🪙</div>
+            <textarea id="input-confession" class="dark-textarea" rows="3" maxlength="320" placeholder="Поделись секретом анонимно..."></textarea>
+            <div class="form-row-between">
+              <select id="select-confession-tag" class="dark-select">
+                <option value="Секреты">Секреты</option>
+                <option value="Отношения">Отношения</option>
+                <option value="Вечеринка">Вечеринка</option>
+                <option value="18+">18+</option>
+              </select>
+              <button class="btn-cyan" id="btn-post-confession" type="button">Опубликовать</button>
+            </div>
+          </div>
+
+          <div class="filter-pills" id="confession-filters">
+            <button class="filter-pill active" data-cfilter="all" type="button">Все</button>
+            <button class="filter-pill" data-cfilter="top" type="button">Топ</button>
+            <button class="filter-pill" data-cfilter="Отношения" type="button">Отношения</button>
+            <button class="filter-pill" data-cfilter="Секреты" type="button">Секреты</button>
+          </div>
+
+          <div class="confessions-list" id="confessions-list"></div>
+        </div>
+
+        <!-- PANE: CUSTOM CARDS -->
+        <div class="wall-pane" id="wall-custom">
+          <div class="surface-card form-card">
+            <div class="form-row-between" style="margin-bottom:10px">
+              <span class="card-kicker">ДОБАВИТЬ СВОЮ КАРТУ</span>
+              <label class="toggle-inline">
+                <input type="checkbox" id="toggle-only-custom" />
+                <span>Только свои</span>
+              </label>
+            </div>
+            <div class="glass-segment mini-seg" style="margin-bottom:10px">
+              <button class="seg-btn active" data-custom-kind="truth" type="button">Правда</button>
+              <button class="seg-btn" data-custom-kind="dare" type="button">Действие</button>
+            </div>
+            <textarea id="input-custom-text" class="dark-textarea" rows="3" maxlength="260" placeholder="Текст твоей карты..."></textarea>
+            <div class="form-row-between">
+              <label class="toggle-inline">
+                <input type="checkbox" id="toggle-custom-public" />
+                <span>В общую базу</span>
+              </label>
+              <button class="btn-cyan" id="btn-save-custom" type="button">Сохранить</button>
+            </div>
+          </div>
+
+          <button class="surface-card trap-promo-btn" id="btn-wall-trap" type="button">
+            <div>
+              <div class="card-kicker">СЕКРЕТНАЯ ЛОВУШКА</div>
+              <div class="card-desc">Подкинь своё задание следующим ходом компании</div>
+            </div>
+            <span class="price-tag">19 ⭐</span>
+          </button>
+
+          <div class="custom-list" id="custom-list"></div>
+        </div>
+
+        <!-- PANE: COMPATIBILITY -->
+        <div class="wall-pane" id="wall-compat">
+          <div class="surface-card compat-card" id="compat-card">
+            <div class="card-kicker">ТЕСТ СОВМЕСТИМОСТИ ПАРЫ</div>
+            <h3 class="pane-title" style="margin:6px 0 8px">Насколько вы на одной волне?</h3>
+            <p class="pane-sub" style="margin-bottom:14px">5 быстрых вопросов — можно пройти вдвоём или отправить ссылку партнёру</p>
+            <div id="compat-body"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: МАГАЗИН (SKINS + WHEEL + VIP + COINS) ==================== -->
+      <section class="tab-view" id="tab-shop">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">МАГАЗИН И VIP</h1>
+            <p class="page-sub">Скины для Спарки, Колесо Фортуны и 18+ доступ</p>
+          </div>
+          <div class="glass-pill balance-pill">🪙 <strong id="shop-coins-val">0</strong></div>
+        </div>
+
+        <!-- SPARKY SKINS -->
+        <div class="section-head">
+          <h2 class="section-title">Скины для Спарки</h2>
+          <span class="section-meta" id="ui-active-skin-name">Классический</span>
+        </div>
+        <div class="skins-grid" id="skins-grid"></div>
+
+        <!-- FORTUNE WHEEL -->
+        <div class="surface-card fortune-card">
+          <div class="fortune-head">
+            <div>
+              <div class="card-kicker">КОЛЕСО ФОРТУНЫ</div>
+              <h3 class="pane-title">Выиграй до 250 SCoins</h3>
+            </div>
+            <span class="status-badge" id="wheel-status-badge">1 раз в день</span>
+          </div>
+
+          <div class="fortune-wheel-wrap">
+            <div class="wheel-pointer-top">▼</div>
+            <canvas id="fortune-wheel-canvas" width="260" height="260"></canvas>
+          </div>
+
+          <div class="fortune-actions">
+            <button class="btn-primary-glow" id="btn-spin-fortune" type="button">КРУТИТЬ БЕСПЛАТНО</button>
+            <button class="btn-soft" id="btn-spin-fortune-extra" type="button">Ещё спин · 9 ⭐</button>
+          </div>
+        </div>
+
+        <!-- VIP 18+ PLANS -->
+        <div class="section-head">
+          <h2 class="section-title">VIP 18+ Доступ</h2>
+          <span class="section-meta" id="shop-vip-status">Не активен</span>
+        </div>
+        <div class="vip-plans-grid" id="vip-plans-grid">
+          <button class="vip-plan-card" data-plan="day" type="button">
+            <span class="plan-name">На вечер</span>
+            <span class="plan-price">25 ⭐</span>
+            <span class="plan-sub">24 часа всех 18+ колод</span>
+          </button>
+          <button class="vip-plan-card featured" data-plan="month" type="button">
+            <span class="plan-badge">ХИТ</span>
+            <span class="plan-name">Месяц VIP</span>
+            <span class="plan-price">188 ⭐</span>
+            <span class="plan-sub">Все колоды + без рекламы</span>
+          </button>
+          <button class="vip-plan-card" data-plan="halfyear" type="button">
+            <span class="plan-name">6 месяцев</span>
+            <span class="plan-price">999 ⭐</span>
+            <span class="plan-sub">Выгода 12%</span>
+          </button>
+          <button class="vip-plan-card" data-plan="year" type="button">
+            <span class="plan-badge gold">MAX</span>
+            <span class="plan-name">Год VIP</span>
+            <span class="plan-price">1499 ⭐</span>
+            <span class="plan-sub">Максимум выгоды</span>
+          </button>
+        </div>
+
+        <!-- SCOINS SHOP & ITEMS -->
+        <div class="section-head">
+          <h2 class="section-title">Бонусы за SCoins</h2>
+          <span class="section-meta">Без Telegram Stars</span>
+        </div>
+        <div class="store-list" id="scoins-store-list">
+          <button class="store-row" data-shop-item="vip_day" type="button">
+            <div>
+              <div class="store-title">👑 VIP на 24 часа</div>
+              <div class="store-sub">Открыть все 18+ колоды за монеты</div>
+            </div>
+            <span class="price-tag coin">300 🪙</span>
+          </button>
+          <button class="store-row" data-shop-item="freeze" type="button">
+            <div>
+              <div class="store-title">🧊 Заморозка стрика</div>
+              <div class="store-sub">Спасёт серию при пропуске дня</div>
+            </div>
+            <span class="price-tag coin">150 🪙</span>
+          </button>
+          <button class="store-row" data-shop-item="unpenalty" type="button">
+            <div>
+              <div class="store-title">✨ Снять штраф</div>
+              <div class="store-sub">Очищает отметку отказа</div>
+            </div>
+            <span class="price-tag coin">100 🪙</span>
+          </button>
+          <button class="store-row" data-shop-item="title_legend" type="button">
+            <div>
+              <div class="store-title">⚡ Титул «Легенда ночи»</div>
+              <div class="store-sub">Отображается в лиге и профиле</div>
+            </div>
+            <span class="price-tag coin">400 🪙</span>
+          </button>
+        </div>
+
+        <!-- SCOINS PACKS FOR STARS -->
+        <div class="section-head">
+          <h2 class="section-title">Пополнить SCoins</h2>
+          <span class="section-meta">Telegram Stars</span>
+        </div>
+        <div class="packs-grid">
+          <button class="pack-card" data-plan="coins_500" type="button"><strong>500 🪙</strong><span>25 ⭐</span></button>
+          <button class="pack-card" data-plan="coins_1500" type="button"><strong>1 500 🪙</strong><span>65 ⭐</span></button>
+          <button class="pack-card" data-plan="coins_5000" type="button"><strong>5 000 🪙</strong><span>190 ⭐</span></button>
+          <button class="pack-card" data-plan="coins_12000" type="button"><strong>12 000 🪙</strong><span>399 ⭐</span></button>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: ПРОФИЛЬ (PROFILE + ACHIEVEMENTS + LEAGUE) ==================== -->
+      <section class="tab-view" id="tab-profile">
+        <div class="glass-segment profile-sub-seg">
+          <button class="seg-btn active" data-prof-pane="me" type="button">Профиль</button>
+          <button class="seg-btn" data-prof-pane="league" type="button">Лига Топ-15</button>
+        </div>
+
+        <!-- PANE: MY PROFILE -->
+        <div class="prof-pane active" id="prof-me">
+          <div class="surface-card profile-hero-card">
+            <div class="profile-avatar-ring">
+              <div class="sparky-stage sparky-avatar" id="profile-sparky-wrap" data-skin="imp_classic">
+                <img src="/spark-mascot.png" alt="Спарки" class="sparky-img" />
+                <span class="sparky-acc acc-glasses" aria-hidden="true"></span>
+                <span class="sparky-acc acc-crown" aria-hidden="true"></span>
+                <span class="sparky-acc acc-visor" aria-hidden="true"></span>
+              </div>
+            </div>
+
+            <div class="profile-identity">
+              <h2 class="profile-name" id="prof-name">Игрок</h2>
+              <div class="profile-badges-row">
+                <span class="glass-pill mini-pill" id="prof-title-badge">Новичок</span>
+                <span class="glass-pill mini-pill vip-tag hidden" id="prof-vip-badge">VIP 18+</span>
+              </div>
+            </div>
+
+            <!-- Level & XP Bar -->
+            <div class="xp-block">
+              <div class="xp-head">
+                <span id="prof-level-label">Уровень 1</span>
+                <span id="prof-xp-label">0 / 100 XP</span>
+              </div>
+              <div class="xp-track">
+                <div class="xp-fill" id="prof-xp-fill" style="width:10%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3-Stat Bento -->
+          <div class="stats-bento">
+            <div class="stat-tile">
+              <span class="stat-val" id="prof-stat-completed">0</span>
+              <span class="stat-lbl">Карт</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-val" id="prof-stat-streak">0</span>
+              <span class="stat-lbl">Стрик</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-val" id="prof-stat-rank">—</span>
+              <span class="stat-lbl">Топ</span>
+            </div>
+          </div>
+
+          <!-- Achievements -->
+          <div class="section-head">
+            <h2 class="section-title">Достижения</h2>
+            <span class="section-meta" id="prof-ach-count">0 / 6</span>
+          </div>
+          <div class="achievements-grid" id="achievements-grid"></div>
+
+          <!-- Referral Card -->
+          <div class="surface-card ref-card">
+            <div class="card-kicker">ПРИГЛАСИ ДРУЗЕЙ · +100 🪙</div>
+            <p class="card-desc">За каждого друга по твоей ссылке начислим 100 SCoins. Приглашено: <strong id="prof-ref-count">0</strong></p>
+            <div class="ref-actions">
+              <button class="btn-cyan" id="btn-ref-share" type="button">Поделиться</button>
+              <button class="btn-soft" id="btn-ref-copy" type="button">Скопировать ссылку</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANE: GLOBAL LEAGUE TOP-15 -->
+        <div class="prof-pane" id="prof-league">
+          <div class="surface-card league-card">
+            <div class="card-kicker">ГЛОБАЛЬНАЯ ЛИГА SPARK</div>
+            <h3 class="pane-title" style="margin:4px 0 12px">Топ-15 игроков</h3>
+            <div class="league-list" id="league-list"></div>
+          </div>
+        </div>
+      </section>
     </main>
 
-    <!-- FLOATING PILL BOTTOM NAVIGATION BAR -->
-    <nav class="floating-dock" aria-label="Основная навигация">
-      <button class="dock-btn active" data-nav="play" type="button">
-        <span class="dock-ico">🔥</span>
-        <span class="dock-lbl">Игра</span>
+    <!-- FLOATING LIQUID GLASS 5-TAB BOTTOM DOCK -->
+    <nav class="bottom-dock" aria-label="Навигация">
+      <button class="dock-item active" data-tab="play" type="button">
+        <svg class="dock-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="13" height="17" rx="2.5"/><path d="M8 4V3a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-1"/></svg>
+        <span>Игра</span>
       </button>
-      <button class="dock-btn" data-nav="arena" type="button">
-        <span class="dock-ico">⚔️</span>
-        <span class="dock-lbl">Арена</span>
+      <button class="dock-item" data-tab="arena" type="button">
+        <svg class="dock-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>
+        <span>Арена</span>
       </button>
-      <button class="dock-btn" data-nav="custom" type="button">
-        <span class="dock-ico">✍️</span>
-        <span class="dock-lbl">Свои</span>
+      <button class="dock-item" data-tab="wall" type="button">
+        <svg class="dock-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Стена</span>
       </button>
-      <button class="dock-btn" data-nav="vip" type="button">
-        <span class="dock-ico">👑</span>
-        <span class="dock-lbl">VIP</span>
+      <button class="dock-item" data-tab="shop" type="button">
+        <svg class="dock-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span>Магазин</span>
+      </button>
+      <button class="dock-item" data-tab="profile" type="button">
+        <svg class="dock-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>Профиль</span>
       </button>
     </nav>
   </div>
 
-  <!-- BOTTOM SHEET / MODAL OVERLAY -->
-  <div class="sheet-backdrop hidden" id="sheetBackdrop">
-    <div class="sheet-card" id="sheetCard" role="dialog" aria-modal="true">
-      <div class="sheet-handle"></div>
-      <button class="sheet-close" id="sheetClose" type="button" aria-label="Закрыть">✕</button>
-      <div id="sheetBody"></div>
+  <!-- MODAL: GENERIC SHEET -->
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal-sheet" id="modal-sheet" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title" id="modal-title">Заголовок</h3>
+        <button class="glass-icon-btn" id="btn-modal-close" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
     </div>
   </div>
 
   <!-- TOAST -->
-  <div class="toast-host" id="toastHost"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- CONFETTI LAYER -->
-  <canvas id="fxCanvas" class="fx-canvas"></canvas>
-
-  <!-- HIDDEN 1080x1920 STORY POSTER CANVAS -->
-  <canvas id="storyCanvas" width="1080" height="1920" style="display:none;"></canvas>
-
-  <script src="/spark.js?v=202605"></script>
+  <script src="/spark.js?v=20261212"></script>
 </body>
 </html>

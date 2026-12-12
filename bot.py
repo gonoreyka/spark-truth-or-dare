@@ -3448,12 +3448,15 @@ async def main() -> None:
     spark_anim_webp = webapp_dir / "spark-anim.webp"
 
     SKINS_CATALOG = [
-        {"id": "imp_classic", "name": "Чертёнок Огонь", "desc": "Классический пиксельный чертёнок", "cost_sc": 0},
+        {"id": "imp_classic", "name": "Классик", "desc": "Базовый Спарки", "cost_sc": 0},
+        {"id": "skin_glasses", "name": "🕶 Очки", "desc": "Тёмные стильные очки", "cost_sc": 250},
+        {"id": "skin_crown", "name": "👑 Корона", "desc": "Золотая корона вечеринки", "cost_sc": 500},
+        {"id": "skin_visor", "name": "🥽 Кибер-визор", "desc": "Неоновый циан-розовый визор", "cost_sc": 900},
         {"id": "cyber_arcade", "name": "Кибер-Аркада", "desc": "Электрик-визор и неон-звёзды", "cost_sc": 500},
-        {"id": "ice_pixel", "name": "Ледяной Пиксель", "desc": "Ледяной чертёнок и снежный пиксель-вайб", "cost_sc": 800},
-        {"id": "gold_king", "name": "Золотой Король", "desc": "Королевское золото и салют искр", "cost_sc": 1200},
-        {"id": "lava_hardcore", "name": "Лава-Хардкор", "desc": "Вулканический красный чертёнок 18+", "cost_sc": 1500},
-        {"id": "pixel_rave", "name": "Пиксель-Рейв", "desc": "Кислотный рейв-костюм и взрыв конфетти", "cost_sc": 2000},
+        {"id": "ice_pixel", "name": "Ледяной Пиксель", "desc": "Ледяной чертёнок", "cost_sc": 800},
+        {"id": "gold_king", "name": "Золотой Король", "desc": "Королевское золото", "cost_sc": 1200},
+        {"id": "lava_hardcore", "name": "Лава-Хардкор", "desc": "Вулканический 18+", "cost_sc": 1500},
+        {"id": "pixel_rave", "name": "Пиксель-Рейв", "desc": "Кислотный рейв-костюм", "cost_sc": 2000},
     ]
 
     WINS_4X4 = [
@@ -3671,6 +3674,12 @@ async def main() -> None:
         cat = request.query.get("cat", "classic")
         kind = request.query.get("kind", "truth")
         lang_req = request.query.get("lang", "")
+        heat = request.query.get("heat", "medium").lower()
+        if heat not in ("light", "medium", "hardcore"):
+            heat = "medium"
+        mode_req = request.query.get("mode", "both").lower()
+        if mode_req not in ("duo", "group", "both"):
+            mode_req = "both"
         raw_uid = int(request.query.get("user_id", "0") or 0)
         uid, _ = _verify_tma_user(request, raw_uid, "Player")
         if uid is None:
@@ -3699,6 +3708,7 @@ async def main() -> None:
                 "category_title": "Secret Trap" if lang == "en" else "Тайная ловушка",
                 "emoji": "🕵️",
                 "kind": trap["kind"],
+                "heat": heat,
                 "locked": False,
                 "is_trap": True,
                 "text": trap["text"],
@@ -3722,6 +3732,7 @@ async def main() -> None:
                     "category_title": "Custom Cards" if lang == "en" else "Свои задания",
                     "emoji": "📝",
                     "kind": kind,
+                    "heat": heat,
                     "locked": False,
                     "text": chosen_text,
                     "twist": pick_twist(kind, lang),
@@ -3743,6 +3754,7 @@ async def main() -> None:
                     "category_title": deck["title"],
                     "emoji": "🪙",
                     "kind": kind,
+                    "heat": heat,
                     "locked": True,
                     "cost_sc": deck["cost_sc"],
                     "text": f"🔒 Колода «{deck['title']}» открывается за {deck['cost_sc']} SCoins в Магазине!",
@@ -3756,6 +3768,7 @@ async def main() -> None:
                 "category_title": deck["title"],
                 "emoji": "⚡" if cat == "blitz_madness" else "🎭",
                 "kind": kind,
+                "heat": heat,
                 "locked": False,
                 "text": chosen_text,
                 "twist": "⏱ Блиц 15 сек · ×2 SCoins!" if cat == "blitz_madness" else pick_twist(kind, lang),
@@ -3770,6 +3783,7 @@ async def main() -> None:
                     "category_title": "All Collection" if lang == "en" else "Вся коллекция",
                     "emoji": "👑",
                     "kind": kind,
+                    "heat": heat,
                     "locked": True,
                     "text": f"🔒 {'Unlock in VIP 18+' if lang == 'en' else 'Доступно в VIP 18+'}",
                     "twist": "",
@@ -3790,6 +3804,7 @@ async def main() -> None:
                 "category_title": "All Collection" if lang == "en" else "Вся коллекция",
                 "emoji": "👑",
                 "kind": kind,
+                "heat": heat,
                 "locked": False,
                 "text": chosen_text,
                 "twist": pick_twist(kind, lang),
@@ -3804,8 +3819,14 @@ async def main() -> None:
             )
 
         if cat == "mix":
+            heat_cats = {
+                "light": ("classic", "funny", "philosophical", "dilemmas"),
+                "medium": ("party", "romantic", "flirt_chemistry", "flags", "confessions"),
+                "hardcore": ("late_night", "extreme", "hardcore", "intimate_18", "voice_tasks"),
+            }
             avail_keys = [k for k, c in cat_source.items() if not _cat_meta(k, c)[0] or vip_active]
-            cat = random.choice(avail_keys) if avail_keys else "classic"
+            preferred = [k for k in avail_keys if k in heat_cats.get(heat, ())]
+            cat = random.choice(preferred or avail_keys) if avail_keys else "classic"
         elif cat not in cat_source:
             cat = "classic"
 
@@ -3818,12 +3839,31 @@ async def main() -> None:
                 "category_title": cat_title,
                 "emoji": cat_emoji,
                 "kind": kind,
+                "heat": heat,
                 "locked": True,
                 "text": f"🔒 {'Unlock in VIP 18+' if lang == 'en' else 'Доступно в VIP 18+'}",
                 "twist": "",
             })
 
-        chosen_item = pick_non_repeating(uid or 0, _filter_disliked(cat_obj[kind], text_fn=lambda x: x["text"]), text_fn=lambda x: x["text"])
+        items_pool = list(cat_obj[kind])
+        if mode_req in ("duo", "group"):
+            mode_filtered = [
+                it for it in items_pool
+                if (it.get("mode", "both") if isinstance(it, dict) else "both") in ("both", mode_req)
+            ]
+            if mode_filtered:
+                items_pool = mode_filtered
+        if len(items_pool) >= 6:
+            n = len(items_pool)
+            t1, t2 = max(2, n // 3), max(4, (2 * n) // 3)
+            if heat == "light":
+                items_pool = items_pool[:t1]
+            elif heat == "medium":
+                items_pool = items_pool[t1:t2] or items_pool
+            else:
+                items_pool = items_pool[t2:] or items_pool
+
+        chosen_item = pick_non_repeating(uid or 0, _filter_disliked(items_pool, text_fn=lambda x: x["text"]), text_fn=lambda x: x["text"])
         tid = _issue_web_task(uid, is_vip_cat)
         return web.json_response({
             "id": tid,
@@ -3831,6 +3871,7 @@ async def main() -> None:
             "category_title": cat_title,
             "emoji": cat_emoji,
             "kind": kind,
+            "heat": heat,
             "locked": False,
             "text": chosen_item["text"],
             "twist": pick_twist(kind, lang),

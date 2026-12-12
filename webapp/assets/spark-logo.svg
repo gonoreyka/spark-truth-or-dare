@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <filter id="glowCyan" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowPink" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <!-- Upper Cyan Arrow (curves smoothly left, points up-right) -->
+  <path
+    d="M68 72 L45 59 C33 52 33 38 47 33 L82 21 L82 14 L106 16 L84 44 L84 35 L52 46 C46 48 46 53 52 56 L73 68 Z"
+    stroke="#00E5FF"
+    stroke-width="4.2"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+    filter="url(#glowCyan)"
+  />
+  <!-- Lower Pink Arrow (180-deg rotational mirror, curves smoothly right, points down-left) -->
+  <path
+    d="M60 56 L83 69 C95 76 95 90 81 95 L46 107 L46 114 L22 112 L44 84 L44 93 L76 82 C82 80 82 75 76 72 L55 60 Z"
+    stroke="#FF2A85"
+    stroke-width="4.2"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+    filter="url(#glowPink)"
+  />
+</svg>
