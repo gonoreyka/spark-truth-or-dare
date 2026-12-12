@@ -1,5 +1,5 @@
 /* ============================================================
-   SPARK 2026 — MINIMALIST DARK + LIQUID GLASS MINI APP ENGINE
+   SPARK 2026 — 2D CARTOON NEO-POP ARCADE MINI APP ENGINE
    ============================================================ */
 (() => {
   'use strict';
@@ -9,8 +9,8 @@
     try {
       tg.ready();
       tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#0E0C17');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#0E0C17');
+      if (tg.setHeaderColor) tg.setHeaderColor('#0D0B18');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#0D0B18');
     } catch (_) {}
   }
 
@@ -40,20 +40,20 @@
   ];
 
   const CATEGORY_META = {
-    classic:         { desc: 'Лёгкий старт и база вечера', hot: false },
-    party:           { desc: 'Драйв и челленджи для компании', hot: true },
-    confessions:     { desc: 'Честные истории без масок', hot: false },
-    romantic:        { desc: 'Тёплая химия и сближение', hot: false },
-    philosophical:   { desc: 'Глубокие темы и взгляды', hot: false },
-    funny:           { desc: 'Абсурд, юмор и мемы', hot: false },
-    flags:           { desc: 'Ред-флаги, границы и триггеры', hot: true },
-    late_night:      { desc: 'Откровенный вайб после полуночи', hot: false },
-    dilemmas:        { desc: 'Сложный выбор без правильного ответа', hot: false },
-    flirt_chemistry: { desc: 'Искра, намёки и притяжение', hot: true },
-    voice_tasks:     { desc: 'Кружочки и живые голосовые', hot: false },
-    extreme:         { desc: 'Дерзкие задания для смелых', hot: true },
-    hardcore:        { desc: 'Максимальный накал вечера', hot: true },
-    intimate_18:     { desc: 'Закрытая колода для двоих', hot: true },
+    classic:         { desc: 'Лёгкий старт и база вечера', hot: false, theme: 'theme-cyan' },
+    party:           { desc: 'Драйв и челленджи для компании', hot: true, theme: 'theme-violet' },
+    confessions:     { desc: 'Честные истории без масок', hot: false, theme: 'theme-violet' },
+    romantic:        { desc: 'Тёплая химия и сближение', hot: false, theme: 'theme-pink' },
+    philosophical:   { desc: 'Глубокие темы и взгляды', hot: false, theme: 'theme-cyan' },
+    funny:           { desc: 'Абсурд, юмор и мемы', hot: false, theme: 'theme-lime' },
+    flags:           { desc: 'Ред-флаги, границы и триггеры', hot: true, theme: 'theme-orange' },
+    late_night:      { desc: 'Откровенный вайб после полуночи', hot: false, theme: 'theme-violet' },
+    dilemmas:        { desc: 'Сложный выбор без правильного ответа', hot: false, theme: 'theme-cyan' },
+    flirt_chemistry: { desc: 'Искра, намёки и притяжение', hot: true, theme: 'theme-pink' },
+    voice_tasks:     { desc: 'Кружочки и живые голосовые', hot: false, theme: 'theme-cyan' },
+    extreme:         { desc: 'Дерзкие задания для смелых', hot: true, theme: 'theme-orange' },
+    hardcore:        { desc: 'Максимальный накал вечера', hot: true, theme: 'theme-lime' },
+    intimate_18:     { desc: 'Закрытая колода для двоих', hot: true, theme: 'theme-gold' },
   };
 
   const FALLBACK_CATEGORIES = [
@@ -512,26 +512,27 @@
     if (metaEl) metaEl.textContent = `${STATE.categories.length} категорий`;
 
     grid.innerHTML = STATE.categories.map((cat) => {
-      const meta = CATEGORY_META[cat.key] || { desc: 'Вопросы и вызовы', hot: false };
-      let badgeHtml = `<span class="deck-badge badge-count">${cat.count || 50} карт</span>`;
+      const meta = CATEGORY_META[cat.key] || { desc: 'Вопросы и вызовы', hot: false, theme: 'theme-cyan' };
+      const themeCls = meta.theme || 'theme-cyan';
+      let badgeHtml = `<span class="deck-badge badge-count">${cat.count || 50}+ карт</span>`;
       if (cat.locked) {
-        badgeHtml = '<span class="deck-badge badge-vip">🔒 VIP</span>';
+        badgeHtml = '<span class="deck-badge badge-vip">VIP LOCK</span>';
       } else if (cat.vip) {
         badgeHtml = '<span class="deck-badge badge-vip">👑 VIP</span>';
       } else if (meta.hot) {
         badgeHtml = '<span class="deck-badge badge-hot">HOT</span>';
       }
       return `
-        <button class="deck-card ${cat.locked ? 'is-locked' : ''}" data-deck="${esc(cat.key)}" type="button">
+        <button class="deck-card ${themeCls} ${cat.locked ? 'is-locked' : ''}" data-deck="${esc(cat.key)}" type="button">
+          <span class="deck-ribbon">${esc(cat.title)}</span>
           <div class="deck-top">
             <span class="deck-icon-box">${esc(cat.emoji)}</span>
-            ${badgeHtml}
           </div>
           <div class="deck-name">${esc(cat.title)}</div>
           <div class="deck-sub">${esc(meta.desc)}</div>
           <div class="deck-bottom">
             <span>${cat.count || 50} карт</span>
-            <span>${cat.locked ? 'Открыть →' : 'Играть →'}</span>
+            ${badgeHtml}
           </div>
         </button>
       `;
