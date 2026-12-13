@@ -1,5 +1,5 @@
 /* ============================================================
-   SPARK 2026 — 2D CARTOON NEO-POP ARCADE MINI APP ENGINE
+   SPARK 18+ — TACTILE CANDY CARTOON MINIMAL ENGINE
    ============================================================ */
 (() => {
   'use strict';
@@ -9,8 +9,8 @@
     try {
       tg.ready();
       tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#0D0B18');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#0D0B18');
+      if (tg.setHeaderColor) tg.setHeaderColor('#FFFDF7');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#FFFDF7');
     } catch (_) {}
   }
 
@@ -27,33 +27,26 @@
 
   /* -------------------- CATALOGS -------------------- */
   const HEAT_LEVELS = [
-    { key: 'light', label: '❄️ Лёгкий', fill: '14%', hint: 'Тёплый старт, смех и лёгкие вопросы' },
-    { key: 'medium', label: '⚡ Средний', fill: '52%', hint: 'Флирт, смех и честные вопросы' },
-    { key: 'hardcore', label: '🔥 Хардкор', fill: '100%', hint: 'Максимальный градус и смелые вызовы' },
-  ];
-
-  const SKINS_UI = [
-    { id: 'imp_classic', name: 'Классик', cost: 0 },
-    { id: 'skin_glasses', name: '🕶 Очки', cost: 250 },
-    { id: 'skin_crown', name: '👑 Корона', cost: 500 },
-    { id: 'skin_visor', name: '🥽 Визор', cost: 900 },
+    { key: 'light', label: '❄️ Лёгкий', hint: 'Тёплый старт, смех и лёгкие вопросы' },
+    { key: 'medium', label: '⚡ Средний', hint: 'Флирт, смех и честные вопросы для вашей компании' },
+    { key: 'hardcore', label: '🔥 Хардкор', hint: 'Максимальный градус и смелые вызовы 18+' },
   ];
 
   const CATEGORY_META = {
-    classic:         { desc: 'Лёгкий старт и база вечера', hot: false, theme: 'theme-cyan' },
-    party:           { desc: 'Драйв и челленджи для компании', hot: true, theme: 'theme-violet' },
-    confessions:     { desc: 'Честные истории без масок', hot: false, theme: 'theme-violet' },
-    romantic:        { desc: 'Тёплая химия и сближение', hot: false, theme: 'theme-pink' },
-    philosophical:   { desc: 'Глубокие темы и взгляды', hot: false, theme: 'theme-cyan' },
-    funny:           { desc: 'Абсурд, юмор и мемы', hot: false, theme: 'theme-lime' },
-    flags:           { desc: 'Ред-флаги, границы и триггеры', hot: true, theme: 'theme-orange' },
-    late_night:      { desc: 'Откровенный вайб после полуночи', hot: false, theme: 'theme-violet' },
-    dilemmas:        { desc: 'Сложный выбор без правильного ответа', hot: false, theme: 'theme-cyan' },
-    flirt_chemistry: { desc: 'Искра, намёки и притяжение', hot: true, theme: 'theme-pink' },
-    voice_tasks:     { desc: 'Кружочки и живые голосовые', hot: false, theme: 'theme-cyan' },
-    extreme:         { desc: 'Дерзкие задания для смелых', hot: true, theme: 'theme-orange' },
-    hardcore:        { desc: 'Максимальный накал вечера', hot: true, theme: 'theme-lime' },
-    intimate_18:     { desc: 'Закрытая колода для двоих', hot: true, theme: 'theme-gold' },
+    classic:         { desc: 'Лёгкий старт и база вечера', hot: false, tone: 'tone-mint' },
+    party:           { desc: 'Драйв и челленджи для компании', hot: true, tone: 'tone-yellow' },
+    confessions:     { desc: 'Честные истории без масок', hot: false, tone: 'tone-lavender' },
+    romantic:        { desc: 'Тёплая химия и сближение', hot: false, tone: 'tone-coral' },
+    philosophical:   { desc: 'Глубокие темы и взгляды', hot: false, tone: 'tone-cyan' },
+    funny:           { desc: 'Абсурд, юмор и мемы', hot: false, tone: 'tone-yellow' },
+    flags:           { desc: 'Ред-флаги и личные границы', hot: true, tone: 'tone-coral' },
+    late_night:      { desc: 'Откровенный вайб после полуночи', hot: false, tone: 'tone-lavender' },
+    dilemmas:        { desc: 'Сложный выбор без ответа', hot: false, tone: 'tone-cyan' },
+    flirt_chemistry: { desc: 'Искра, намёки и притяжение', hot: true, tone: 'tone-coral' },
+    voice_tasks:     { desc: 'Кружочки и живые голосовые', hot: false, tone: 'tone-mint' },
+    extreme:         { desc: 'Дерзкие задания для смелых', hot: true, tone: 'tone-yellow' },
+    hardcore:        { desc: 'Максимальный накал вечера', hot: true, tone: 'tone-coral' },
+    intimate_18:     { desc: 'Закрытая колода для двоих', hot: true, tone: 'tone-lavender' },
   };
 
   const FALLBACK_CATEGORIES = [
@@ -67,7 +60,7 @@
     { key: 'late_night', title: 'Ночной разговор', emoji: '🌙', vip: false, locked: false, count: 50 },
     { key: 'dilemmas', title: 'Дилеммы', emoji: '⚖️', vip: false, locked: false, count: 45 },
     { key: 'flirt_chemistry', title: 'Флирт и химия', emoji: '✨', vip: false, locked: false, count: 50 },
-    { key: 'voice_tasks', title: 'Голосовые и кружочки', emoji: '🎤', vip: true, locked: true, count: 40 },
+    { key: 'voice_tasks', title: 'Голосовые', emoji: '🎤', vip: true, locked: true, count: 40 },
     { key: 'extreme', title: 'Экстрим', emoji: '🔥', vip: true, locked: true, count: 50 },
     { key: 'hardcore', title: 'Хардкор', emoji: '💀', vip: true, locked: true, count: 50 },
     { key: 'intimate_18', title: 'Интим 18+', emoji: '🔞', vip: true, locked: true, count: 60 },
@@ -84,7 +77,7 @@
       'Сделай комплимент каждому игроку за 20 секунд, не повторяя слов!',
       'Покажи последнюю сохранённую картинку в галерее и объясни её за 10 секунд.',
       'Произнеси тост в стиле драматичного трейлера к фильму.',
-      'Станцуй 15 секунд под первый трек из твоих рекомендаций.',
+      'Шепни на ухо игроку справа три своих самых смелых желания.',
     ],
   };
 
@@ -107,12 +100,12 @@
   ];
 
   const FORTUNE_WEDGES = [
-    { prize: 25, label: '+25', color: '#00E5FF', darkText: true },
-    { prize: 50, label: '+50', color: '#1E1A31', darkText: false },
-    { prize: 75, label: '+75', color: '#FF2A85', darkText: false },
-    { prize: 100, label: '+100', color: '#1E1A31', darkText: false },
-    { prize: 150, label: '+150', color: '#8B3DFF', darkText: false },
-    { prize: 250, label: '+250', color: '#FACC15', darkText: true },
+    { prize: 25, label: '+25', color: '#7DD3FC' },
+    { prize: 50, label: '+50', color: '#A7F3D0' },
+    { prize: 75, label: '+75', color: '#FDA4AF' },
+    { prize: 100, label: '+100', color: '#C4B5FD' },
+    { prize: 150, label: '+150', color: '#F4F1EA' },
+    { prize: 250, label: '+250', color: '#FDE047' },
   ];
 
   /* -------------------- STORAGE & STATE -------------------- */
@@ -130,13 +123,15 @@
 
   const STATE = {
     tab: 'play',
-    playSubview: 'home', // 'home' | 'turn' | 'card' | 'spinner'
+    playSubview: 'home',
     mode: lsGet('spark_mode', 'duo'),
     heatIdx: Number(lsGet('spark_heat_idx', 1)),
     onlyCustom: lsGet('spark_only_custom', false),
     categories: FALLBACK_CATEGORIES.slice(),
     selectedCat: 'classic',
     players: lsGet('spark_players', [USER.name !== 'Гость' ? USER.name : 'Игрок 1', 'Игрок 2']),
+    sessionScores: lsGet('spark_session_scores', {}),
+    roundCount: 0,
     currentPlayerIdx: 0,
     currentTask: null,
     votes: { fire: 0, laugh: 0, shock: 0 },
@@ -154,8 +149,6 @@
       vip_until: null,
       title: 'Новичок',
       active_title: 'Новичок',
-      active_skin: 'imp_classic',
-      unlocked_skins: ['imp_classic'],
       weekly_xp: 0,
       completed: 0,
       penalties: 0,
@@ -175,7 +168,7 @@
     customList: [],
     compat: {
       questions: [],
-      stage: 'intro', // 'intro' | 'p1' | 'handoff' | 'p2' | 'link_wait' | 'result'
+      stage: 'intro',
       mode: 'local',
       code: '',
       step: 0,
@@ -230,19 +223,19 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), ms);
   }
 
-  function burstConfetti(count = 28) {
+  function burstConfetti(count = 26) {
     const layer = $('confetti-layer');
     if (!layer) return;
-    const colors = ['#00E5FF', '#FF2A85', '#FACC15', '#8B3DFF', '#22C55E'];
+    const colors = ['#FDE047', '#A7F3D0', '#C4B5FD', '#FDA4AF', '#7DD3FC', '#111111'];
     for (let i = 0; i < count; i++) {
       const dot = document.createElement('span');
-      const sz = 6 + Math.random() * 6;
+      const sz = 7 + Math.random() * 6;
       dot.style.cssText = `
         position:fixed;left:${15 + Math.random() * 70}%;top:32%;
-        width:${sz}px;height:${sz * 0.65}px;border-radius:2px;
+        width:${sz}px;height:${sz}px;border:1.5px solid #111;border-radius:2px;
         background:${colors[i % colors.length]};pointer-events:none;z-index:200;
         transform:translate(0,0) rotate(${Math.random() * 360}deg);
-        transition:transform 0.9s cubic-bezier(.15,.85,.35,1), opacity 0.9s ease;
+        transition:transform 0.85s cubic-bezier(.15,.85,.35,1), opacity 0.85s ease;
       `;
       layer.appendChild(dot);
       requestAnimationFrame(() => {
@@ -251,7 +244,7 @@
         dot.style.transform = `translate(${dx}px, ${dy}px) rotate(${360 + Math.random() * 360}deg)`;
         dot.style.opacity = '0';
       });
-      setTimeout(() => dot.remove(), 950);
+      setTimeout(() => dot.remove(), 900);
     }
   }
 
@@ -291,11 +284,8 @@
 
   function shareLink(url, text) {
     const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
-    if (tg && tg.openTelegramLink) {
-      tg.openTelegramLink(shareUrl);
-    } else {
-      copyText(`${text} ${url}`);
-    }
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(shareUrl);
+    else copyText(`${text} ${url}`);
   }
 
   async function copyText(str) {
@@ -319,7 +309,7 @@
         tg.openInvoice(data.url, async (status) => {
           if (status === 'paid') {
             haptic('success');
-            burstConfetti(36);
+            burstConfetti(32);
             await refreshProfile();
             await loadCategories();
             renderAllDynamic();
@@ -337,25 +327,12 @@
     }
   }
 
-  /* -------------------- SKIN & HEADER SYNC -------------------- */
-  function syncSparkySkins() {
-    const skin = STATE.profile.active_skin || 'imp_classic';
-    ['hero-sparky-wrap', 'turn-sparky-wrap', 'card-sparky-wrap', 'profile-sparky-wrap'].forEach((id) => {
-      const el = $(id);
-      if (el) el.dataset.skin = skin;
-    });
-    const skinObj = SKINS_UI.find((s) => s.id === skin) || SKINS_UI[0];
-    const lbl = $('ui-active-skin-name');
-    if (lbl) lbl.textContent = skinObj.name;
-  }
-
+  /* -------------------- HEADER & SESSION SCOREBOARD -------------------- */
   function syncTopbar() {
     const p = STATE.profile;
     if ($('ui-score')) $('ui-score').textContent = String(p.score || 0);
     if ($('ui-streak')) $('ui-streak').textContent = String(p.streak || 0);
     if ($('shop-coins-val')) $('shop-coins-val').textContent = String(p.score || 0);
-    const pulseOnline = (p.pulse && p.pulse.online_users) || 42;
-    if ($('ui-online-pulse')) $('ui-online-pulse').textContent = `Онлайн: ${pulseOnline}`;
     const vipBtn = $('btn-top-vip');
     if (vipBtn) {
       vipBtn.textContent = p.vip ? 'VIP ✓' : 'VIP';
@@ -365,8 +342,26 @@
     if (dailyBanner) {
       dailyBanner.classList.toggle('hidden', Boolean(p.bonus_claimed_today) || USER.id === 0);
     }
-    if ($('ui-players-badge')) $('ui-players-badge').textContent = `Игроки (${STATE.players.length})`;
-    syncSparkySkins();
+    if ($('ui-players-badge')) $('ui-players-badge').textContent = String(STATE.players.length);
+    renderSessionScoreboard();
+  }
+
+  function renderSessionScoreboard() {
+    const board = $('session-board');
+    const list = $('session-scores-list');
+    if (!board || !list) return;
+    const total = Object.values(STATE.sessionScores).reduce((a, b) => a + Number(b || 0), 0);
+    if (total === 0) {
+      board.classList.add('hidden');
+      return;
+    }
+    board.classList.remove('hidden');
+    const maxScore = Math.max(...STATE.players.map((p) => Number(STATE.sessionScores[p] || 0)));
+    list.innerHTML = STATE.players.map((p) => {
+      const sc = Number(STATE.sessionScores[p] || 0);
+      const isLeader = sc > 0 && sc === maxScore;
+      return `<span class="session-chip ${isLeader ? 'leader' : ''}">${isLeader ? '👑 ' : ''}${esc(p)}: ${sc}</span>`;
+    }).join('');
   }
 
   /* -------------------- DATA FETCHERS -------------------- */
@@ -452,17 +447,10 @@
     document.querySelectorAll('.dock-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
-    if (tabName === 'play') {
-      renderDecksGrid();
-    } else if (tabName === 'arena') {
-      renderArenaCurrent();
-    } else if (tabName === 'wall') {
-      renderWallCurrent();
-    } else if (tabName === 'shop') {
-      renderShopTab();
-    } else if (tabName === 'profile') {
-      renderProfileTab();
-    }
+    if (tabName === 'play') renderDecksGrid();
+    else if (tabName === 'arena') renderArenaCurrent();
+    else if (tabName === 'wall') renderWallCurrent();
+    else if (tabName === 'profile') renderProfileTab();
   }
 
   function setPlaySubview(sub) {
@@ -477,7 +465,7 @@
   }
 
   /* ============================================================
-     TAB 1: ИГРА (HEAT SLIDER, DECKS, TURN, CARD, SPINNER)
+     TAB 1: ИГРА
      ============================================================ */
   function currentHeat() {
     return HEAT_LEVELS[STATE.heatIdx] || HEAT_LEVELS[1];
@@ -485,54 +473,67 @@
 
   function applyHeatUI() {
     const h = currentHeat();
-    const slider = $('heat-slider');
-    if (slider) slider.value = String(STATE.heatIdx);
-    const fill = $('heat-track-fill');
-    if (fill) fill.style.width = h.fill;
     const hero = $('hero-heat-card');
     if (hero) hero.dataset.heat = h.key;
-    if ($('heat-mode-text')) $('heat-mode-text').textContent = h.label;
     if ($('heat-mode-hint')) $('heat-mode-hint').textContent = h.hint;
-    document.querySelectorAll('.heat-step-lbl').forEach((lbl) => {
-      lbl.classList.toggle('active', Number(lbl.dataset.heatVal) === STATE.heatIdx);
+    document.querySelectorAll('.heat-pill').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.heatVal) === STATE.heatIdx);
     });
     lsSet('spark_heat_idx', STATE.heatIdx);
   }
 
   function getActiveCategoryObj() {
-    if (STATE.selectedCat === 'mix') return { key: 'mix', title: 'Микс дня', emoji: '🎲' };
+    if (STATE.selectedCat === 'mix') return { key: 'mix', title: 'Горячий микс', emoji: '🎲' };
     if (STATE.selectedCat === 'custom') return { key: 'custom', title: 'Свои карты', emoji: '✍️' };
     return STATE.categories.find((c) => c.key === STATE.selectedCat) || STATE.categories[0];
+  }
+
+  function deckSvg(key) {
+    const s = 'width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1A1A24" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="svg-ic"';
+    const map = {
+      classic: `<svg ${s}><rect x="4" y="4" width="16" height="16" rx="4" fill="#5EEAD4"/><circle cx="9" cy="9" r="1.3" fill="#1A1A24"/><circle cx="15" cy="9" r="1.3" fill="#1A1A24"/><circle cx="12" cy="12" r="1.3" fill="#1A1A24"/><circle cx="9" cy="15" r="1.3" fill="#1A1A24"/><circle cx="15" cy="15" r="1.3" fill="#1A1A24"/></svg>`,
+      party: `<svg ${s}><path d="M5 19l4-10 6 6-10 4z" fill="#FFD43B"/><path d="M14 5l1 2M19 10l-2 1M17 6l2-2"/></svg>`,
+      confessions: `<svg ${s}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.8A8 8 0 1 1 21 12z" fill="#C4B5FD"/><circle cx="9.5" cy="12" r="1" fill="#1A1A24"/><circle cx="14.5" cy="12" r="1" fill="#1A1A24"/></svg>`,
+      romantic: `<svg ${s}><path d="M12 20s-7-4.5-8.5-9A4.8 4.8 0 0 1 12 6.8 4.8 4.8 0 0 1 20.5 11C19 15.5 12 20 12 20z" fill="#FF7597"/></svg>`,
+      philosophical: `<svg ${s}><path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6z" fill="#60A5FA"/><circle cx="12" cy="12" r="3" fill="#FFFDF7"/></svg>`,
+      funny: `<svg ${s}><circle cx="12" cy="12" r="9" fill="#FFD43B"/><path d="M8.5 14c1 1.8 2.2 2.5 3.5 2.5s2.5-.7 3.5-2.5"/><circle cx="9" cy="10" r="1" fill="#1A1A24"/><circle cx="15" cy="10" r="1" fill="#1A1A24"/></svg>`,
+      flags: `<svg ${s}><path d="M5 21V4" /><path d="M5 4h12l-2.5 4L17 12H5z" fill="#FF7597"/></svg>`,
+      late_night: `<svg ${s}><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="#C4B5FD"/></svg>`,
+      dilemmas: `<svg ${s}><path d="M12 4v16M6 8h12M6 8l-2.5 6h5L6 8zM18 8l-2.5 6h5L18 8z" fill="#60A5FA"/></svg>`,
+      flirt_chemistry: `<svg ${s}><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="#FF7597"/></svg>`,
+      voice_tasks: `<svg ${s}><rect x="9" y="3" width="6" height="11" rx="3" fill="#5EEAD4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`,
+      extreme: `<svg ${s}><path d="M12 3c2 3 5 5.2 5 9a5 5 0 1 1-10 0c0-2 1-3.8 2-5 0 2 1.5 2.5 1.5 2.5S10 6 12 3z" fill="#FFD43B"/></svg>`,
+      hardcore: `<svg ${s}><polygon points="12,3 21,19 3,19" fill="#FF7597"/><line x1="12" y1="9" x2="12" y2="13.5"/><circle cx="12" cy="16.2" r=".8" fill="#1A1A24"/></svg>`,
+      intimate_18: `<svg ${s}><rect x="5" y="10" width="14" height="11" rx="3" fill="#C4B5FD"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.5" fill="#1A1A24"/></svg>`,
+    };
+    return map[key] || `<svg ${s}><polygon points="12,3 14.8,9 21,9.8 16.5,14.2 17.6,20.5 12,17.4 6.4,20.5 7.5,14.2 3,9.8 9.2,9" fill="#FFD43B"/></svg>`;
   }
 
   function renderDecksGrid() {
     const grid = $('deck-grid');
     if (!grid) return;
-    const metaEl = $('ui-decks-meta');
-    if (metaEl) metaEl.textContent = `${STATE.categories.length} категорий`;
+    if ($('ui-decks-meta')) $('ui-decks-meta').textContent = `${STATE.categories.length} КАТЕГОРИЙ`;
 
     grid.innerHTML = STATE.categories.map((cat) => {
-      const meta = CATEGORY_META[cat.key] || { desc: 'Вопросы и вызовы', hot: false, theme: 'theme-cyan' };
-      const themeCls = meta.theme || 'theme-cyan';
-      let badgeHtml = `<span class="deck-badge badge-count">${cat.count || 50}+ карт</span>`;
+      const meta = CATEGORY_META[cat.key] || { desc: 'Вопросы и вызовы', hot: false, tone: 'tone-mint' };
+      let badgeHtml = '';
       if (cat.locked) {
-        badgeHtml = '<span class="deck-badge badge-vip">VIP LOCK</span>';
+        badgeHtml = '<span class="nb-stamp stamp-black">VIP</span>';
       } else if (cat.vip) {
-        badgeHtml = '<span class="deck-badge badge-vip">👑 VIP</span>';
+        badgeHtml = '<span class="nb-stamp stamp-yellow">VIP</span>';
       } else if (meta.hot) {
-        badgeHtml = '<span class="deck-badge badge-hot">HOT</span>';
+        badgeHtml = '<span class="nb-stamp stamp-yellow">HOT</span>';
       }
       return `
-        <button class="deck-card ${themeCls} ${cat.locked ? 'is-locked' : ''}" data-deck="${esc(cat.key)}" type="button">
-          <span class="deck-ribbon">${esc(cat.title)}</span>
+        <button class="deck-card ${meta.tone} ${cat.locked ? 'is-locked' : ''}" data-deck="${esc(cat.key)}" type="button">
           <div class="deck-top">
-            <span class="deck-icon-box">${esc(cat.emoji)}</span>
+            <span class="deck-icon-box">${deckSvg(cat.key)}</span>
+            ${badgeHtml}
           </div>
           <div class="deck-name">${esc(cat.title)}</div>
-          <div class="deck-sub">${esc(meta.desc)}</div>
           <div class="deck-bottom">
             <span>${cat.count || 50} карт</span>
-            ${badgeHtml}
+            <span>→</span>
           </div>
         </button>
       `;
@@ -559,9 +560,9 @@
         Закрытая колода (${cat.count || 50} карт) открывается с VIP-доступом за Telegram Stars или в Магазине за SCoins.
       </p>
       <div style="display:grid;gap:9px;">
-        <button class="btn-primary-glow" id="mdl-vip-day" type="button">На вечер (24ч) · 25 ⭐</button>
-        <button class="btn-pink" id="mdl-vip-month" type="button">Месяц VIP (-75%) · 188 ⭐</button>
-        <button class="btn-soft" id="mdl-go-shop" type="button">Открыть магазин →</button>
+        <button class="nb-btn btn-yellow btn-lg" id="mdl-vip-day" type="button">На вечер (24ч) · 25 ⭐</button>
+        <button class="nb-btn btn-coral btn-lg" id="mdl-vip-month" type="button">Месяц VIP (-75%) · 188 ⭐</button>
+        <button class="nb-btn btn-white" id="mdl-go-shop" type="button">Открыть магазин →</button>
       </div>
     `);
     $('mdl-vip-day')?.addEventListener('click', () => payWithStars('day', () => {
@@ -576,38 +577,36 @@
     }));
     $('mdl-go-shop')?.addEventListener('click', () => {
       closeModal();
-      setTab('shop');
+      STATE.profPane = 'shop';
+      setTab('profile');
     });
   }
 
   function openPlayersModal() {
     const renderList = () => STATE.players.map((p, i) => `
-      <div class="store-row" style="margin-bottom:8px;cursor:default;">
-        <span style="font-weight:700;">${i + 1}. ${esc(p)}</span>
-        ${STATE.players.length > 2 ? `<button class="btn-mini" data-rm-pl="${i}" type="button">✕</button>` : ''}
+      <div class="nb-card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;margin-bottom:8px;">
+        <span style="font-weight:800;">${i + 1}. ${esc(p)}</span>
+        ${STATE.players.length > 2 ? `<button class="nb-icon-btn" data-rm-pl="${i}" type="button">✕</button>` : ''}
       </div>
     `).join('');
 
     openModal('Игроки за столом', `
       <div id="mdl-players-list">${renderList()}</div>
       <div class="players-add-row" style="margin-top:10px;">
-        <input type="text" id="mdl-player-input" class="dark-input" placeholder="Имя игрока..." maxlength="20" />
-        <button class="btn-cyan" id="mdl-player-add" type="button">Добавить</button>
+        <input type="text" id="mdl-player-input" class="nb-input" placeholder="Имя игрока..." maxlength="20" />
+        <button class="nb-btn btn-yellow" id="mdl-player-add" type="button">Добавить</button>
       </div>
     `);
 
-    const bindRm = () => {
-      document.querySelectorAll('[data-rm-pl]').forEach((b) => {
-        b.addEventListener('click', () => {
-          STATE.players.splice(Number(b.dataset.rmPl), 1);
-          if (STATE.currentPlayerIdx >= STATE.players.length) STATE.currentPlayerIdx = 0;
-          lsSet('spark_players', STATE.players);
-          syncTopbar();
-          openPlayersModal();
-        });
+    document.querySelectorAll('[data-rm-pl]').forEach((b) => {
+      b.addEventListener('click', () => {
+        STATE.players.splice(Number(b.dataset.rmPl), 1);
+        if (STATE.currentPlayerIdx >= STATE.players.length) STATE.currentPlayerIdx = 0;
+        lsSet('spark_players', STATE.players);
+        syncTopbar();
+        openPlayersModal();
       });
-    };
-    bindRm();
+    });
 
     $('mdl-player-add')?.addEventListener('click', () => {
       const val = ($('mdl-player-input')?.value || '').trim();
@@ -623,7 +622,7 @@
   function renderTurnView() {
     const cat = getActiveCategoryObj();
     const h = currentHeat();
-    if ($('turn-deck-heat')) $('turn-deck-heat').textContent = `Режим: ${h.label}`;
+    if ($('turn-deck-heat')) $('turn-deck-heat').textContent = h.label;
     if ($('turn-deck-title')) $('turn-deck-title').textContent = `${cat.emoji} ${cat.title}`;
     if ($('turn-current-player')) $('turn-current-player').textContent = STATE.players[STATE.currentPlayerIdx] || 'Игрок 1';
 
@@ -657,9 +656,7 @@
     }
   }
 
-  /* ---- Active Card + Circular SVG Timer ---- */
-  const TIMER_CIRC = 2 * Math.PI * 18; // r=18 => ~113.1
-
+  /* ---- Active Card + Timer ---- */
   function stopTimer() {
     if (STATE.timerHandle) {
       clearInterval(STATE.timerHandle);
@@ -670,12 +667,10 @@
 
   function updateTimerUI() {
     const val = $('timer-val');
-    const prog = $('timer-progress');
-    if (val) val.textContent = String(STATE.timerLeft);
-    if (prog) {
-      prog.style.strokeDasharray = String(TIMER_CIRC);
-      prog.style.strokeDashoffset = String(TIMER_CIRC * (1 - STATE.timerLeft / 60));
-    }
+    if (!val) return;
+    const m = String(Math.floor(STATE.timerLeft / 60)).padStart(2, '0');
+    const s = String(STATE.timerLeft % 60).padStart(2, '0');
+    val.textContent = `${m}:${s}`;
   }
 
   function startTimer() {
@@ -733,6 +728,7 @@
         is_trap: false,
       };
     }
+    STATE.roundCount = (STATE.roundCount % 30) + 1;
     STATE.votes = { fire: 0, laugh: 0, shock: 0 };
     renderCardView();
     setPlaySubview('card');
@@ -746,6 +742,10 @@
     const h = currentHeat();
     if ($('card-player-meta')) $('card-player-meta').textContent = `${player} · ${h.label}`;
     if ($('card-deck-meta')) $('card-deck-meta').textContent = `${t.emoji || '🎲'} ${t.category_title || ''}`;
+
+    const pct = Math.min(100, Math.round((STATE.roundCount / 30) * 100));
+    if ($('round-progress-fill')) $('round-progress-fill').style.width = `${Math.max(8, pct)}%`;
+    if ($('round-counter')) $('round-counter').textContent = `${STATE.roundCount} / 30`;
 
     const card = $('active-task-card');
     if (card) card.dataset.kind = t.is_trap ? 'trap' : t.kind;
@@ -766,13 +766,18 @@
 
   async function completeCard(ok) {
     const t = STATE.currentTask;
+    const player = STATE.players[STATE.currentPlayerIdx] || 'Игрок 1';
     stopTimer();
     if (ok) {
+      STATE.sessionScores[player] = Number(STATE.sessionScores[player] || 0) + 1;
+      lsSet('spark_session_scores', STATE.sessionScores);
+      renderSessionScoreboard();
       haptic('success');
-      burstConfetti(32);
+      burstConfetti(28);
     } else {
       haptic('warning');
     }
+
     if (USER.id && t && t.id && !String(t.id).startsWith('demo_')) {
       try {
         const res = await apiPost('/api/complete', {
@@ -791,7 +796,7 @@
         toast(ok ? 'Выполнено!' : 'Пропущено');
       }
     } else {
-      toast(ok ? 'Выполнено!' : 'Пропущено');
+      toast(ok ? `${player}: +1 очко в партии!` : 'Пропущено');
     }
     STATE.currentPlayerIdx = (STATE.currentPlayerIdx + 1) % STATE.players.length;
     setPlaySubview('turn');
@@ -831,52 +836,62 @@
     canvas.height = 1920;
     const ctx = canvas.getContext('2d');
 
-    // Matte dark background + subtle neon glow
-    ctx.fillStyle = '#0E0C17';
-    ctx.fillRect(0, 0, 1080, 1920);
-    const g1 = ctx.createRadialGradient(200, 300, 40, 200, 300, 620);
-    g1.addColorStop(0, 'rgba(0,229,255,0.22)');
-    g1.addColorStop(1, 'rgba(14,12,23,0)');
-    ctx.fillStyle = g1;
-    ctx.fillRect(0, 0, 1080, 1920);
-    const g2 = ctx.createRadialGradient(880, 1550, 40, 880, 1550, 620);
-    g2.addColorStop(0, 'rgba(255,42,133,0.22)');
-    g2.addColorStop(1, 'rgba(14,12,23,0)');
-    ctx.fillStyle = g2;
+    // Cream paper background
+    ctx.fillStyle = '#FFFDF7';
     ctx.fillRect(0, 0, 1080, 1920);
 
-    // Brand header
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 56px Unbounded, sans-serif';
+    // Subtle grid
+    ctx.strokeStyle = 'rgba(26,26,36,0.06)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x < 1080; x += 72) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1920); ctx.stroke();
+    }
+    for (let y = 0; y < 1920; y += 72) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1080, y); ctx.stroke();
+    }
+
+    // Header
+    ctx.fillStyle = '#1A1A24';
+    ctx.font = '900 56px Unbounded, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('SPARK 18+', 540, 240);
 
-    // Card surface
-    ctx.fillStyle = '#161324';
-    ctx.strokeStyle = t.kind === 'truth' ? '#00E5FF' : '#FF2A85';
-    ctx.lineWidth = 4;
+    // Tactile lip shadow
+    ctx.fillStyle = '#1A1A24';
     ctx.beginPath();
-    ctx.roundRect(100, 460, 880, 920, 48);
+    ctx.roundRect(104, 480, 860, 920, 44);
+    ctx.fill();
+
+    // Card fill
+    ctx.fillStyle = t.kind === 'truth' ? '#C2F8EB' : '#FFF0A6';
+    ctx.strokeStyle = '#1A1A24';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.roundRect(104, 464, 860, 920, 44);
     ctx.fill();
     ctx.stroke();
 
     // Badge
-    ctx.fillStyle = t.kind === 'truth' ? '#00E5FF' : '#FF2A85';
-    ctx.font = '800 42px Unbounded, sans-serif';
-    ctx.fillText(t.kind === 'truth' ? 'ПРАВДА' : 'ДЕЙСТВИЕ', 540, 580);
+    ctx.fillStyle = '#1A1A24';
+    ctx.beginPath();
+    ctx.roundRect(360, 540, 360, 74, 37);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 32px Unbounded, sans-serif';
+    ctx.fillText(t.kind === 'truth' ? 'ПРАВДА' : 'ДЕЙСТВИЕ', 540, 588);
 
     // Text wrap
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = '600 50px Inter, sans-serif';
+    ctx.fillStyle = '#111111';
+    ctx.font = '800 48px Inter, sans-serif';
     const words = String(t.text).split(' ');
     let line = '';
-    let y = 740;
+    let y = 760;
     for (const w of words) {
       const test = line ? `${line} ${w}` : w;
-      if (ctx.measureText(test).width > 740 && line) {
+      if (ctx.measureText(test).width > 720 && line) {
         ctx.fillText(line, 540, y);
         line = w;
-        y += 72;
+        y += 70;
       } else {
         line = test;
       }
@@ -884,8 +899,8 @@
     if (line) ctx.fillText(line, 540, y);
 
     // Footer
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '600 34px Inter, sans-serif';
+    ctx.fillStyle = '#111111';
+    ctx.font = '700 34px Inter, sans-serif';
     ctx.fillText(`@${BOT_USERNAME}`, 540, 1620);
 
     try {
@@ -904,12 +919,12 @@
       <p class="card-desc" style="margin-bottom:12px;">
         Твоя карта выпадет следующей в текущей колоде или комнате с пометкой «Ловушка».
       </p>
-      <div class="glass-segment mini-seg" id="mdl-trap-kind" style="margin-bottom:10px;">
-        <button class="seg-btn active" data-tk="dare" type="button">Действие</button>
-        <button class="seg-btn" data-tk="truth" type="button">Правда</button>
+      <div class="nb-seg mini-seg" id="mdl-trap-kind" style="margin-bottom:10px;">
+        <button class="nb-seg-btn active" data-tk="dare" type="button">Действие</button>
+        <button class="nb-seg-btn" data-tk="truth" type="button">Правда</button>
       </div>
-      <textarea id="mdl-trap-text" class="dark-textarea" rows="3" maxlength="260" placeholder="Напиши каверзный вопрос или задание..."></textarea>
-      <button class="btn-primary-glow" id="mdl-trap-send" style="margin-top:12px;width:100%;" type="button">Зарядить ловушку · 19 ⭐</button>
+      <textarea id="mdl-trap-text" class="nb-textarea" rows="3" maxlength="260" placeholder="Напиши каверзный вопрос или задание..."></textarea>
+      <button class="nb-btn btn-coral btn-lg" id="mdl-trap-send" style="margin-top:12px;" type="button">Зарядить ловушку · 19 ⭐</button>
     `);
     let tk = 'dare';
     document.querySelectorAll('#mdl-trap-kind [data-tk]').forEach((b) => {
@@ -934,12 +949,12 @@
     });
   }
 
-  /* ---- Party Spinner (Bottle + Wheel) ---- */
+  /* ---- Party Spinner ---- */
   function renderSpinnerView() {
     const isBottle = STATE.spinnerMode === 'bottle';
     $('stage-bottle')?.classList.toggle('active', isBottle);
     $('stage-wheel')?.classList.toggle('active', !isBottle);
-    document.querySelectorAll('.spinner-mode-seg .seg-btn').forEach((b) => {
+    document.querySelectorAll('.spinner-mode-seg .nb-seg-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.spinMode === STATE.spinnerMode);
     });
 
@@ -961,7 +976,7 @@
     const ctx = canvas.getContext('2d');
     const r = canvas.width / 2;
     const n = STATE.players.length;
-    const colors = ['#00E5FF', '#FF2A85', '#8B3DFF', '#1E1A31', '#FACC15', '#22C55E'];
+    const colors = ['#FDE047', '#A7F3D0', '#FDA4AF', '#C4B5FD', '#7DD3FC', '#FFFFFF'];
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     for (let i = 0; i < n; i++) {
       const start = (i / n) * Math.PI * 2 - Math.PI / 2;
@@ -972,7 +987,7 @@
       ctx.closePath();
       ctx.fillStyle = colors[i % colors.length];
       ctx.fill();
-      ctx.strokeStyle = '#0E0C17';
+      ctx.strokeStyle = '#111111';
       ctx.lineWidth = 3;
       ctx.stroke();
 
@@ -980,9 +995,8 @@
       ctx.translate(r, r);
       ctx.rotate((start + end) / 2);
       ctx.textAlign = 'right';
-      const lightBg = colors[i % colors.length] === '#00E5FF' || colors[i % colors.length] === '#FACC15' || colors[i % colors.length] === '#22C55E';
-      ctx.fillStyle = lightBg ? '#0E0C17' : '#FFFFFF';
-      ctx.font = '700 13px Inter, sans-serif';
+      ctx.fillStyle = '#111111';
+      ctx.font = '800 13px Inter, sans-serif';
       ctx.fillText(STATE.players[i].slice(0, 12), r - 18, 5);
       ctx.restore();
     }
@@ -1015,7 +1029,7 @@
   }
 
   /* ============================================================
-     TAB 2: АРЕНА (ONLINE ROOMS + 5 MINI-GAMES)
+     TAB 2: АРЕНА
      ============================================================ */
   function startRoomPolling() {
     stopRoomPolling();
@@ -1086,7 +1100,6 @@
     else if (STATE.arenaGame === 'quiz') renderQuiz();
   }
 
-  /* 1. Tic-Tac-Toe ∞ (3x3 local / 4x4 online) */
   function renderTicTac() {
     const boardEl = $('ttt-board');
     if (!boardEl) return;
@@ -1109,8 +1122,8 @@
     }
     if ($('ttt-sub')) {
       $('ttt-sub').textContent = winner != null
-        ? `🏆 Победил(а): ${winner === 0 ? p1 : p2}! ${r && r.punishment ? 'Наказание: ' + r.punishment : 'Проигравший выполняет Действие!'}`
-        : (is4 ? 'Собери 4 в ряд (макс. 5 фигур на поле)' : 'Не больше 3 фигур у каждого — 4-я стирает самую старую');
+        ? `🏆 Победил(а): ${winner === 0 ? p1 : p2}! Проигравший выполняет Действие!`
+        : (is4 ? 'Собери 4 в ряд (макс. 5 фигур)' : 'Не больше 3 фигур у каждого — 4-я стирает старую');
     }
 
     const xQ = is4 ? (r.movesX || []) : STATE.ttt.xQ;
@@ -1131,10 +1144,7 @@
         const idx = Number(cell.dataset.ttt);
         if (winner != null || board[idx] !== '') return;
         haptic('light');
-        if (r) {
-          sendRoomAction('tictac_tap', { index: idx });
-          return;
-        }
+        if (r) { sendRoomAction('tictac_tap', { index: idx }); return; }
         const st = STATE.ttt;
         const mark = st.turn === 0 ? 'X' : 'O';
         const q = st.turn === 0 ? st.xQ : st.oQ;
@@ -1145,7 +1155,7 @@
         if (wins.some(([a,b,c]) => st.board[a] === mark && st.board[b] === mark && st.board[c] === mark)) {
           st.winner = st.turn;
           haptic('success');
-          burstConfetti(32);
+          burstConfetti(28);
         } else {
           st.turn = 1 - st.turn;
         }
@@ -1159,7 +1169,6 @@
     renderTicTac();
   }
 
-  /* 2. Mines (3x3 local / 4x4 online) */
   function resetLocalMines() {
     const bombs = [];
     while (bombs.length < 3) {
@@ -1188,11 +1197,9 @@
 
     const cells = [];
     for (let i = 0; i < size; i++) {
-      let state = 0; // 0 hidden, 1 safe, -1 boom
+      let state = 0;
       if (is4) {
-        if ((r.revealed || []).includes(i)) {
-          state = (r.mine_indices || []).includes(i) ? -1 : 1;
-        }
+        if ((r.revealed || []).includes(i)) state = (r.mine_indices || []).includes(i) ? -1 : 1;
       } else {
         state = STATE.mines.board[i];
       }
@@ -1232,13 +1239,12 @@
     });
   }
 
-  /* 3. Reflex Duel */
   function startReflexRound() {
     clearTimeout(STATE.reflex.timer);
     STATE.reflex = { phase: 'wait', timer: null, startAt: 0, winner: null };
     if ($('reflex-status')) $('reflex-status').textContent = 'ЖДИТЕ СИГНАЛ...';
-    if ($('reflex-msg-1')) $('reflex-msg-1').textContent = 'Не жми раньше времени!';
-    if ($('reflex-msg-2')) $('reflex-msg-2').textContent = 'Не жми раньше времени!';
+    if ($('reflex-msg-1')) $('reflex-msg-1').textContent = 'Не жми раньше!';
+    if ($('reflex-msg-2')) $('reflex-msg-2').textContent = 'Не жми раньше!';
     $('reflex-pad-1')?.classList.remove('go', 'win');
     $('reflex-pad-2')?.classList.remove('go', 'win');
 
@@ -1271,13 +1277,12 @@
       st.phase = 'done';
       st.winner = playerNum;
       haptic('success');
-      burstConfetti(28);
+      burstConfetti(26);
       if ($('reflex-status')) $('reflex-status').textContent = `🏆 Игрок ${playerNum} быстрее (${ms} мс)!`;
       $(`reflex-pad-${playerNum}`)?.classList.add('win');
     }
   }
 
-  /* 4. Desire Match 18+ */
   function renderDesire() {
     const stage = $('desire-stage');
     if (!stage) return;
@@ -1288,18 +1293,24 @@
 
     if (st.done[0] && st.done[1]) {
       const matches = cards.map((c, i) => Object.assign({ i }, c)).filter((c) => st.picks[0][c.i] && st.picks[1][c.i]);
+      const pct = Math.round((matches.length / cards.length) * 100);
       const canSeeAll = STATE.profile.vip || st.unlocked || matches.length <= 2;
       const shown = canSeeAll ? matches : matches.slice(0, 2);
       stage.innerHTML = `
         <div class="desire-card-item">
-          <div class="card-kicker" style="margin-bottom:6px;">ВЗАИМНЫХ СОВПАДЕНИЙ: ${matches.length}</div>
+          <div class="venn-wrap">
+            <div class="venn-circle venn-left">${esc(p1.slice(0, 8))}</div>
+            <div class="venn-circle venn-right">${esc(p2.slice(0, 8))}</div>
+            <div class="venn-center">${pct}% ⚡</div>
+          </div>
+          <div class="card-kicker" style="margin-bottom:8px;">СОВПАДЕНИЙ: ${matches.length}</div>
           ${shown.length ? shown.map((m) => `
-            <div style="text-align:left;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="text-align:left;padding:10px 0;border-top:2px dashed rgba(17,17,17,0.15);">
               <strong>💘 ${esc(m.title)}</strong>
               <p class="card-desc" style="margin-top:3px;">${esc(m.text)}</p>
             </div>
           `).join('') : '<p class="card-desc">Совпадений пока нет — попробуйте ещё раз!</p>'}
-          ${!canSeeAll ? `<button class="btn-primary-glow" id="btn-desire-unlock" style="margin-top:12px;width:100%;" type="button">Открыть ещё ${matches.length - 2} · 29 ⭐</button>` : ''}
+          ${!canSeeAll ? `<button class="nb-btn btn-coral btn-lg" id="btn-desire-unlock" style="margin-top:12px;" type="button">Открыть ещё ${matches.length - 2} · 29 ⭐</button>` : ''}
         </div>
       `;
       $('btn-desire-unlock')?.addEventListener('click', () => payWithStars('desire_29', () => {
@@ -1312,12 +1323,12 @@
     const cur = cards[st.idx % cards.length];
     stage.innerHTML = `
       <div class="desire-card-item">
-        <div class="card-kicker">${esc(st.turn === 0 ? p1 : p2)} · ${st.idx + 1} / ${cards.length}</div>
-        <h4 style="margin:8px 0 6px;font-size:16px;">${esc(cur.title)}</h4>
+        <div class="nb-stamp stamp-lavender">${esc(st.turn === 0 ? p1 : p2)} · ${st.idx + 1} / ${cards.length}</div>
+        <h4 style="margin:10px 0 6px;font-size:16px;font-family:Unbounded,sans-serif;">${esc(cur.title)}</h4>
         <p class="card-desc" style="margin-bottom:14px;">${esc(cur.text)}</p>
         <div class="desire-btns">
-          <button class="btn-soft" id="btn-desire-no" type="button">✕ Пропустить</button>
-          <button class="btn-pink" id="btn-desire-yes" type="button">💘 Хочу</button>
+          <button class="nb-btn btn-white" id="btn-desire-no" type="button">✕ Пропустить</button>
+          <button class="nb-btn btn-coral" id="btn-desire-yes" type="button">💘 Хочу</button>
         </div>
       </div>
     `;
@@ -1334,7 +1345,7 @@
           toast(`Передайте телефон: выбирает ${p2}`);
         } else {
           haptic('success');
-          burstConfetti(32);
+          burstConfetti(28);
         }
       }
       renderDesire();
@@ -1343,7 +1354,6 @@
     $('btn-desire-yes')?.addEventListener('click', () => choose(true));
   }
 
-  /* 5. Fact / Bluff Quiz */
   function renderQuiz() {
     const st = STATE.quiz;
     const items = st.items.length ? st.items : FALLBACK_QUIZ;
@@ -1360,12 +1370,7 @@
     const item = items[st.idx % items.length];
     const ok = Boolean(item.a) === val;
     st.total++;
-    if (ok) {
-      st.score++;
-      haptic('success');
-    } else {
-      haptic('warning');
-    }
+    if (ok) { st.score++; haptic('success'); } else { haptic('warning'); }
     st.answered = true;
     const fb = $('quiz-feedback');
     if (fb) {
@@ -1381,10 +1386,10 @@
   }
 
   /* ============================================================
-     TAB 3: СТЕНА (CONFESSIONS + CUSTOM + COMPATIBILITY)
+     TAB 3: СТЕНА
      ============================================================ */
   function renderWallCurrent() {
-    document.querySelectorAll('.wall-sub-seg .seg-btn').forEach((b) => {
+    document.querySelectorAll('.wall-sub-seg .nb-seg-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.wallPane === STATE.wallPane);
     });
     ['confessions', 'custom', 'compat'].forEach((p) => {
@@ -1403,15 +1408,13 @@
       items.sort((a, b) => ((b.fire || 0) + (b.heart || 0) + (b.shock || 0)) - ((a.fire || 0) + (a.heart || 0) + (a.shock || 0)));
     }
     if (!items.length) {
-      host.innerHTML = '<div class="surface-card"><p class="card-desc">Пока нет признаний — напиши первым!</p></div>';
+      host.innerHTML = '<div class="nb-card"><p class="card-desc">Пока нет признаний — напиши первым!</p></div>';
       return;
     }
     host.innerHTML = items.map((c) => `
       <div class="confession-item">
         <p class="confession-text">«${esc(c.text)}»</p>
-        <div class="confession-meta">
-          <span>Анонимно · #${c.id}</span>
-        </div>
+        <div class="confession-meta">Анонимно · #${c.id}</div>
         <div class="confession-actions">
           <div class="react-group">
             <button class="react-btn ${c.my_reaction === 'fire' ? 'active' : ''}" data-crx="${c.id}:fire" type="button">🔥 ${c.fire || 0}</button>
@@ -1454,18 +1457,18 @@
     const host = $('custom-list');
     if (!host) return;
     if (!STATE.customList.length) {
-      host.innerHTML = '<div class="surface-card"><p class="card-desc">У тебя пока нет своих карт — добавь первую выше.</p></div>';
+      host.innerHTML = '<div class="nb-card"><p class="card-desc">У тебя пока нет своих карт — добавь первую выше.</p></div>';
       return;
     }
     host.innerHTML = STATE.customList.map((item) => `
       <div class="confession-item" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
         <div>
-          <span class="deck-badge ${item.kind === 'truth' ? 'badge-count' : 'badge-hot'}" style="display:inline-block;margin-bottom:6px;">
+          <span class="nb-stamp ${item.kind === 'truth' ? 'stamp-mint' : 'stamp-yellow'}" style="margin-bottom:6px;">
             ${item.kind === 'truth' ? 'Правда' : 'Действие'}
           </span>
           <p class="confession-text" style="margin:0;">${esc(item.text)}</p>
         </div>
-        <button class="btn-mini" data-del-custom="${item.id}" type="button">✕</button>
+        <button class="nb-icon-btn" data-del-custom="${item.id}" type="button">✕</button>
       </div>
     `).join('');
 
@@ -1496,14 +1499,14 @@
     if (c.stage === 'result' && c.result) {
       host.innerHTML = `
         <div style="text-align:center;">
-          <div style="font-family:Unbounded,sans-serif;font-size:44px;font-weight:900;color:#00E5FF;">${c.result.score_pct}%</div>
+          <div style="font-family:Unbounded,sans-serif;font-size:44px;font-weight:900;">${c.result.score_pct}%</div>
           <div style="font-weight:800;font-size:16px;margin:6px 0;">${esc(c.result.verdict)}</div>
           <p class="card-desc">${esc(c.result.name1)} × ${esc(c.result.name2)} · Совпадений: ${c.result.matches}/5</p>
           <div class="twist-callout" style="margin:14px 0;text-align:left;">
-            <span class="twist-tag">💬 ТЕМА НА СБЛИЖЕНИЕ</span>
+            <span class="nb-stamp stamp-yellow">💬 ТЕМА НА СБЛИЖЕНИЕ</span>
             <span>${esc(c.result.bond)}</span>
           </div>
-          <button class="btn-cyan" id="btn-compat-restart" style="width:100%;" type="button">Пройти снова</button>
+          <button class="nb-btn btn-cyan btn-lg" id="btn-compat-restart" type="button">Пройти снова</button>
         </div>
       `;
       $('btn-compat-restart')?.addEventListener('click', () => {
@@ -1517,8 +1520,8 @@
       host.innerHTML = `
         <p class="card-desc" style="margin-bottom:12px;">Отправь ссылку партнёру — когда он ответит, оба получите результат и +15 SCoins.</p>
         <div style="display:grid;gap:8px;">
-          <button class="btn-pink" id="btn-compat-share" type="button">Отправить в Telegram</button>
-          <button class="btn-soft" id="btn-compat-copy" type="button">Скопировать ссылку</button>
+          <button class="nb-btn btn-coral" id="btn-compat-share" type="button">Отправить в Telegram</button>
+          <button class="nb-btn btn-white" id="btn-compat-copy" type="button">Скопировать ссылку</button>
         </div>
       `;
       $('btn-compat-share')?.addEventListener('click', () => shareLink(c.linkUrl, '💘 Проверим нашу совместимость в Spark?'));
@@ -1529,7 +1532,7 @@
     if (c.stage === 'handoff') {
       host.innerHTML = `
         <p class="card-desc" style="margin-bottom:12px;">Передай телефон: теперь отвечает <strong>${esc(c.name2)}</strong>.</p>
-        <button class="btn-cyan" id="btn-compat-p2" style="width:100%;" type="button">Начать →</button>
+        <button class="nb-btn btn-yellow btn-lg" id="btn-compat-p2" type="button">Начать →</button>
       `;
       $('btn-compat-p2')?.addEventListener('click', () => {
         c.stage = 'p2'; c.step = 0; c.answers2 = [];
@@ -1542,7 +1545,7 @@
       const q = qs[c.step];
       const who = c.stage === 'p1' ? c.name1 : c.name2;
       host.innerHTML = `
-        <div class="card-kicker" style="margin-bottom:8px;">${esc(who)} · ${c.step + 1} / ${qs.length}</div>
+        <div class="nb-stamp stamp-lavender" style="margin-bottom:8px;">${esc(who)} · ${c.step + 1} / ${qs.length}</div>
         <div class="compat-q-text">${esc(q.q)}</div>
         <div class="compat-opts">
           <button class="compat-opt-btn" data-cans="0" type="button">${esc(q.a)}</button>
@@ -1578,7 +1581,7 @@
                 c.result = res;
                 c.stage = 'result';
                 haptic('success');
-                burstConfetti(36);
+                burstConfetti(30);
               }
             } catch (_) { toast('Ошибка расчёта'); }
             renderCompat();
@@ -1590,12 +1593,12 @@
 
     host.innerHTML = `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-        <input id="compat-n1" class="dark-input" value="${esc(c.name1)}" placeholder="Имя 1" />
-        <input id="compat-n2" class="dark-input" value="${esc(c.name2)}" placeholder="Имя 2" />
+        <input id="compat-n1" class="nb-input" value="${esc(c.name1)}" placeholder="Имя 1" />
+        <input id="compat-n2" class="nb-input" value="${esc(c.name2)}" placeholder="Имя 2" />
       </div>
       <div style="display:grid;gap:8px;">
-        <button class="btn-pink" id="btn-compat-local" type="button">Пройти вдвоём на экране</button>
-        <button class="btn-cyan" id="btn-compat-link" type="button">Создать ссылку для партнёра</button>
+        <button class="nb-btn btn-coral" id="btn-compat-local" type="button">Пройти вдвоём на экране</button>
+        <button class="nb-btn btn-cyan" id="btn-compat-link" type="button">Создать ссылку для партнёра</button>
       </div>
     `;
     $('btn-compat-local')?.addEventListener('click', () => {
@@ -1612,76 +1615,8 @@
   }
 
   /* ============================================================
-     TAB 4: МАГАЗИН (SKINS + FORTUNE WHEEL + VIP + SCOINS)
+     TAB 4: ПРОФИЛЬ, МАГАЗИН & ЛИГА
      ============================================================ */
-  function renderShopTab() {
-    syncTopbar();
-    const vipStatus = $('shop-vip-status');
-    if (vipStatus) {
-      vipStatus.textContent = STATE.profile.vip
-        ? (STATE.profile.vip_until ? `До ${STATE.profile.vip_until}` : 'Активен')
-        : 'Не активен';
-    }
-    renderSkinsGrid();
-    drawFortuneWheel();
-  }
-
-  function renderSkinsGrid() {
-    const grid = $('skins-grid');
-    if (!grid) return;
-    const activeSkin = STATE.profile.active_skin || 'imp_classic';
-    const unlocked = Array.isArray(STATE.profile.unlocked_skins) ? STATE.profile.unlocked_skins : ['imp_classic'];
-
-    grid.innerHTML = SKINS_UI.map((s) => {
-      const owned = s.cost === 0 || STATE.profile.vip || unlocked.includes(s.id);
-      const isEq = activeSkin === s.id;
-      const btnText = isEq ? 'Надет ✓' : (owned ? 'Надеть' : `${s.cost} 🪙`);
-      return `
-        <div class="skin-card ${isEq ? 'equipped' : ''}">
-          <div class="sparky-stage sparky-shop-mini" data-skin="${esc(s.id)}">
-            <img src="/spark-mascot.png" alt="Спарки" class="sparky-img" />
-            <span class="sparky-acc acc-glasses" aria-hidden="true"></span>
-            <span class="sparky-acc acc-crown" aria-hidden="true"></span>
-            <span class="sparky-acc acc-visor" aria-hidden="true"></span>
-          </div>
-          <div class="skin-name">${esc(s.name)}</div>
-          <button class="skin-action-btn ${isEq ? 'is-equipped' : ''}" data-skin-act="${owned ? 'equip' : 'buy'}:${esc(s.id)}" type="button">
-            ${btnText}
-          </button>
-        </div>
-      `;
-    }).join('');
-
-    grid.querySelectorAll('[data-skin-act]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const [act, sid] = btn.dataset.skinAct.split(':');
-        haptic('light');
-        if (!USER.id) {
-          STATE.profile.active_skin = sid;
-          syncSparkySkins();
-          renderSkinsGrid();
-          toast('Скин применён (демо)');
-          return;
-        }
-        try {
-          const itemKey = act === 'equip' ? `equip_skin:${sid}` : `skin:${sid}`;
-          const res = await apiPost('/api/shop', { user_id: USER.id, name: USER.name, item_key: itemKey });
-          if (!res.ok) {
-            toast(res.reason || res.error || 'Недостаточно SCoins');
-            return;
-          }
-          if (res.profile) STATE.profile = Object.assign({}, STATE.profile, res.profile);
-          syncTopbar();
-          renderSkinsGrid();
-          haptic('success');
-          toast(act === 'equip' ? 'Скин надет!' : 'Скин куплен и надет!');
-        } catch (_) {
-          toast('Доступно внутри Telegram');
-        }
-      });
-    });
-  }
-
   function drawFortuneWheel() {
     const canvas = $('fortune-wheel-canvas');
     if (!canvas) return;
@@ -1698,7 +1633,7 @@
       ctx.closePath();
       ctx.fillStyle = FORTUNE_WEDGES[i].color;
       ctx.fill();
-      ctx.strokeStyle = '#0E0C17';
+      ctx.strokeStyle = '#111111';
       ctx.lineWidth = 3;
       ctx.stroke();
 
@@ -1706,8 +1641,8 @@
       ctx.translate(r, r);
       ctx.rotate((start + end) / 2);
       ctx.textAlign = 'right';
-      ctx.fillStyle = FORTUNE_WEDGES[i].darkText ? '#0E0C17' : '#FFFFFF';
-      ctx.font = '800 14px Unbounded, sans-serif';
+      ctx.fillStyle = '#111111';
+      ctx.font = '900 14px Unbounded, sans-serif';
       ctx.fillText(FORTUNE_WEDGES[i].label, r - 18, 5);
       ctx.restore();
     }
@@ -1735,7 +1670,7 @@
         if (res.profile) STATE.profile = Object.assign({}, STATE.profile, res.profile);
         syncTopbar();
         haptic('success');
-        burstConfetti(36);
+        burstConfetti(32);
         toast(`🎡 Выигрыш: +${res.prize} SCoins!`);
       }, 3300);
     } catch (_) {
@@ -1744,18 +1679,17 @@
     }
   }
 
-  /* ============================================================
-     TAB 5: ПРОФИЛЬ (PROFILE + ACHIEVEMENTS + LEAGUE)
-     ============================================================ */
   function renderProfileTab() {
-    document.querySelectorAll('.profile-sub-seg .seg-btn').forEach((b) => {
+    document.querySelectorAll('.profile-sub-seg .nb-seg-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.profPane === STATE.profPane);
     });
-    $('prof-me')?.classList.toggle('active', STATE.profPane === 'me');
-    $('prof-league')?.classList.toggle('active', STATE.profPane === 'league');
+    ['me', 'shop', 'league'].forEach((pane) => {
+      $(`prof-${pane}`)?.classList.toggle('active', STATE.profPane === pane);
+    });
 
     const p = STATE.profile;
     if ($('prof-name')) $('prof-name').textContent = USER.name;
+    if ($('prof-avatar-initial')) $('prof-avatar-initial').textContent = (USER.name[0] || 'И').toUpperCase();
     if ($('prof-title-badge')) $('prof-title-badge').textContent = p.title || p.active_title || 'Новичок';
     $('prof-vip-badge')?.classList.toggle('hidden', !p.vip);
 
@@ -1793,6 +1727,11 @@
       `).join('');
     }
 
+    if ($('shop-vip-status')) {
+      $('shop-vip-status').textContent = p.vip ? (p.vip_until ? `До ${p.vip_until}` : 'Активен') : 'Не активен';
+    }
+    if (STATE.profPane === 'shop') drawFortuneWheel();
+
     const leagueHost = $('league-list');
     if (leagueHost) {
       const medals = ['🥇', '🥈', '🥉'];
@@ -1811,7 +1750,6 @@
           `).join('')
         : '<p class="card-desc">Рейтинг загружается...</p>';
     }
-    syncSparkySkins();
   }
 
   function renderAllDynamic() {
@@ -1820,55 +1758,51 @@
     renderDecksGrid();
     if (STATE.tab === 'arena') renderArenaCurrent();
     if (STATE.tab === 'wall') renderWallCurrent();
-    if (STATE.tab === 'shop') renderShopTab();
     if (STATE.tab === 'profile') renderProfileTab();
   }
 
   /* -------------------- EVENT BINDINGS -------------------- */
   function bindEvents() {
-    // Topbar
     $('btn-home-brand')?.addEventListener('click', () => { setTab('play'); setPlaySubview('home'); });
-    $('btn-open-coins')?.addEventListener('click', () => setTab('shop'));
-    $('btn-open-streak')?.addEventListener('click', () => setTab('profile'));
-    $('btn-top-vip')?.addEventListener('click', () => setTab('shop'));
+    $('btn-open-coins')?.addEventListener('click', () => { STATE.profPane = 'shop'; setTab('profile'); });
+    $('btn-open-streak')?.addEventListener('click', () => { STATE.profPane = 'me'; setTab('profile'); });
+    $('btn-top-vip')?.addEventListener('click', () => { STATE.profPane = 'shop'; setTab('profile'); });
 
-    // Bottom Dock
     document.querySelectorAll('.dock-item').forEach((btn) => {
       btn.addEventListener('click', () => setTab(btn.dataset.tab));
     });
 
-    // Mode Switcher
-    document.querySelectorAll('.mode-switcher .seg-btn').forEach((btn) => {
+    document.querySelectorAll('.mode-switcher .nb-seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         STATE.mode = btn.dataset.playMode;
         lsSet('spark_mode', STATE.mode);
         haptic('light');
-        document.querySelectorAll('.mode-switcher .seg-btn').forEach((x) => x.classList.toggle('active', x === btn));
+        document.querySelectorAll('.mode-switcher .nb-seg-btn').forEach((x) => x.classList.toggle('active', x === btn));
         if (STATE.mode === 'online') setTab('arena');
       });
     });
 
-    // Heat Slider & Labels
-    $('heat-slider')?.addEventListener('input', (e) => {
-      STATE.heatIdx = Number(e.target.value);
-      haptic('light');
-      applyHeatUI();
-    });
-    document.querySelectorAll('.heat-step-lbl').forEach((lbl) => {
-      lbl.addEventListener('click', () => {
-        STATE.heatIdx = Number(lbl.dataset.heatVal);
+    document.querySelectorAll('.heat-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        STATE.heatIdx = Number(btn.dataset.heatVal);
         haptic('light');
         applyHeatUI();
       });
     });
 
-    // Quick Bar & Daily Bonus
     $('btn-quick-mix')?.addEventListener('click', () => {
       STATE.selectedCat = 'mix';
       setPlaySubview('turn');
     });
     $('btn-open-spinner')?.addEventListener('click', () => setPlaySubview('spinner'));
     $('btn-open-players-inline')?.addEventListener('click', openPlayersModal);
+    $('btn-reset-session-scores')?.addEventListener('click', () => {
+      STATE.sessionScores = {};
+      lsSet('spark_session_scores', {});
+      renderSessionScoreboard();
+      toast('Счёт партии сброшен');
+    });
+
     $('btn-daily-banner')?.addEventListener('click', async () => {
       try {
         const res = await apiPost('/api/bonus', { user_id: USER.id, name: USER.name });
@@ -1876,7 +1810,7 @@
         syncTopbar();
         if (res.ok) {
           haptic('success');
-          burstConfetti(32);
+          burstConfetti(28);
           toast(`🎁 +${res.reward} SCoins! Серия: ${res.streak}`);
         } else {
           toast('Бонус сегодня уже получен');
@@ -1916,7 +1850,7 @@
         toast(STATE.timerRunning ? '⏱ Таймер запущен' : '⏸ Таймер на паузе');
       }
     });
-    document.querySelectorAll('.vote-btn[data-vote]').forEach((b) => {
+    document.querySelectorAll('.nb-vote-btn[data-vote]').forEach((b) => {
       b.addEventListener('click', () => {
         const k = b.dataset.vote;
         STATE.votes[k] = (STATE.votes[k] || 0) + 1;
@@ -1945,7 +1879,6 @@
       if (STATE.currentTask) drawCard(STATE.currentTask.kind);
     });
 
-    // Card Swipe
     const cardEl = $('active-task-card');
     if (cardEl) {
       let sx = 0;
@@ -1962,9 +1895,9 @@
       });
     }
 
-    // Spinner View
+    // Spinner
     $('btn-spinner-back')?.addEventListener('click', () => setPlaySubview('home'));
-    document.querySelectorAll('.spinner-mode-seg .seg-btn').forEach((b) => {
+    document.querySelectorAll('.spinner-mode-seg .nb-seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
         STATE.spinnerMode = b.dataset.spinMode;
         haptic('light');
@@ -1973,7 +1906,7 @@
     });
     $('btn-spin-party')?.addEventListener('click', spinParty);
 
-    // Arena Room & Games
+    // Arena
     $('btn-room-create')?.addEventListener('click', async () => {
       try {
         const g = STATE.arenaGame === 'mines' ? 'mines' : 'tictac';
@@ -2024,14 +1957,8 @@
       });
     });
 
-    $('btn-ttt-reset')?.addEventListener('click', () => {
-      if (STATE.room) sendRoomAction('reset');
-      else resetLocalTicTac();
-    });
-    $('btn-mines-reset')?.addEventListener('click', () => {
-      if (STATE.room) sendRoomAction('reset');
-      else resetLocalMines();
-    });
+    $('btn-ttt-reset')?.addEventListener('click', () => { if (STATE.room) sendRoomAction('reset'); else resetLocalTicTac(); });
+    $('btn-mines-reset')?.addEventListener('click', () => { if (STATE.room) sendRoomAction('reset'); else resetLocalMines(); });
     $('btn-reflex-start')?.addEventListener('click', startReflexRound);
     $('reflex-pad-1')?.addEventListener('click', () => tapReflexPad(1));
     $('reflex-pad-2')?.addEventListener('click', () => tapReflexPad(2));
@@ -2050,7 +1977,7 @@
     });
 
     // Wall
-    document.querySelectorAll('.wall-sub-seg .seg-btn').forEach((b) => {
+    document.querySelectorAll('.wall-sub-seg .nb-seg-btn').forEach((b) => {
       b.addEventListener('click', async () => {
         STATE.wallPane = b.dataset.wallPane;
         haptic('light');
@@ -2116,7 +2043,15 @@
     });
     $('btn-wall-trap')?.addEventListener('click', openTrapModal);
 
-    // Shop
+    // Profile & Shop
+    document.querySelectorAll('.profile-sub-seg .nb-seg-btn').forEach((b) => {
+      b.addEventListener('click', async () => {
+        STATE.profPane = b.dataset.profPane;
+        haptic('light');
+        if (STATE.profPane === 'league') await loadStats();
+        renderProfileTab();
+      });
+    });
     $('btn-spin-fortune')?.addEventListener('click', () => spinFortune(false));
     $('btn-spin-fortune-extra')?.addEventListener('click', () => payWithStars('spin_9', () => spinFortune(true)));
     document.querySelectorAll('[data-plan]').forEach((b) => {
@@ -2133,21 +2068,11 @@
           await loadCategories();
           renderAllDynamic();
           haptic('success');
-          burstConfetti(28);
+          burstConfetti(26);
           toast('Покупка успешна!');
         } catch (_) {
           toast('Магазин доступен внутри Telegram');
         }
-      });
-    });
-
-    // Profile
-    document.querySelectorAll('.profile-sub-seg .seg-btn').forEach((b) => {
-      b.addEventListener('click', async () => {
-        STATE.profPane = b.dataset.profPane;
-        haptic('light');
-        if (STATE.profPane === 'league') await loadStats();
-        renderProfileTab();
       });
     });
     $('btn-ref-share')?.addEventListener('click', () => {
@@ -2157,7 +2082,6 @@
       copyText(STATE.profile.ref_link || `https://t.me/${BOT_USERNAME}`);
     });
 
-    // Modal
     $('btn-modal-close')?.addEventListener('click', closeModal);
     $('modal-backdrop')?.addEventListener('click', (e) => {
       if (e.target.id === 'modal-backdrop') closeModal();
@@ -2192,23 +2116,15 @@
     if (!sp) return;
     if (sp.startsWith('room_')) {
       const code = sp.slice(5).trim().toUpperCase();
-      if (code) {
-        setTab('arena');
-        await joinRoomByCode(code);
-      }
+      if (code) { setTab('arena'); await joinRoomByCode(code); }
     } else if (sp.startsWith('compat_')) {
       const code = sp.slice(7).trim();
-      if (code) {
-        STATE.wallPane = 'compat';
-        await loadCompatQuestions(code);
-        setTab('wall');
-      }
+      if (code) { STATE.wallPane = 'compat'; await loadCompatQuestions(code); setTab('wall'); }
     }
   }
 
   async function boot() {
-    // Sync mode pill state
-    document.querySelectorAll('.mode-switcher .seg-btn').forEach((b) => {
+    document.querySelectorAll('.mode-switcher .nb-seg-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.playMode === STATE.mode);
     });
     bindEvents();
