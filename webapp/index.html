@@ -42,13 +42,6 @@
       <section class="tab-view active" id="tab-play">
         <!-- SUBVIEW: HOME / LOBBY -->
         <div class="subview active" id="view-home">
-          <!-- Mode Switcher -->
-          <div class="nb-seg mode-switcher" role="tablist" aria-label="Режим компании">
-            <button class="nb-seg-btn active" data-play-mode="duo" type="button">Для пар</button>
-            <button class="nb-seg-btn" data-play-mode="group" type="button">Компания</button>
-            <button class="nb-seg-btn" data-play-mode="online" type="button">Онлайн</button>
-          </div>
-
           <!-- HERO SHOWCASE CARD: ГОРЯЧИЙ МИКС -->
           <div class="stacked-hero-wrap">
             <div class="nb-card hero-mix-card" id="hero-heat-card" data-heat="medium">
@@ -293,16 +286,7 @@
                 </div>
               </div>
 
-              <div class="task-card-footer">
-                <div class="group-vote-row">
-                  <span class="vote-lbl">Реакция:</span>
-                  <button class="nb-vote-btn" data-vote="fire" type="button">🔥 <span id="vote-fire">0</span></button>
-                  <button class="nb-vote-btn" data-vote="laugh" type="button">😂 <span id="vote-laugh">0</span></button>
-                  <button class="nb-vote-btn" data-vote="shock" type="button">😱 <span id="vote-shock">0</span></button>
-                </div>
-              </div>
             </div>
-            <div class="swipe-hint">Свайп вправо — выполнено · влево — пас</div>
           </div>
 
           <button class="nb-btn btn-primary btn-lg card-done-cta" id="btn-card-done" type="button">
@@ -414,7 +398,6 @@
           <button class="arena-pill" data-arena-game="mines" type="button">Мины</button>
           <button class="arena-pill" data-arena-game="reflex" type="button">Рефлекс</button>
           <button class="arena-pill" data-arena-game="desire" type="button">Совпадения 18+</button>
-          <button class="arena-pill" data-arena-game="quiz" type="button">Факт / Блеф</button>
         </div>
 
         <div class="nb-card arena-stage-card">
@@ -480,31 +463,6 @@
             <div id="desire-stage" class="desire-stage"></div>
           </div>
 
-          <div class="arena-game-pane" id="pane-quiz">
-            <div class="arena-pane-head">
-              <div>
-                <h3 class="pane-title">Факт или Блеф</h3>
-                <p class="pane-sub">Ошибка стоит Действия</p>
-              </div>
-              <span class="nb-stamp stamp-accent" id="quiz-score-badge">0 / 0</span>
-            </div>
-            <div class="quiz-card-box">
-              <p class="quiz-statement" id="quiz-statement">Загружаем вопрос...</p>
-              <div class="quiz-btns">
-                <button class="nb-btn btn-mint" id="btn-quiz-fact" type="button">✓ ФАКТ</button>
-                <button class="nb-btn btn-coral" id="btn-quiz-bluff" type="button">✕ БЛЕФ</button>
-              </div>
-              <div class="quiz-feedback hidden" id="quiz-feedback"></div>
-            </div>
-          </div>
-
-          <div class="taunt-bar">
-            <span class="taunt-label">Реакция:</span>
-            <button class="nb-vote-btn taunt-btn" data-taunt="🔥" type="button">🔥</button>
-            <button class="nb-vote-btn taunt-btn" data-taunt="😂" type="button">😂</button>
-            <button class="nb-vote-btn taunt-btn" data-taunt="😱" type="button">😱</button>
-            <button class="nb-vote-btn taunt-btn" data-taunt="😈" type="button">😈</button>
-          </div>
         </div>
       </section>
 
@@ -538,11 +496,6 @@
             </div>
           </div>
 
-          <div class="filter-pills" id="confession-filters">
-            <button class="filter-pill active" data-cfilter="all" type="button">Все</button>
-            <button class="filter-pill" data-cfilter="top" type="button">Топ</button>
-          </div>
-
           <div class="confessions-list" id="confessions-list"></div>
         </div>
 
@@ -568,14 +521,6 @@
               <button class="nb-btn btn-primary" id="btn-save-custom" type="button">Сохранить</button>
             </div>
           </div>
-
-          <button class="nb-card trap-promo-btn" id="btn-wall-trap" type="button">
-            <div>
-              <div class="card-kicker">СЕКРЕТНАЯ ЛОВУШКА</div>
-              <p class="card-desc">Подкинь своё задание следующим ходом компании</p>
-            </div>
-            <span class="nb-stamp stamp-accent">19 ⭐</span>
-          </button>
 
           <div class="custom-list" id="custom-list"></div>
         </div>
@@ -664,12 +609,6 @@
             </div>
           </div>
 
-          <div class="section-head">
-            <h2 class="section-title">Достижения</h2>
-            <span class="nb-stamp stamp-subtle" id="prof-ach-count">0 / 6</span>
-          </div>
-          <div class="achievements-grid" id="achievements-grid"></div>
-
           <div class="nb-card ref-card">
             <div class="card-kicker">ПРИГЛАСИ ДРУЗЕЙ · +100 🪙</div>
             <p class="card-desc">За каждого друга по ссылке начислим 100 SCoins. Приглашено: <strong id="prof-ref-count">0</strong></p>
@@ -733,40 +672,6 @@
               <span class="plan-name">Год VIP</span>
               <span class="plan-price">1499 ⭐</span>
               <span class="plan-sub">Максимум выгоды</span>
-            </button>
-          </div>
-
-          <div class="section-head">
-            <h2 class="section-title">Бонусы за SCoins</h2>
-          </div>
-          <div class="store-list" id="scoins-store-list">
-            <button class="nb-card store-row" data-shop-item="vip_day" type="button">
-              <div>
-                <div class="store-title">👑 VIP на 24 часа</div>
-                <div class="store-sub">Открыть все 18+ колоды за монеты</div>
-              </div>
-              <span class="nb-stamp stamp-accent">2500 🪙</span>
-            </button>
-            <button class="nb-card store-row" data-shop-item="freeze" type="button">
-              <div>
-                <div class="store-title">🧊 Заморозка стрика</div>
-                <div class="store-sub">Спасёт серию при пропуске дня</div>
-              </div>
-              <span class="nb-stamp stamp-subtle">200 🪙</span>
-            </button>
-            <button class="nb-card store-row" data-shop-item="unpenalty" type="button">
-              <div>
-                <div class="store-title">✨ Снять штраф</div>
-                <div class="store-sub">Очищает отметку отказа</div>
-              </div>
-              <span class="nb-stamp stamp-subtle">300 🪙</span>
-            </button>
-            <button class="nb-card store-row" data-shop-item="title_legend" type="button">
-              <div>
-                <div class="store-title">⚡ Титул «Легенда ночи»</div>
-                <div class="store-sub">Отображается в лиге и профиле</div>
-              </div>
-              <span class="nb-stamp stamp-subtle">800 🪙</span>
             </button>
           </div>
 
