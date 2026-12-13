@@ -1,42 +1,49 @@
-# SPARK 18+ — Design System (`DESIGN.md`)
+# SPARK 18+ — Aura Minimalism Design System (5 Live Themes)
 
-## 1. Art Direction
-- **Archetype**: Acid Vinyl Rave (Borderless Dynamic Fusion of Retro 70s Poster Warmth + Berlin Rave Lime).
-- **Audience & Context**: Mobile-first Telegram Mini App (`375px–440px`) for parties, couples, and 1v1 duels.
-- **Core Principles**:
-  1. **Zero Heavy Frames**: No chunky outlines or hard box borders. Depth is achieved purely through surface contrast, soft ambient elevation shadows, and subtle gradient washes.
-  2. **Kinetic Contrast**: Deep vinyl charcoal (`#0C0C0E`) canvas paired with high-voltage acid lime (`#CCFF00`), hot terracotta-orange (`#FF5A26`), and warm analog cream (`#F4EFE2`) poster cards.
-  3. **Sleek Floating Bottom Dock**: Borderless frosted-charcoal capsule dock (`backdrop-filter: blur(22px)`) with a luminous acid-lime active pill and crisp SVG icons.
-  4. **WCAG 2.2 AA+ Legibility**: High-contrast `#F6F4EF` on dark surfaces and `#0D0D10` on lime, orange, and cream surfaces.
+## 1. Visual Direction
+Minimalist, borderless Telegram Mini App with colorful, GPU-accelerated fluid animations and a sleek floating glass bottom dock. Zero heavy cartoon outlines or boxy frames; depth comes from tonal layering, ambient light halos, and subtle glass surfaces.
 
-## 2. Three-Tier Design Tokens
+### 5 Built-in Switchable Themes (`[data-theme]`)
+1. **`plasma` — Аура Плазма (Default)**
+   - Surface: Deep obsidian `#09090D`, elevated `#13131A`, glass dock `rgba(19, 19, 26, 0.78)`
+   - Visual: Luminous morphing coral / amber / violet / cyan plasma orb with breathing halo
+   - Primary CTA: Plasma gradient (`#8B5CF6` → `#FF4D8D` → `#FF9A44`)
+   - Telegram Header/BG: `#09090D`
+2. **`sorbet` — Свежий Сорбет**
+   - Surface: Gallery white `#FBFBFD`, card `#FFFFFF`, glass dock `rgba(255, 255, 255, 0.84)`
+   - Visual: Layered coral-mango-berry silk waves drifting smoothly
+   - Primary CTA: Sorbet gradient (`#FF7A59` → `#FF4D8D`)
+   - Telegram Header/BG: `#FBFBFD`
+3. **`lava` — Матовая Лава**
+   - Surface: Matte charcoal `#111016`, elevated `#1B1924`, glass dock `rgba(26, 24, 34, 0.82)`
+   - Visual: Drifting molten orange / amber / magenta organic lava blobs
+   - Primary CTA: Molten ember gradient (`#FF6B35` → `#E83E8C`)
+   - Telegram Header/BG: `#111016`
+4. **`aurora` — Северное Сияние**
+   - Surface: Midnight slate `#070C14`, elevated `#101826`, glass dock `rgba(14, 22, 34, 0.80)`
+   - Visual: Undulating emerald-cyan-violet aurora light ribbons
+   - Primary CTA: Aurora mint-cyan gradient (`#18E0A8` → `#38BDF8`)
+   - Telegram Header/BG: `#070C14`
+5. **`sunset` — Тёплый Закат**
+   - Surface: Warm alabaster `#FCF8F3`, card `#FFFFFF`, glass dock `rgba(255, 251, 246, 0.86)`
+   - Visual: Glowing coral-peach-rose radiant sun disc with soft pulsing corona
+   - Primary CTA: Sunset coral gradient (`#F28B66` → `#E85D75`)
+   - Telegram Header/BG: `#FCF8F3`
 
-### Primitive Tokens
-- `--p-vinyl: #0C0C0E`
-- `--p-vinyl-elevated: #17171B`
-- `--p-vinyl-soft: #222228`
-- `--p-cream: #F4EFE2`
-- `--p-ink: #0D0D10`
-- `--p-ink-light: #F6F4EF`
-- `--p-ink-muted: #9E9CA8`
-- `--p-lime: #CCFF00`
-- `--p-orange: #FF5A26`
-- `--p-mint: #34D399`
-- `--p-cyan: #38BDF8`
-- `--p-lavender: #A78BFA`
-- `--p-radius-card: 24px`
-- `--p-radius-btn: 16px`
-- `--p-radius-pill: 999px`
+## 2. Typography (Cyrillic-Verified)
+- **Display**: `Unbounded` (700, 800) for wordmark, hero title, score figures, and card badges
+- **UI / Body**: `Manrope` (500, 600, 700, 800) for crisp Cyrillic legibility, buttons, and cards
+- **Mobile Inputs**: `>= 16px` to prevent iOS Safari zoom
 
-### Semantic Tokens
-- `--bg: var(--p-vinyl)`
-- `--surface: var(--p-vinyl-elevated)`
-- `--surface-2: var(--p-vinyl-soft)`
-- `--text: var(--p-ink-light)`
-- `--text-muted: var(--p-ink-muted)`
-- `--focus-ring: 0 0 0 3px rgba(204, 255, 0, 0.45)`
+## 3. Motion & Microinteractions
+- Tokens: `--dur-instant: 80ms`, `--dur-fast: 140ms`, `--dur-base: 220ms`, `--dur-slow: 360ms`
+- Curves: `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)`, `--ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1)`, `--spring-snappy` (`linear()` spring with fallback)
+- Button press: `scale(0.97)` in `80ms` + Telegram `HapticFeedback`
+- Primary CTA: subtle diagonal light sheen sweep
+- Ambient hero loops: `8s–14s` smooth `transform`/`opacity` choreography, fully paused under `@media (prefers-reduced-motion: reduce)`
 
-### Component Tokens
-- **Borderless Card**: `border: none`, `border-radius: 24px`, `box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38)`
-- **Dynamic Button**: `border: none`, `border-radius: 16px`, smooth spring press `transform: scale(0.97)`
-- **Typography**: `Unbounded` (700–900) for display titles, scores, and badges; `Inter` (500–800) for tasks and controls.
+## 4. Layout & Accessibility
+- Target viewport: `375px–480px`, `min-height: var(--tg-viewport-stable-height, 100dvh)`
+- Safe-area insets respected on topbar and floating bottom dock
+- Minimum touch target: `44×44px`
+- Icons: crisp `currentColor` SVGs (`1.8px–2px` stroke) adapting cleanly to dark and light themes

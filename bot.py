@@ -303,18 +303,25 @@ def lang_of(user_id: int) -> str:
 
 
 def reply_menu(lang: str = "ru") -> ReplyKeyboardMarkup:
+    webapp_url = get_webapp_url()
     if lang == "en":
-        kb = [
-            [KeyboardButton(text="🎮 Start Game"), KeyboardButton(text="🌐 Find Match")],
-            [KeyboardButton(text="🛒 Spark Store"), KeyboardButton(text="👤 Profile")],
-        ]
-        ph = "Tap Start Game or Profile..."
+        kb = []
+        if webapp_url:
+            kb.append([KeyboardButton(text="⚡ Play SPARK", web_app=WebAppInfo(url=webapp_url))])
+        kb.extend([
+            [KeyboardButton(text="🎲 Quick Card"), KeyboardButton(text="🌐 Online 1v1")],
+            [KeyboardButton(text="👤 Profile"), KeyboardButton(text="💎 Store & VIP")],
+        ])
+        ph = "Launch SPARK or tap Quick Card..."
     else:
-        kb = [
-            [KeyboardButton(text="🎮 Начать игру"), KeyboardButton(text="🌐 Найти пару")],
-            [KeyboardButton(text="🛒 Spark Store"), KeyboardButton(text="👤 Профиль")],
-        ]
-        ph = "Нажмите «Начать игру» или «Профиль»..."
+        kb = []
+        if webapp_url:
+            kb.append([KeyboardButton(text="⚡ Играть в SPARK", web_app=WebAppInfo(url=webapp_url))])
+        kb.extend([
+            [KeyboardButton(text="🎲 Быстрая карта"), KeyboardButton(text="🌐 Онлайн 1v1")],
+            [KeyboardButton(text="👤 Профиль"), KeyboardButton(text="💎 Магазин & VIP")],
+        ])
+        ph = "Откройте SPARK или выберите действие..."
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True, input_field_placeholder=ph)
 
 
@@ -362,63 +369,69 @@ def main_inline_keyboard(is_group: bool = False, lang: str = "ru") -> InlineKeyb
     if is_group:
         if lang == "en":
             return InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="🎯 Truth", callback_data="pick:truth"), InlineKeyboardButton(text="🔥 Dare", callback_data="pick:dare")],
+                [InlineKeyboardButton(text="✦ Truth", callback_data="pick:truth"), InlineKeyboardButton(text="🔥 Dare", callback_data="pick:dare")],
                 [InlineKeyboardButton(text="✅ Ready Check", callback_data="grp:ready_prompt"), InlineKeyboardButton(text="🎲 Random Ready", callback_data="grp:random")],
-                [InlineKeyboardButton(text="📂 Categories", callback_data="menu:categories"), InlineKeyboardButton(text="⚔️ Duel", callback_data="duel:start")],
-                [InlineKeyboardButton(text="🏆 Chat Leaders", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Game Target", callback_data="game:menu")],
+                [InlineKeyboardButton(text="📂 Decks", callback_data="menu:categories"), InlineKeyboardButton(text="⚔️ Duel", callback_data="duel:start")],
+                [InlineKeyboardButton(text="🏆 Chat Leaders", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Match Goal", callback_data="game:menu")],
             ])
         return InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🎯 Правда", callback_data="pick:truth"), InlineKeyboardButton(text="🔥 Действие", callback_data="pick:dare")],
+            [InlineKeyboardButton(text="✦ Правда", callback_data="pick:truth"), InlineKeyboardButton(text="🔥 Действие", callback_data="pick:dare")],
             [InlineKeyboardButton(text="✅ Кто играет?", callback_data="grp:ready_prompt"), InlineKeyboardButton(text="🎲 Случайный игрок", callback_data="grp:random")],
-            [InlineKeyboardButton(text="📂 Категории", callback_data="menu:categories"), InlineKeyboardButton(text="⚔️ Дуэль", callback_data="duel:start")],
-            [InlineKeyboardButton(text="🏆 Лидеры чата", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Цель игры", callback_data="game:menu")],
+            [InlineKeyboardButton(text="📂 Колоды", callback_data="menu:categories"), InlineKeyboardButton(text="⚔️ Дуэль", callback_data="duel:start")],
+            [InlineKeyboardButton(text="🏆 Лидеры чата", callback_data="menu:chat_leaders"), InlineKeyboardButton(text="🏁 Цель партии", callback_data="game:menu")],
         ])
 
     webapp_url = get_webapp_url()
+    sep = "&" if (webapp_url and "?" in webapp_url) else "?"
+    arena_url = f"{webapp_url}{sep}startapp=tab_arena" if webapp_url else ""
     if lang == "en":
+        arena_row = [
+            InlineKeyboardButton(text="⚔️ Arena 1v1", web_app=WebAppInfo(url=arena_url)) if arena_url else InlineKeyboardButton(text="⚔️ Arena 1v1", callback_data="menu:online"),
+            InlineKeyboardButton(text="🌐 Online Match", callback_data="menu:online"),
+        ]
         rows = [
             [
-                InlineKeyboardButton(text="🎯 Truth", callback_data="pick:truth"),
-                InlineKeyboardButton(text="🎲 Random", callback_data="pick:random"),
+                InlineKeyboardButton(text="✦ Truth", callback_data="pick:truth"),
+                InlineKeyboardButton(text="◈ Random", callback_data="pick:random"),
                 InlineKeyboardButton(text="🔥 Dare", callback_data="pick:dare"),
             ],
-            [
-                InlineKeyboardButton(text="🌐 Online 1v1", callback_data="menu:online"),
-                InlineKeyboardButton(text="📱 Company Mode", callback_data="offline:start"),
-            ],
+            arena_row,
             [
                 InlineKeyboardButton(text="📂 Decks", callback_data="menu:categories"),
-                InlineKeyboardButton(text="🎁 Daily Bonus", callback_data="menu:bonus"),
+                InlineKeyboardButton(text="📱 Company", callback_data="offline:start"),
             ],
             [
+                InlineKeyboardButton(text="🎁 Bonus", callback_data="menu:bonus"),
                 InlineKeyboardButton(text="👑 VIP 18+", callback_data="menu:vip"),
                 InlineKeyboardButton(text="👤 Profile", callback_data="menu:profile"),
             ],
         ]
         if webapp_url:
-            rows.insert(0, [InlineKeyboardButton(text="⚡ Open Spark Mini App", web_app=WebAppInfo(url=webapp_url))])
+            rows.insert(0, [InlineKeyboardButton(text="⚡ Open SPARK Mini App", web_app=WebAppInfo(url=webapp_url))])
         return InlineKeyboardMarkup(inline_keyboard=rows)
+    arena_row = [
+        InlineKeyboardButton(text="⚔️ Арена 1v1", web_app=WebAppInfo(url=arena_url)) if arena_url else InlineKeyboardButton(text="⚔️ Арена 1v1", callback_data="menu:online"),
+        InlineKeyboardButton(text="🌐 Онлайн-поиск", callback_data="menu:online"),
+    ]
     rows = [
         [
-            InlineKeyboardButton(text="🎯 Правда", callback_data="pick:truth"),
-            InlineKeyboardButton(text="🎲 Случайно", callback_data="pick:random"),
+            InlineKeyboardButton(text="✦ Правда", callback_data="pick:truth"),
+            InlineKeyboardButton(text="◈ Случайно", callback_data="pick:random"),
             InlineKeyboardButton(text="🔥 Действие", callback_data="pick:dare"),
         ],
+        arena_row,
         [
-            InlineKeyboardButton(text="🌐 Онлайн 1v1", callback_data="menu:online"),
+            InlineKeyboardButton(text="📂 Колоды", callback_data="menu:categories"),
             InlineKeyboardButton(text="📱 Компания", callback_data="offline:start"),
         ],
         [
-            InlineKeyboardButton(text="📂 Колоды", callback_data="menu:categories"),
-            InlineKeyboardButton(text="🎁 Бонус дня", callback_data="menu:bonus"),
-        ],
-        [
+            InlineKeyboardButton(text="🎁 Бонус", callback_data="menu:bonus"),
             InlineKeyboardButton(text="👑 VIP 18+", callback_data="menu:vip"),
             InlineKeyboardButton(text="👤 Профиль", callback_data="menu:profile"),
         ],
     ]
     if webapp_url:
-        rows.insert(0, [InlineKeyboardButton(text="⚡ Играть в Spark (Mini App)", web_app=WebAppInfo(url=webapp_url))])
+        rows.insert(0, [InlineKeyboardButton(text="⚡ Открыть SPARK Mini App", web_app=WebAppInfo(url=webapp_url))])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -697,6 +710,8 @@ async def send_home(message: Message, user_id: int, name: str, username: str | N
         )
     if not is_group:
         await message.answer(text, parse_mode="HTML", reply_markup=reply_menu(lang))
+        launch_label = "✨ <b>Quick launch SPARK:</b>" if lang == "en" else "✨ <b>Быстрый запуск SPARK:</b>"
+        await message.answer(launch_label, parse_mode="HTML", reply_markup=main_inline_keyboard(False, lang))
     else:
         await message.answer(text, parse_mode="HTML", reply_markup=main_inline_keyboard(True, lang))
 
@@ -1007,7 +1022,7 @@ async def cmd_compat(message: Message) -> None:
     await send_compat_step(message, message.from_user.id, "new", 0, [])
 
 
-@router.message(F.text.in_({"🎮 Начать игру", "🎮 Start Game"}))
+@router.message(F.text.in_({"🎮 Начать игру", "🎮 Start Game", "🎲 Быстрая карта", "🎲 Quick Card"}))
 async def btn_start_game(message: Message) -> None:
     lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
     if not lang:
@@ -1103,7 +1118,7 @@ async def cb_menu_bonus(callback: CallbackQuery) -> None:
     await callback.answer("🎁")
 
 
-@router.message(F.text == "🛒 Spark Store")
+@router.message(F.text.in_({"🛒 Spark Store", "💎 Магазин & VIP", "💎 Store & VIP"}))
 async def btn_shop(message: Message) -> None:
     lang = await ensure_ready(message, message.from_user.id, message.from_user.full_name, message.from_user.username)
     if not lang:
@@ -1201,7 +1216,7 @@ async def cb_mod_task(callback: CallbackQuery) -> None:
     await callback.answer("Готово")
 
 
-@router.message(F.text.in_({"🌐 Найти пару", "🌐 Find Match"}))
+@router.message(F.text.in_({"🌐 Найти пару", "🌐 Find Match", "🌐 Онлайн 1v1", "🌐 Online 1v1"}))
 async def btn_match_join(message: Message, bot: Bot) -> None:
     if message.chat.type != "private":
         await message.answer("🌐 Поиск пары работает в личных сообщениях с ботом.")
@@ -3403,7 +3418,7 @@ async def configure_bot_profile(bot: Bot) -> None:
         ),
         bot.set_chat_menu_button(
             menu_button=MenuButtonWebApp(
-                text="🔥 Mini App",
+                text="⚡ SPARK",
                 web_app=WebAppInfo(url=get_webapp_url()),
             )
         ),

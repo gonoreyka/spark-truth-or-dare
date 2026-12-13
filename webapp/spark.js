@@ -1,16 +1,22 @@
 /* ============================================================
-   SPARK 18+ — TACTILE CANDY CARTOON MINIMAL ENGINE
+   SPARK 18+ — AURA MINIMALISM ENGINE (5 LIVE THEMES)
    ============================================================ */
 (() => {
   'use strict';
+
+  const THEMES = {
+    plasma: { name: 'Аура Плазма', bg: '#09090D', card: '#13131A', ink: '#F6F6FA', accent: '#FF4D8D', wheel: ['#8B5CF6', '#FF4D8D', '#FF9A44', '#22D3EE', '#A78BFA', '#FB7185'] },
+    sorbet: { name: 'Свежий Сорбет', bg: '#F6F6F9', card: '#FFFFFF', ink: '#16161E', accent: '#FF5E7E', wheel: ['#FF9A62', '#FF5E7E', '#F472B6', '#FBBF24', '#34D399', '#A78BFA'] },
+    lava:   { name: 'Матовая Лава', bg: '#111016', card: '#1B1924', ink: '#F8F4F2', accent: '#FF6B35', wheel: ['#FF6B35', '#FF3D77', '#FFB74D', '#D946EF', '#FB7185', '#F97316'] },
+    aurora: { name: 'Северное Сияние', bg: '#070C14', card: '#0F1724', ink: '#F0F7FA', accent: '#18E0A8', wheel: ['#18E0A8', '#38BDF8', '#A78BFA', '#34D399', '#22D3EE', '#818CF8'] },
+    sunset: { name: 'Тёплый Закат', bg: '#FCF8F3', card: '#FFFFFF', ink: '#221916', accent: '#EA6478', wheel: ['#FDCB82', '#F58569', '#EA6478', '#F472B6', '#FBBF77', '#FB7185'] },
+  };
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) {
     try {
       tg.ready();
       tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#FFFDF7');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#FFFDF7');
     } catch (_) {}
   }
 
@@ -122,6 +128,7 @@
   };
 
   const STATE = {
+    theme: lsGet('spark_theme', 'plasma'),
     tab: 'play',
     playSubview: 'home',
     mode: lsGet('spark_mode', 'duo'),
@@ -223,16 +230,39 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), ms);
   }
 
+  function applyTheme(themeId, silent = false) {
+    const id = THEMES[themeId] ? themeId : 'plasma';
+    const t = THEMES[id];
+    STATE.theme = id;
+    document.documentElement.setAttribute('data-theme', id);
+    lsSet('spark_theme', id);
+    const meta = $('meta-theme-color');
+    if (meta) meta.setAttribute('content', t.bg);
+    if (tg) {
+      try {
+        if (tg.setHeaderColor) tg.setHeaderColor(t.bg);
+        if (tg.setBackgroundColor) tg.setBackgroundColor(t.bg);
+      } catch (_) {}
+    }
+    if ($('ui-theme-name')) $('ui-theme-name').textContent = t.name;
+    document.querySelectorAll('[data-theme-pick]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.themePick === id);
+    });
+    if (STATE.playSubview === 'spinner') drawPlayersWheel();
+    if (STATE.tab === 'profile' && STATE.profPane === 'shop') drawFortuneWheel();
+    if (!silent) haptic('light');
+  }
+
   function burstConfetti(count = 26) {
     const layer = $('confetti-layer');
     if (!layer) return;
-    const colors = ['#FDE047', '#A7F3D0', '#C4B5FD', '#FDA4AF', '#7DD3FC', '#111111'];
+    const colors = (THEMES[STATE.theme] || THEMES.plasma).wheel;
     for (let i = 0; i < count; i++) {
       const dot = document.createElement('span');
-      const sz = 7 + Math.random() * 6;
+      const sz = 6 + Math.random() * 6;
       dot.style.cssText = `
         position:fixed;left:${15 + Math.random() * 70}%;top:32%;
-        width:${sz}px;height:${sz}px;border:1.5px solid #111;border-radius:2px;
+        width:${sz}px;height:${sz}px;border-radius:99px;
         background:${colors[i % colors.length]};pointer-events:none;z-index:200;
         transform:translate(0,0) rotate(${Math.random() * 360}deg);
         transition:transform 0.85s cubic-bezier(.15,.85,.35,1), opacity 0.85s ease;
@@ -333,6 +363,11 @@
     if ($('ui-score')) $('ui-score').textContent = String(p.score || 0);
     if ($('ui-streak')) $('ui-streak').textContent = String(p.streak || 0);
     if ($('shop-coins-val')) $('shop-coins-val').textContent = String(p.score || 0);
+    if ($('ui-hero-players') && p.pulse && p.pulse.total_users) {
+      const n = Number(p.pulse.total_users);
+      const fmt = n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      $('ui-hero-players').textContent = `${fmt} игроков`;
+    }
     const vipBtn = $('btn-top-vip');
     if (vipBtn) {
       vipBtn.textContent = p.vip ? 'VIP ✓' : 'VIP';
@@ -489,24 +524,24 @@
   }
 
   function deckSvg(key) {
-    const s = 'width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1A1A24" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="svg-ic"';
+    const s = 'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="svg-ic"';
     const map = {
-      classic: `<svg ${s}><rect x="4" y="4" width="16" height="16" rx="4" fill="#5EEAD4"/><circle cx="9" cy="9" r="1.3" fill="#1A1A24"/><circle cx="15" cy="9" r="1.3" fill="#1A1A24"/><circle cx="12" cy="12" r="1.3" fill="#1A1A24"/><circle cx="9" cy="15" r="1.3" fill="#1A1A24"/><circle cx="15" cy="15" r="1.3" fill="#1A1A24"/></svg>`,
-      party: `<svg ${s}><path d="M5 19l4-10 6 6-10 4z" fill="#FFD43B"/><path d="M14 5l1 2M19 10l-2 1M17 6l2-2"/></svg>`,
-      confessions: `<svg ${s}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.8A8 8 0 1 1 21 12z" fill="#C4B5FD"/><circle cx="9.5" cy="12" r="1" fill="#1A1A24"/><circle cx="14.5" cy="12" r="1" fill="#1A1A24"/></svg>`,
-      romantic: `<svg ${s}><path d="M12 20s-7-4.5-8.5-9A4.8 4.8 0 0 1 12 6.8 4.8 4.8 0 0 1 20.5 11C19 15.5 12 20 12 20z" fill="#FF7597"/></svg>`,
-      philosophical: `<svg ${s}><path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6z" fill="#60A5FA"/><circle cx="12" cy="12" r="3" fill="#FFFDF7"/></svg>`,
-      funny: `<svg ${s}><circle cx="12" cy="12" r="9" fill="#FFD43B"/><path d="M8.5 14c1 1.8 2.2 2.5 3.5 2.5s2.5-.7 3.5-2.5"/><circle cx="9" cy="10" r="1" fill="#1A1A24"/><circle cx="15" cy="10" r="1" fill="#1A1A24"/></svg>`,
-      flags: `<svg ${s}><path d="M5 21V4" /><path d="M5 4h12l-2.5 4L17 12H5z" fill="#FF7597"/></svg>`,
-      late_night: `<svg ${s}><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="#C4B5FD"/></svg>`,
-      dilemmas: `<svg ${s}><path d="M12 4v16M6 8h12M6 8l-2.5 6h5L6 8zM18 8l-2.5 6h5L18 8z" fill="#60A5FA"/></svg>`,
-      flirt_chemistry: `<svg ${s}><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="#FF7597"/></svg>`,
-      voice_tasks: `<svg ${s}><rect x="9" y="3" width="6" height="11" rx="3" fill="#5EEAD4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`,
-      extreme: `<svg ${s}><path d="M12 3c2 3 5 5.2 5 9a5 5 0 1 1-10 0c0-2 1-3.8 2-5 0 2 1.5 2.5 1.5 2.5S10 6 12 3z" fill="#FFD43B"/></svg>`,
-      hardcore: `<svg ${s}><polygon points="12,3 21,19 3,19" fill="#FF7597"/><line x1="12" y1="9" x2="12" y2="13.5"/><circle cx="12" cy="16.2" r=".8" fill="#1A1A24"/></svg>`,
-      intimate_18: `<svg ${s}><rect x="5" y="10" width="14" height="11" rx="3" fill="#C4B5FD"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.5" fill="#1A1A24"/></svg>`,
+      classic: `<svg ${s}><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="9" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="9" cy="15" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/></svg>`,
+      party: `<svg ${s}><path d="M5 19l4-10 6 6-10 4z"/><path d="M14 5l1 2M19 10l-2 1M17 6l2-2"/></svg>`,
+      confessions: `<svg ${s}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.8A8 8 0 1 1 21 12z"/><circle cx="9.5" cy="12" r="1" fill="currentColor"/><circle cx="14.5" cy="12" r="1" fill="currentColor"/></svg>`,
+      romantic: `<svg ${s}><path d="M12 20s-7-4.5-8.5-9A4.8 4.8 0 0 1 12 6.8 4.8 4.8 0 0 1 20.5 11C19 15.5 12 20 12 20z"/></svg>`,
+      philosophical: `<svg ${s}><path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg>`,
+      funny: `<svg ${s}><circle cx="12" cy="12" r="9"/><path d="M8.5 14c1 1.8 2.2 2.5 3.5 2.5s2.5-.7 3.5-2.5"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>`,
+      flags: `<svg ${s}><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z"/></svg>`,
+      late_night: `<svg ${s}><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>`,
+      dilemmas: `<svg ${s}><path d="M12 4v16M6 8h12M6 8l-2.5 6h5L6 8zM18 8l-2.5 6h5L18 8z"/></svg>`,
+      flirt_chemistry: `<svg ${s}><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>`,
+      voice_tasks: `<svg ${s}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`,
+      extreme: `<svg ${s}><path d="M12 3c2 3 5 5.2 5 9a5 5 0 1 1-10 0c0-2 1-3.8 2-5 0 2 1.5 2.5 1.5 2.5S10 6 12 3z"/></svg>`,
+      hardcore: `<svg ${s}><polygon points="12,3 21,19 3,19"/><line x1="12" y1="9" x2="12" y2="13.5"/><circle cx="12" cy="16.2" r=".8" fill="currentColor"/></svg>`,
+      intimate_18: `<svg ${s}><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor"/></svg>`,
     };
-    return map[key] || `<svg ${s}><polygon points="12,3 14.8,9 21,9.8 16.5,14.2 17.6,20.5 12,17.4 6.4,20.5 7.5,14.2 3,9.8 9.2,9" fill="#FFD43B"/></svg>`;
+    return map[key] || `<svg ${s}><polygon points="12,3 14.8,9 21,9.8 16.5,14.2 17.6,20.5 12,17.4 6.4,20.5 7.5,14.2 3,9.8 9.2,9"/></svg>`;
   }
 
   function renderDecksGrid() {
@@ -976,27 +1011,28 @@
     const ctx = canvas.getContext('2d');
     const r = canvas.width / 2;
     const n = STATE.players.length;
-    const colors = ['#FDE047', '#A7F3D0', '#FDA4AF', '#C4B5FD', '#7DD3FC', '#FFFFFF'];
+    const themeObj = THEMES[STATE.theme] || THEMES.plasma;
+    const colors = themeObj.wheel;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     for (let i = 0; i < n; i++) {
       const start = (i / n) * Math.PI * 2 - Math.PI / 2;
       const end = ((i + 1) / n) * Math.PI * 2 - Math.PI / 2;
       ctx.beginPath();
       ctx.moveTo(r, r);
-      ctx.arc(r, r, r - 4, start, end);
+      ctx.arc(r, r, r - 2, start, end);
       ctx.closePath();
       ctx.fillStyle = colors[i % colors.length];
       ctx.fill();
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = themeObj.card;
+      ctx.lineWidth = 2;
       ctx.stroke();
 
       ctx.save();
       ctx.translate(r, r);
       ctx.rotate((start + end) / 2);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#111111';
-      ctx.font = '800 13px Inter, sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 13px Manrope, sans-serif';
       ctx.fillText(STATE.players[i].slice(0, 12), r - 18, 5);
       ctx.restore();
     }
@@ -1623,27 +1659,28 @@
     const ctx = canvas.getContext('2d');
     const r = canvas.width / 2;
     const n = FORTUNE_WEDGES.length;
+    const themeObj = THEMES[STATE.theme] || THEMES.plasma;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     for (let i = 0; i < n; i++) {
       const start = (i / n) * Math.PI * 2 - Math.PI / 2;
       const end = ((i + 1) / n) * Math.PI * 2 - Math.PI / 2;
       ctx.beginPath();
       ctx.moveTo(r, r);
-      ctx.arc(r, r, r - 4, start, end);
+      ctx.arc(r, r, r - 2, start, end);
       ctx.closePath();
-      ctx.fillStyle = FORTUNE_WEDGES[i].color;
+      ctx.fillStyle = themeObj.wheel[i % themeObj.wheel.length];
       ctx.fill();
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = themeObj.card;
+      ctx.lineWidth = 2;
       ctx.stroke();
 
       ctx.save();
       ctx.translate(r, r);
       ctx.rotate((start + end) / 2);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#111111';
-      ctx.font = '900 14px Unbounded, sans-serif';
-      ctx.fillText(FORTUNE_WEDGES[i].label, r - 18, 5);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 13px Unbounded, sans-serif';
+      ctx.fillText(FORTUNE_WEDGES[i].label, r - 16, 5);
       ctx.restore();
     }
   }
@@ -1763,10 +1800,18 @@
 
   /* -------------------- EVENT BINDINGS -------------------- */
   function bindEvents() {
+    document.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => applyTheme(btn.dataset.themePick));
+    });
+
     $('btn-home-brand')?.addEventListener('click', () => { setTab('play'); setPlaySubview('home'); });
     $('btn-open-coins')?.addEventListener('click', () => { STATE.profPane = 'shop'; setTab('profile'); });
     $('btn-open-streak')?.addEventListener('click', () => { STATE.profPane = 'me'; setTab('profile'); });
-    $('btn-top-vip')?.addEventListener('click', () => { STATE.profPane = 'shop'; setTab('profile'); });
+    $('btn-top-vip')?.addEventListener('click', () => {
+      STATE.profPane = 'shop';
+      setTab('profile');
+      setTimeout(() => $('shop-vip-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    });
 
     document.querySelectorAll('.dock-item').forEach((btn) => {
       btn.addEventListener('click', () => setTab(btn.dataset.tab));
@@ -2120,10 +2165,28 @@
     } else if (sp.startsWith('compat_')) {
       const code = sp.slice(7).trim();
       if (code) { STATE.wallPane = 'compat'; await loadCompatQuestions(code); setTab('wall'); }
+    } else if (sp === 'tab_arena') {
+      setTab('arena');
+    } else if (sp === 'tab_wall') {
+      setTab('wall');
+    } else if (sp === 'tab_compat') {
+      STATE.wallPane = 'compat';
+      await loadCompatQuestions();
+      setTab('wall');
+    } else if (sp === 'tab_profile') {
+      STATE.profPane = 'me';
+      setTab('profile');
+    } else if (sp === 'tab_shop' || sp === 'tab_vip') {
+      STATE.profPane = 'shop';
+      setTab('profile');
+      if (sp === 'tab_vip') {
+        setTimeout(() => $('shop-vip-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180);
+      }
     }
   }
 
   async function boot() {
+    applyTheme(STATE.theme, true);
     document.querySelectorAll('.mode-switcher .nb-seg-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.playMode === STATE.mode);
     });
