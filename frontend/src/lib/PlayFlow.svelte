@@ -585,9 +585,17 @@
   }
 
   .secondary-row {
+    width: 100%;
     display: flex;
-    gap: 8px;
+    gap: 6px;
     justify-content: center;
+  }
+
+  .secondary-row .mini {
+    flex: 1;
+    padding: 0 8px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 
   .extra-row {
@@ -608,8 +616,8 @@
 
   .spinner-ring {
     position: relative;
-    width: 260px;
-    height: 260px;
+    width: min(244px, 68vw);
+    height: min(244px, 68vw);
     display: grid;
     place-items: center;
   }

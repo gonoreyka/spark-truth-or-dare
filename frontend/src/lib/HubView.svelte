@@ -8,7 +8,7 @@
     decks = [],
     selectedDeckIndex = 0,
     onlineCount = 2480,
-    players = ['Игрок 1', 'Игрок 2'],
+    players = ['Аня', 'Макс'],
     dailyReady = false,
     isVip = false,
     onModeChange,
@@ -26,14 +26,12 @@
   let deckSearch = $state('');
 
   const heatSteps = [
-    { key: 'light', label: 'Лёгкий', badge: '❄️ Лёгкий' },
-    { key: 'medium', label: 'Средний', badge: '⚡ Средний' },
-    { key: 'hardcore', label: 'Хардкор 18+', badge: '🔥 Хардкор 18+' }
+    { key: 'light', label: 'Лёгкий', icon: '❄️' },
+    { key: 'medium', label: 'Средний', icon: '⚡' },
+    { key: 'hardcore', label: 'Хардкор 18+', icon: '🔥' }
   ];
 
-  let heatIdx = $derived(
-    heat === 'light' ? 0 : heat === 'hardcore' ? 2 : 1
-  );
+  let heatIdx = $derived(heat === 'light' ? 0 : heat === 'hardcore' ? 2 : 1);
 
   let currentDeck = $derived(
     decks[selectedDeckIndex] || {
@@ -63,13 +61,19 @@
     onDeckIndexChange((selectedDeckIndex + 1) % decks.length);
   }
 
-  function handleSliderInput(e) {
-    const val = Number(e.target.value);
-    const next = heatSteps[val]?.key || 'medium';
+  function setHeatByIndex(idx) {
+    const clamped = Math.max(0, Math.min(2, idx));
+    const next = heatSteps[clamped].key;
     if (next !== heat) {
       haptic('selection');
       onHeatChange(next);
     }
+  }
+
+  function handleTrackPointer(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    setHeatByIndex(Math.round(ratio * 2));
   }
 
   function pickDeck(idx) {
@@ -108,14 +112,11 @@
       </button>
     </div>
 
-    <!-- Context status pill right below toggle -->
     {#if mode === 'online'}
-      <div class="status-row">
-        <span class="glass-pill mini-pill tabular">
-          <span class="green-dot"></span>
-          {onlineCount.toLocaleString('ru-RU')} в сети
-        </span>
-      </div>
+      <span class="glass-pill mini-pill tabular">
+        <span class="green-dot"></span>
+        {onlineCount.toLocaleString('ru-RU')} в сети
+      </span>
     {:else}
       <div class="status-row">
         <button type="button" class="glass-pill mini-pill" onclick={() => { haptic('light'); onOpenPlayers(); }}>
@@ -133,21 +134,26 @@
     {/if}
   </div>
 
-  <!-- HERO STAGE: GIANT SPARK WORDMARK + PROCEDURAL RIGGED MASCOT -->
+  <!-- HERO STAGE: SPARK WORDMARK + 2 SIGNATURE SPARKLES + RIGGED MASCOT -->
   <div class="hero-stage">
+    <svg class="deco-star star-tl" viewBox="0 0 36 36" aria-hidden="true">
+      <path d="M18 0 L21.5 14.5 L36 18 L21.5 21.5 L18 36 L14.5 21.5 L0 18 L14.5 14.5 Z" fill="#141417" />
+    </svg>
+    <svg class="deco-star star-br" viewBox="0 0 36 36" aria-hidden="true">
+      <path d="M18 0 L21.5 14.5 L36 18 L21.5 21.5 L18 36 L14.5 21.5 L0 18 L14.5 14.5 Z" fill="#141417" />
+    </svg>
+
     <h1 class="spark-wordmark" aria-label="SPARK">SPARK</h1>
     <div class="mascot-wrap">
-      <SparkMascot {heat} size={208} onPoke={onSparkPoke} />
+      <SparkMascot {heat} size={188} onPoke={onSparkPoke} />
     </div>
   </div>
 
-  <!-- BOTTOM CONTROLS STACK (ZERO BOXES) -->
+  <!-- BOTTOM CONTROLS STACK -->
   <div class="hub-controls">
     <!-- Carousel Deck Picker (< ✨ Флирт и химия · 15 колод ▾ >) -->
     <div class="deck-carousel">
-      <button type="button" class="arrow-btn" onclick={prevDeck} aria-label="Предыдущая колода">
-        ‹
-      </button>
+      <button type="button" class="arrow-btn" onclick={prevDeck} aria-label="Предыдущая колода">‹</button>
       <button
         type="button"
         class="deck-pill"
@@ -157,45 +163,51 @@
           {currentDeck.emoji} {currentDeck.title}
           {#if currentDeck.vip && !isVip}🔒{/if}
         </span>
-        <span class="deck-meta">· {decks.length || 15} колод ▾</span>
+        <span class="deck-meta">· {decks.length || 15} ▾</span>
       </button>
-      <button type="button" class="arrow-btn" onclick={nextDeck} aria-label="Следующая колода">
-        ›
-      </button>
+      <button type="button" class="arrow-btn" onclick={nextDeck} aria-label="Следующая колода">›</button>
     </div>
 
-    <!-- Dynamic 3-State Heat Slider -->
+    <!-- Custom Pixel-Perfect 3-Stop Heat Slider (Zero iOS WebKit Glitches) -->
     <div class="heat-slider-wrap">
       <div class="heat-label-row">
-        <span class="heat-title">Жёсткость: <strong>{heatSteps[heatIdx].badge}</strong></span>
+        Жёсткость: <strong>{heatSteps[heatIdx].label}</strong>
       </div>
-      <div class="slider-track-box">
-        <input
-          type="range"
-          min="0"
-          max="2"
-          step="1"
-          value={heatIdx}
-          oninput={handleSliderInput}
-          class="heat-range"
-          aria-label="Уровень жёсткости"
-        />
-        <div class="heat-ticks">
-          {#each heatSteps as step, i}
-            <button
-              type="button"
-              class="tick-lbl"
-              class:active={heatIdx === i}
-              onclick={() => { haptic('selection'); onHeatChange(step.key); }}
-            >
-              {step.label}
-            </button>
-          {/each}
+
+      <div
+        class="custom-slider"
+        role="slider"
+        tabindex="0"
+        aria-label="Уровень жёсткости"
+        aria-valuemin="0"
+        aria-valuemax="2"
+        aria-valuenow={heatIdx}
+        onpointerdown={handleTrackPointer}
+        onpointermove={(e) => e.buttons === 1 && handleTrackPointer(e)}
+      >
+        <div class="slider-rail">
+          <div class="slider-fill" style:width="{heatIdx * 50}%"></div>
         </div>
+        <div class="slider-thumb" style:left="{heatIdx * 50}%">
+          <span>{heatSteps[heatIdx].icon}</span>
+        </div>
+      </div>
+
+      <div class="heat-ticks">
+        {#each heatSteps as step, i}
+          <button
+            type="button"
+            class="tick-lbl"
+            class:active={heatIdx === i}
+            onclick={() => setHeatByIndex(i)}
+          >
+            {step.label}
+          </button>
+        {/each}
       </div>
     </div>
 
-    <!-- Primary Full-Width CTA -->
+    <!-- Primary CTA -->
     <button
       type="button"
       class="primary-cta"
@@ -264,20 +276,21 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
+    min-height: 100%;
   }
 
   .hub-top {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
   }
 
   .live-dot {
     display: inline-block;
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: #38ef7d;
     margin-left: 4px;
@@ -285,8 +298,8 @@
   }
 
   .green-dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: #38ef7d;
     box-shadow: 0 0 10px #38ef7d;
@@ -303,48 +316,70 @@
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
   }
 
   .mini-pill {
-    min-height: 34px;
-    padding: 0 13px;
-    font-size: 12.5px;
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 12px;
   }
 
   .hero-stage {
     position: relative;
-    display: grid;
-    place-items: center;
-    margin: 4px 0;
-    min-height: 230px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 210px;
+  }
+
+  .deco-star {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    opacity: 0.9;
+    pointer-events: none;
+  }
+
+  .star-tl {
+    top: 6px;
+    left: 16px;
+    transform: rotate(-8deg);
+  }
+
+  .star-br {
+    bottom: 14px;
+    right: 18px;
+    width: 24px;
+    height: 24px;
+    transform: rotate(10deg);
   }
 
   .spark-wordmark {
-    position: absolute;
-    top: 2px;
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(56px, 17vw, 78px);
+    font-size: clamp(44px, 13.5vw, 60px);
     font-weight: 900;
     letter-spacing: -0.04em;
     color: #141417;
-    line-height: 0.9;
+    line-height: 0.92;
     user-select: none;
     pointer-events: none;
-    opacity: 0.94;
+    margin-bottom: -24px;
+    z-index: 1;
   }
 
   .mascot-wrap {
     position: relative;
     z-index: 2;
-    margin-top: 28px;
   }
 
   .hub-controls {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
 
   .deck-carousel {
@@ -355,19 +390,19 @@
   }
 
   .arrow-btn {
-    width: 38px;
-    height: 38px;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     border: 1px solid var(--glass-border);
     background: var(--glass);
     backdrop-filter: blur(12px);
     color: #fff;
-    font-size: 22px;
+    font-size: 20px;
     line-height: 1;
     display: grid;
     place-items: center;
     cursor: pointer;
-    transition: transform 120ms;
   }
 
   .arrow-btn:active {
@@ -376,8 +411,8 @@
 
   .deck-pill {
     flex: 1;
-    max-width: 310px;
-    min-height: 42px;
+    min-width: 0;
+    height: 38px;
     padding: 0 14px;
     border-radius: 999px;
     border: 1px solid var(--glass-border);
@@ -387,68 +422,80 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
     font-family: var(--font-ui);
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 800;
     cursor: pointer;
-    white-space: nowrap;
+  }
+
+  .deck-name {
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .deck-meta {
+    flex-shrink: 0;
     opacity: 0.78;
-    font-weight: 700;
     font-size: 12px;
   }
 
+  /* Custom Touch Heat Slider */
   .heat-slider-wrap {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 0 4px;
+    gap: 6px;
+    padding: 0 6px;
   }
 
   .heat-label-row {
     text-align: center;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
   }
 
-  .slider-track-box {
+  .custom-slider {
+    position: relative;
+    height: 34px;
+    margin: 0 14px;
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
   }
 
-  .heat-range {
-    -webkit-appearance: none;
-    appearance: none;
+  .slider-rail {
     width: 100%;
-    height: 10px;
+    height: 8px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.88);
-    outline: none;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    background: rgba(255, 255, 255, 0.42);
+    overflow: hidden;
   }
 
-  .heat-range::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 30px;
-    height: 30px;
+  .slider-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #ffffff;
+    transition: width 220ms var(--ease-out-expo);
+  }
+
+  .slider-thumb {
+    position: absolute;
+    top: 50%;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     background: var(--accent);
-    border: 3px solid #141417;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-    cursor: pointer;
-    transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .heat-range::-webkit-slider-thumb:active {
-    transform: scale(1.2);
+    border: 2.5px solid #141417;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+    transition: left 220ms var(--spring-snappy);
+    pointer-events: none;
   }
 
   .heat-ticks {
@@ -459,12 +506,12 @@
   .tick-lbl {
     border: none;
     background: transparent;
-    color: rgba(255, 255, 255, 0.72);
+    color: rgba(255, 255, 255, 0.74);
     font-family: var(--font-ui);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     cursor: pointer;
-    padding: 2px 4px;
+    padding: 0 2px;
   }
 
   .tick-lbl.active {
@@ -472,19 +519,18 @@
     font-weight: 800;
   }
 
-  /* Full-bleed translucent deck overlay */
   .deck-overlay {
     position: fixed;
     inset: 0;
     z-index: 70;
-    background: rgba(16, 10, 12, 0.82);
+    background: rgba(16, 10, 12, 0.86);
     backdrop-filter: blur(26px);
     -webkit-backdrop-filter: blur(26px);
     padding: calc(var(--safe-top) + 14px) 16px calc(var(--safe-bottom) + 24px);
     display: flex;
     flex-direction: column;
     gap: 12px;
-    animation: viewPop 240ms var(--ease-out-expo) both;
+    animation: viewPop 220ms var(--ease-out-expo) both;
   }
 
   .overlay-head {
@@ -513,13 +559,12 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     background: transparent;
     color: #fff;
-    padding: 14px 4px;
+    padding: 13px 4px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     text-align: left;
     cursor: pointer;
-    transition: background 140ms;
   }
 
   .deck-row.selected {
@@ -533,11 +578,11 @@
   }
 
   .deck-row-emoji {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .deck-row-title {
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 800;
     display: flex;
     align-items: center;
@@ -551,7 +596,7 @@
   }
 
   .vip-tag {
-    font-size: 11px;
+    font-size: 10.5px;
     padding: 2px 7px;
     border-radius: 999px;
     background: rgba(232, 255, 71, 0.2);
@@ -559,7 +604,7 @@
   }
 
   .deck-row-chev {
-    font-size: 22px;
+    font-size: 20px;
     opacity: 0.5;
   }
 </style>

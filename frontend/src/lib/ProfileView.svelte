@@ -79,8 +79,10 @@
       if (res.profile) onProfileUpdate?.(res.profile);
     } catch {}
 
-    const targetDeg = 1440 + (360 - sector * 45);
-    wheelAngle += targetDeg;
+    const sectorCenter = sector * 45 + 22.5;
+    const currentMod = ((wheelAngle % 360) + 360) % 360;
+    const delta = (360 - sectorCenter - currentMod + 360) % 360;
+    wheelAngle += 1440 + delta;
 
     setTimeout(() => {
       spinning = false;
@@ -121,7 +123,7 @@
   <!-- PANE 1: PROFILE -->
   {#if pane === 'me'}
     <div class="me-stage">
-      <SparkMascot {heat} size={118} />
+      <SparkMascot {heat} size={104} />
 
       <div class="me-name-block">
         <h2 class="display-title me-name">{profile.name} · Ур. {profile.level}</h2>
@@ -187,7 +189,7 @@
         <div class="wheel-ptr">▼</div>
         <div class="wheel-disc" style:transform="rotate({wheelAngle}deg)">
           {#each prizes as p, i}
-            <span class="wheel-num" style="transform: rotate({i * 45}deg) translateY(-64px);">
+            <span class="wheel-num" style="transform: rotate({i * 45 + 22.5}deg) translateY(-60px);">
               {p}
             </span>
           {/each}
@@ -255,7 +257,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 10px;
   }
 
   .me-name-block {

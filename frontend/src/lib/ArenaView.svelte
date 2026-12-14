@@ -421,13 +421,33 @@
     gap: 12px;
   }
 
-  .room-bar,
-  .game-pills {
+  .room-bar {
     display: flex;
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
     gap: 6px;
+  }
+
+  .game-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    width: 100%;
+    padding: 2px 0;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .game-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .game-pills .mini {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .mini {
@@ -442,8 +462,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    padding: 6px 0;
+    gap: 12px;
+    padding: 4px 0;
   }
 
   .game-head {
@@ -451,30 +471,30 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
 
   .game-head h2 {
-    font-size: 26px;
+    font-size: clamp(22px, 6.5vw, 26px);
     color: #141417;
   }
 
   /* Tic-Tac-Toe ∞ */
   .ttt-grid {
-    width: min(300px, 84vw);
+    width: min(276px, 76vw, 36dvh);
     aspect-ratio: 1;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    gap: 8px;
   }
 
   .ttt-cell {
-    border-radius: 24px;
+    border-radius: 22px;
     border: 1px solid rgba(255, 255, 255, 0.28);
     background: rgba(255, 255, 255, 0.16);
     backdrop-filter: blur(12px);
     font-family: var(--font-display);
-    font-size: 42px;
+    font-size: clamp(32px, 9vw, 42px);
     font-weight: 900;
     color: #fff;
     cursor: pointer;
@@ -488,19 +508,19 @@
 
   /* Mines 4x4 */
   .mines-grid {
-    width: min(312px, 86vw);
+    width: min(284px, 78vw, 37dvh);
     aspect-ratio: 1;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    gap: 7px;
   }
 
   .mine-cell {
-    border-radius: 18px;
+    border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, 0.28);
     background: rgba(255, 255, 255, 0.16);
     backdrop-filter: blur(10px);
-    font-size: 26px;
+    font-size: clamp(20px, 6vw, 25px);
     cursor: pointer;
     transition: transform 150ms var(--spring-snappy), background 200ms;
   }
@@ -511,15 +531,17 @@
 
   /* RPS */
   .rps-duel {
+    width: 100%;
     display: flex;
     justify-content: center;
-    gap: 14px;
+    gap: 10px;
   }
 
   .rps-orb {
-    width: 96px;
-    height: 112px;
-    border-radius: 28px;
+    flex: 1;
+    max-width: 102px;
+    height: 108px;
+    border-radius: 26px;
     border: 2px solid #141417;
     background: rgba(255, 255, 255, 0.92);
     color: #141417;
@@ -534,7 +556,7 @@
   }
 
   .rps-orb:active { transform: scale(0.92); }
-  .rps-ic { font-size: 36px; }
+  .rps-ic { font-size: 34px; }
   .rps-lbl { font-size: 12px; font-weight: 800; }
 
   /* Reflex Split-Screen */
@@ -544,7 +566,8 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-height: 360px;
+    min-height: 280px;
+    max-height: 52dvh;
   }
 
   .reflex-zone {

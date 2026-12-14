@@ -41,7 +41,7 @@
       <span>Комнаты</span>
     </button>
 
-    <!-- CENTERED SPARK MASCOT HUB BUTTON -->
+    <!-- CENTERED SPARK MASCOT HUB BUTTON (FLUSH IN DOCK LIKE MOCKUP) -->
     <button
       type="button"
       class="dock-hub"
@@ -108,45 +108,46 @@
   .dock {
     pointer-events: auto;
     width: 100%;
-    max-width: 448px;
-    height: 66px;
-    padding: 0 10px;
+    max-width: 412px;
+    height: 62px;
+    padding: 0 8px;
     border-radius: 999px;
     background: var(--glass-strong);
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
     border: 1px solid rgba(255, 255, 255, 0.22);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
     display: grid;
-    grid-template-columns: 1fr 1fr 72px 1fr 1fr;
+    grid-template-columns: 1fr 1fr 64px 1fr 1fr;
     align-items: center;
   }
 
   .dock-item {
     border: none;
     background: transparent;
-    color: rgba(255, 255, 255, 0.68);
+    color: rgba(255, 255, 255, 0.7);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 3px;
-    min-height: 48px;
+    height: 52px;
+    padding: 0;
     cursor: pointer;
     font-family: var(--font-ui);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
-    transition: color 160ms, transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: color 160ms, transform 150ms var(--spring-snappy);
   }
 
   .dock-item svg {
-    width: 21px;
-    height: 21px;
+    width: 20px;
+    height: 20px;
   }
 
   .dock-item.active {
-    color: var(--accent);
-    transform: translateY(-2px);
+    color: #ffffff;
+    transform: translateY(-1px);
   }
 
   .dock-item:active {
@@ -154,26 +155,24 @@
   }
 
   .dock-hub {
-    position: relative;
-    top: -12px;
-    width: 66px;
-    height: 66px;
+    width: 56px;
+    height: 56px;
     margin: 0 auto;
+    padding: 0;
     border-radius: 50%;
-    border: 3px solid rgba(255, 255, 255, 0.35);
-    background: rgba(20, 14, 16, 0.72);
-    backdrop-filter: blur(12px);
+    border: 2.5px solid rgba(255, 255, 255, 0.35);
+    background: var(--spark-fill);
     display: grid;
     place-items: center;
     cursor: pointer;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    transition: transform 220ms var(--spring-snappy), box-shadow 220ms;
   }
 
   .dock-hub.active {
-    transform: scale(1.09);
-    border-color: var(--accent);
-    box-shadow: 0 12px 30px rgba(232, 255, 71, 0.32);
+    transform: scale(1.12);
+    border-color: #ffffff;
+    box-shadow: 0 8px 24px rgba(232, 255, 71, 0.42);
   }
 
   .dock-hub:active {
@@ -181,7 +180,7 @@
   }
 
   .dock-spark-svg {
-    width: 54px;
-    height: 54px;
+    width: 44px;
+    height: 44px;
   }
 </style>
