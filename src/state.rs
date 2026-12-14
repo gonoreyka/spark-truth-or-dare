@@ -12,6 +12,7 @@ use std::{
 use tokio::sync::{broadcast, Mutex};
 
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub struct AppConfig {
     pub bot_token: String,
     pub bot_username: String,
@@ -93,6 +94,7 @@ pub struct LiveRoom {
 }
 
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub struct MatchTicket {
     pub user_id: i64,
     pub name: String,
