@@ -75,16 +75,23 @@ async fn handle_socket(socket: WebSocket, code: String, state: Arc<AppState>) {
                     ClientWsAction::TttMove { cell, player } => {
                         if cell < 9 && snap.ttt_board[cell].is_none() && snap.winner.is_none() {
                             let mark = if snap.turn_index % 2 == 0 { "X" } else { "O" };
-                            let hist = if mark == "X" {
-                                &mut snap.ttt_history_x
-                            } else {
-                                &mut snap.ttt_history_o
+                            let removed = {
+                                let hist = if mark == "X" {
+                                    &mut snap.ttt_history_x
+                                } else {
+                                    &mut snap.ttt_history_o
+                                };
+                                let old = if hist.len() >= 3 {
+                                    Some(hist.remove(0))
+                                } else {
+                                    None
+                                };
+                                hist.push(cell);
+                                old
                             };
-                            if hist.len() >= 3 {
-                                let oldest = hist.remove(0);
+                            if let Some(oldest) = removed {
                                 snap.ttt_board[oldest] = None;
                             }
-                            hist.push(cell);
                             snap.ttt_board[cell] = Some(mark.to_string());
                             if check_ttt_win(&snap.ttt_board, mark) {
                                 snap.winner = Some(player);
