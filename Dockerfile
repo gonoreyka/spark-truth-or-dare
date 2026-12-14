@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Stage 2: Build Rust Release Binary (Axum + WebSockets + SQLx + Teloxide)
-FROM rust:1.85-slim AS rust-builder
+FROM rust:slim-bookworm AS rust-builder
 WORKDIR /app
 RUN apt-get update && apt-get install -y pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
 COPY Cargo.toml ./
